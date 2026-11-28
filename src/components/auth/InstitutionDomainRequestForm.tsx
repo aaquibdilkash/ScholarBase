@@ -1,10 +1,16 @@
 "use client";
 
-import Script from "next/script";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { requestInstitutionDomain } from "@/app/actions/institution";
 import { FormCancelButton } from "@/components/ui/FormCancelButton";
+import { TurnstileWidget, type TurnstileWidgetHandle } from "@/components/ui/TurnstileWidget";
+import {
+  INSTITUTION_TURNSTILE_ACTION,
+  TURNSTILE_INCOMPLETE_MESSAGE,
+  TURNSTILE_SITE_KEY,
+  TURNSTILE_UNAVAILABLE_MESSAGE,
+} from "@/constants/turnstile";
 import { useFormDraft } from "@/hooks/useFormDraft";
 import {
   MAX_INSTITUTION_NAME,
@@ -44,65 +50,22 @@ export function InstitutionDomainRequestForm({
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [turnstileToken, setTurnstileToken] = useState("");
-  const [turnstileError, setTurnstileError] = useState<string | null>(null);
-  const turnstileContainerRef = useRef<HTMLDivElement>(null);
-  const turnstileWidgetIdRef = useRef<string | null>(null);
-  const turnstileSiteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
-
-  const resetTurnstile = useCallback(() => {
-    setTurnstileToken("");
-    if (turnstileWidgetIdRef.current && window.turnstile) {
-      window.turnstile.reset(turnstileWidgetIdRef.current);
-    }
-  }, []);
-
-  const renderTurnstile = useCallback(() => {
-    if (
-      !turnstileSiteKey ||
-      !window.turnstile ||
-      !turnstileContainerRef.current ||
-      turnstileWidgetIdRef.current
-    ) {
-      return;
-    }
-
-    turnstileWidgetIdRef.current = window.turnstile.render(
-      turnstileContainerRef.current,
-      {
-        sitekey: turnstileSiteKey,
-        action: "institution-domain-request",
-        size: "flexible",
-        callback: (token) => {
-          setTurnstileError(null);
-          setTurnstileToken(token);
-        },
-        "expired-callback": resetTurnstile,
-        "error-callback": () => {
-          setTurnstileToken("");
-          setTurnstileError("Security verification failed. Please try again.");
-        },
-      },
-    );
-  }, [resetTurnstile, turnstileSiteKey]);
-
-  useEffect(() => {
-    renderTurnstile();
-  }, [renderTurnstile]);
+  const turnstileRef = useRef<TurnstileWidgetHandle>(null);
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    if (!turnstileSiteKey || !turnstileToken) {
-      setTurnstileError(
-        turnstileSiteKey
-          ? "Please complete the security check before submitting."
-          : "Security verification is temporarily unavailable. Please try again later.",
+    if (!TURNSTILE_SITE_KEY || !turnstileToken) {
+      toast(
+        TURNSTILE_SITE_KEY
+          ? TURNSTILE_INCOMPLETE_MESSAGE
+          : TURNSTILE_UNAVAILABLE_MESSAGE,
+        "error",
       );
       return;
     }
 
     setSubmitting(true);
-    setTurnstileError(null);
 
     try {
       const formData = new FormData(event.currentTarget);
@@ -110,7 +73,7 @@ export function InstitutionDomainRequestForm({
       const result = await requestInstitutionDomain(formData);
       if (!result.success) {
         toast(result.error, "error");
-        resetTurnstile();
+        turnstileRef.current?.reset();
         return;
       }
 
@@ -119,7 +82,7 @@ export function InstitutionDomainRequestForm({
       setSubmitted(true);
       toast("Your institution request was submitted.", "success");
     } catch {
-      resetTurnstile();
+      turnstileRef.current?.reset();
       toast("Could not submit the institution request.", "error");
     } finally {
       setSubmitting(false);
@@ -231,41 +194,18 @@ export function InstitutionDomainRequestForm({
         </div>
       </div>
 
-      {turnstileSiteKey ? (
-        <>
-          <Script
-            src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"
-            strategy="afterInteractive"
-            onLoad={renderTurnstile}
-            onError={() =>
-              setTurnstileError(
-                "Security verification failed to load. Please try again.",
-              )
-            }
-          />
-          <div
-            ref={turnstileContainerRef}
-            className="w-full"
-            aria-label="Security verification"
-          />
-        </>
-      ) : (
-        <p className="text-sm text-amber-700 dark:text-amber-300" role="alert">
-          Security verification is temporarily unavailable. Please try again later.
-        </p>
-      )}
-
-      {turnstileError && (
-        <p className="text-sm text-red-600" role="alert">
-          {turnstileError}
-        </p>
-      )}
+      <TurnstileWidget
+        ref={turnstileRef}
+        action={INSTITUTION_TURNSTILE_ACTION}
+        onTokenChange={setTurnstileToken}
+        className="w-full"
+      />
 
       <div className="mt-2 flex justify-end gap-3">
         <FormCancelButton href="/login" />
         <button
           type="submit"
-          disabled={submitting || !turnstileSiteKey || !turnstileToken}
+          disabled={submitting || !TURNSTILE_SITE_KEY || !turnstileToken}
           className="sb-button-primary"
         >
           {submitting ? (

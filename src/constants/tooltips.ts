@@ -208,6 +208,8 @@ export const SURVEY_TITLE_TIP = "A clear, descriptive title for your survey.";
 export const SURVEY_DESCRIPTION_TIP = "Context and instructions for survey respondents.";
 export const SURVEY_PRIVACY_TIP = "How respondent identities are handled (anonymous, non-anonymous, or hybrid).";
 export const SURVEY_SHARE_DATA_TIP = "Allow anonymized response data to be shared publicly.";
+export const SURVEY_LOGIN_REQUIRED_TIP =
+  "When off, anyone with the link can respond without an account. Guest responses are always anonymous and cannot be edited or withdrawn afterwards; signed-in scholars still submit once and can edit.";
 export const SURVEY_QUESTION_TITLE_TIP = "The text of the question being asked.";
 export const SURVEY_QUESTION_TYPE_TIP = "The format of the expected response.";
 export const SURVEY_QUESTION_REQUIRED_TIP = "Whether respondents must answer this question.";

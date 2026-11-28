@@ -44,10 +44,6 @@ const KNOWN_SAFE = new Map<string, string>([
     "Validates: returns null unless `currentUser.id === userId`.",
   ],
   [
-    "hasUserResponded",
-    "Validates: returns false unless the session user equals `userId`.",
-  ],
-  [
     "getInbox",
     "Validates: throws unless `currentUser.id === userId`.",
   ],

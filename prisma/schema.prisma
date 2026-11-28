@@ -2247,6 +2247,12 @@ model ResearchSurvey {
   privacy         SurveyPrivacy @default(HYBRID)
   status          SurveyStatus  @default(OPEN)
   shareData       Boolean       @default(false)
+
+  // PUBLIC RESPONSES: when false, a respondent does not need a ScholarBase
+  // account. Guest responses are always stored with respondentId = null and
+  // isAnonymous = true; signed-in respondents keep the one-response-per-survey
+  // upsert rule. Defaults to true so every pre-existing survey is unchanged.
+  loginRequired   Boolean       @default(true)
   authorId        String
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt

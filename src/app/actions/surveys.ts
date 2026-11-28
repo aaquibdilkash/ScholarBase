@@ -19,9 +19,13 @@ import { getCurrentUser, getActiveUser, requireCurrentUser, isAuthorizedOrAdmin,
 import {
   checkRateLimit,
   enforceRateLimit,
+  getRequestIpKey,
   RATE_LIMIT_DEGRADED_ERROR,
   RATE_LIMIT_ERROR,
 } from "@/lib/rate-limit";
+import { headers } from "next/headers";
+import { verifySurveyResponseTurnstile } from "@/lib/turnstile";
+import { TURNSTILE_FAILED_MESSAGE } from "@/constants/turnstile";
 import { readFormValue, readOptionalFormValue, assertRichTextWithinLimit } from "@/lib/form";
 import { notifyFollowersOfActivity, notifyUserById, deleteAllNotificationsForContent } from "@/lib/notifications";
 import { COMMENT_PAGE_SIZE, MAX_SURVEY_DESCRIPTION, MAX_SURVEY_CONSENT_TEXT, MAX_SURVEY_BLOCKS, MAX_MATRIX_COLUMNS, MAX_SURVEY_QUESTION_OPTION, MAX_SURVEY_QUESTION_TITLE, MAX_SURVEY_LINEAR_SCALE_VALUE, NEW_QUESTION_ID_PREFIX } from "@/lib/constants";
@@ -32,6 +36,21 @@ import { revalidateProfileContent } from "@/lib/tri-split/modules/profile-tab";
 import type { SurveyBlockInput } from "@/types/survey";
 
 const MAX_RESPONSE_DURATION_MS = 24 * 60 * 60 * 1000;
+
+const SURVEY_PRIVACY_VALUES = ["ANONYMOUS", "NON_ANONYMOUS", "HYBRID"] as const;
+type SurveyPrivacy = (typeof SURVEY_PRIVACY_VALUES)[number];
+
+/**
+ * Normalize the submitted privacy mode. Guests have no account to link, so a
+ * survey that accepts guests cannot promise non-anonymous responses: fall back
+ * to HYBRID, where signed-in respondents still choose and guests are anonymous.
+ */
+function resolveSurveyPrivacy(raw: string, loginRequired: boolean): SurveyPrivacy {
+  const privacy = (SURVEY_PRIVACY_VALUES as readonly string[]).includes(raw)
+    ? (raw as SurveyPrivacy)
+    : "HYBRID";
+  return !loginRequired && privacy === "NON_ANONYMOUS" ? "HYBRID" : privacy;
+}
 
 /** Clamp a client-supplied consent statement before persisting. */
 function sanitizeConsentText(raw: FormDataEntryValue | null): string | null {
@@ -163,6 +182,7 @@ export const getSurvey = cache(async (id: string, userId?: string) => {
       description: true,
       privacy: true,
       shareData: true,
+      loginRequired: true,
       consentRequired: true,
       consentText: true,
       authorId: true,
@@ -271,8 +291,11 @@ export async function createSurvey(formData: FormData) {
 
   const title = readFormValue(formData, "title");
   const description = readOptionalFormValue(formData, "description");
-  const privacy = readFormValue(formData, "privacy") as
-    "ANONYMOUS" | "NON_ANONYMOUS" | "HYBRID";
+  const loginRequired = formData.get("loginRequired") !== "false";
+  const privacy = resolveSurveyPrivacy(
+    readFormValue(formData, "privacy"),
+    loginRequired,
+  );
   const shareData = formData.get("shareData") === "true";
   const questionsJson = readFormValue(formData, "questions");
   const consentRequired = formData.get("consentRequired") === "true";
@@ -296,8 +319,9 @@ export async function createSurvey(formData: FormData) {
       data: {
         title,
         description,
-        privacy: privacy || "HYBRID",
+        privacy,
         shareData,
+        loginRequired,
         authorId: user.id,
         consentRequired,
         consentText,
@@ -412,6 +436,7 @@ export async function updateSurvey(formData: FormData, surveyId: string) {
       description: true,
       privacy: true,
       shareData: true,
+      loginRequired: true,
       consentRequired: true,
       consentText: true,
     },
@@ -425,8 +450,11 @@ export async function updateSurvey(formData: FormData, surveyId: string) {
   try {
   const title = readFormValue(formData, "title");
   const description = readOptionalFormValue(formData, "description");
-  const privacy = readFormValue(formData, "privacy") as
-    "ANONYMOUS" | "NON_ANONYMOUS" | "HYBRID";
+  const loginRequired = formData.get("loginRequired") !== "false";
+  const privacy = resolveSurveyPrivacy(
+    readFormValue(formData, "privacy"),
+    loginRequired,
+  );
   const shareData = formData.get("shareData") === "true";
   const questionsJson = readFormValue(formData, "questions");
   const consentRequired = formData.get("consentRequired") === "true";
@@ -768,8 +796,9 @@ export async function updateSurvey(formData: FormData, surveyId: string) {
     const metaChanged =
       title !== survey.title ||
       (description ?? null) !== (survey.description ?? null) ||
-      (privacy || "HYBRID") !== survey.privacy ||
+      privacy !== survey.privacy ||
       shareData !== survey.shareData ||
+      loginRequired !== survey.loginRequired ||
       consentRequired !== survey.consentRequired ||
       (sanitizedConsent ?? null) !== (survey.consentText ?? null);
 
@@ -783,8 +812,9 @@ export async function updateSurvey(formData: FormData, surveyId: string) {
       data: {
         title,
         description,
-        privacy: privacy || "HYBRID",
+        privacy,
         shareData,
+        loginRequired,
         consentRequired,
         consentText,
         totalQuestions: newQuestionCount,
@@ -960,21 +990,29 @@ export async function submitSurveyResponse(
   formData: FormData,
   surveyId: string,
 ) {
-  let auth;
-  try {
-    auth = await getActiveUser("Log in to submit a survey response.");
-  } catch {
-    return { error: "UNAUTHORIZED" };
-  }
-  if (auth.frozen) {
-    return { success: false, error: auth.message, message: auth.message };
-  }
-  const user = auth.user;
+  const currentUser = await getCurrentUser();
 
+  if (currentUser) {
+    let auth;
+    try {
+      auth = await getActiveUser("Log in to submit a survey response.");
+    } catch {
+      return { error: "UNAUTHORIZED" };
+    }
+    if (auth.frozen) {
+      return { success: false, error: auth.message, message: auth.message };
+    }
+  }
+
+  // Guests are rate-limited per IP because there is no account to key on;
+  // signed-in respondents keep the tighter per-account limit. Turnstile is the
+  // primary bot gate for the guest path, so the IP limit can be looser without
+  // punishing a shared campus NAT.
+  const headersList = await headers();
   const responseRateLimit = await checkRateLimit({
-    namespace: "survey:response",
-    key: user.id,
-    limit: 30,
+    namespace: currentUser ? "survey:response" : "survey:response:guest",
+    key: currentUser ? currentUser.id : getRequestIpKey(headersList),
+    limit: currentUser ? 30 : 60,
     window: "10 m",
     onDegraded: "closed",
   });
@@ -984,7 +1022,10 @@ export async function submitSurveyResponse(
     };
   }
 
-  const isAnonymous = formData.get("isAnonymous") === "true";
+  // Guests have no account to link, so their responses are always anonymous.
+  const isAnonymous = currentUser
+    ? formData.get("isAnonymous") === "true"
+    : true;
 
   // IRB CONSENT GATE: enforce server-side, never trust the client toggle.
   const consented = formData.get("consented") === "true";
@@ -1049,6 +1090,7 @@ export async function submitSurveyResponse(
       isDeleted: true,
       title: true,
       privacy: true,
+      loginRequired: true,
       consentRequired: true,
       questions: {
         where: { archivedAt: null },
@@ -1061,6 +1103,18 @@ export async function submitSurveyResponse(
   }
   if (surveyForValidation.isDeleted) {
     return { error: "This survey has been deleted and no longer accepts responses." };
+  }
+  // A survey that requires an account refuses guests here, after the read that
+  // tells us which mode it is in. The client only ever sees this when the
+  // author flipped the setting while the form was open.
+  if (surveyForValidation.loginRequired && !currentUser) {
+    return { error: "UNAUTHORIZED" };
+  }
+  if (!currentUser) {
+    const turnstileToken = readFormValue(formData, "turnstileToken");
+    if (!(await verifySurveyResponseTurnstile(turnstileToken))) {
+      return { error: TURNSTILE_FAILED_MESSAGE };
+    }
   }
   if (surveyForValidation.consentRequired && !consented) {
     return { error: "CONSENT_REQUIRED" };
@@ -1096,13 +1150,16 @@ export async function submitSurveyResponse(
     };
   }
 
-  // Check if user already responded - if so, update existing response (upsert pattern)
-  const existingResponse = await prisma.surveyResponse.findFirst({
-    where: {
-      surveyId,
-      respondentId: user.id,
-    },
-  });
+  // Signed-in respondents get the one-response-per-survey upsert. Guests have
+  // no identity to key on, so every guest submission is a new response.
+  const existingResponse = currentUser
+    ? await prisma.surveyResponse.findFirst({
+        where: {
+          surveyId,
+          respondentId: currentUser.id,
+        },
+      })
+    : null;
 
   if (existingResponse) {
     const updatedResponse = await prisma.$transaction(async (tx) => {
@@ -1178,10 +1235,10 @@ export async function submitSurveyResponse(
     const response = await tx.surveyResponse.create({
       data: {
         surveyId,
-        // Always link the response to the authenticated user so they can
-        // retrieve and edit their own previous response later. Anonymity
-        // is preserved via the isAnonymous flag (used in results/export).
-        respondentId: user.id,
+        // Signed-in respondents are linked so they can retrieve and edit their
+        // own response later. Guests have no account, so the row is anonymous
+        // by construction (respondentId null, isAnonymous true).
+        respondentId: currentUser?.id ?? null,
         isAnonymous,
         ...(surveyForValidation.consentRequired && consented
           ? { consentedAt: completedAt }
@@ -1210,21 +1267,26 @@ export async function submitSurveyResponse(
       data: { totalAnswers: { increment: 1 } },
     });
 
-     // Award 1 reputation point for participating in a survey
-     await tx.user.update({
-       where: { id: user.id },
-       data: { reputation: { increment: 1 }, surveyParticipationCount: { increment: 1 } },
-     });
+    // Reputation, activity and notifications belong to an identifiable
+    // respondent. Guest responses grant nothing — there is no account to credit
+    // and no one to notify the author about.
+    if (currentUser) {
+      // Award 1 reputation point for participating in a survey
+      await tx.user.update({
+        where: { id: currentUser.id },
+        data: { reputation: { increment: 1 }, surveyParticipationCount: { increment: 1 } },
+      });
 
-    await tx.userActivity.create({
-      data: {
-        userId: user.id,
-        action: "PARTICIPATED",
-        moduleType: "RESEARCH_SURVEY",
-        entityId: surveyId,
-        entityTitle: surveyForValidation.title,
-      },
-    });
+      await tx.userActivity.create({
+        data: {
+          userId: currentUser.id,
+          action: "PARTICIPATED",
+          moduleType: "RESEARCH_SURVEY",
+          entityId: surveyId,
+          entityTitle: surveyForValidation.title,
+        },
+      });
+    }
 
     return response;
   });
@@ -1233,10 +1295,10 @@ export async function submitSurveyResponse(
   // the per-response flag or survey-level ANONYMOUS privacy — must never reveal
   // the respondent, so they stay silent (same rule as the results/export
   // redaction). `notifyUserById` also skips a self-response.
-  if (!isAnonymous && surveyForValidation.privacy !== "ANONYMOUS") {
+  if (currentUser && !isAnonymous && surveyForValidation.privacy !== "ANONYMOUS") {
     await notifyUserById({
       recipientId: surveyForValidation.authorId,
-      actorId: user.id,
+      actorId: currentUser.id,
       type: "survey-response",
       targetType: "survey",
       targetId: surveyId,
@@ -1246,7 +1308,7 @@ export async function submitSurveyResponse(
       body: surveyForValidation.title,
     });
     await notifyFollowersOfActivity({
-      actorId: user.id,
+      actorId: currentUser.id,
       type: "survey-response",
       targetType: "survey",
       targetId: surveyId,
@@ -1260,7 +1322,7 @@ export async function submitSurveyResponse(
   // in the survey author's own profile Content tab, so name them here — the
   // respondent is a different scholar and their tab is untouched.
   revalidateContent("RESEARCH_SURVEY", surveyForValidation.authorId);
-  revalidateProfileContent(user.id);
+  if (currentUser) revalidateProfileContent(currentUser.id);
 
   return { success: true, data: newResponse };
 }
@@ -1338,24 +1400,4 @@ export async function getSurveyResults(surveyId: string) {
   }
 
   return survey;
-}
-
-export async function hasUserResponded(surveyId: string, userId: string) {
-  const currentUser = await getCurrentUser();
-  if (!currentUser || currentUser.id !== userId) return false;
-
-  // Check if user is the survey author - authors can always respond (preview)
-  const survey = await prisma.researchSurvey.findUnique({
-    where: { id: surveyId },
-    select: { authorId: true },
-  });
-  if (survey?.authorId === userId) return false;
-
-  const response = await prisma.surveyResponse.findFirst({
-    where: {
-      surveyId,
-      respondentId: userId,
-    },
-  });
-  return !!response;
 }

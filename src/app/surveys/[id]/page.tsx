@@ -91,6 +91,7 @@ const SurveyDetailPage = async ({
 
   const response = user ? await getSurveyResponse(id, user.id) : null;
   const hasResponded = !!response;
+  const isGuest = !user;
 
   const userVote =
     (survey.votes?.[0]?.voteType as "UPVOTE" | "DOWNVOTE" | null) ?? null;
@@ -255,6 +256,11 @@ const SurveyDetailPage = async ({
           {survey.totalResponses} Response
           {survey.totalResponses !== 1 ? "s" : ""}
         </span>
+        {!survey.loginRequired && (
+          <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300">
+            No sign-in required
+          </span>
+        )}
       </div>
 
       <h1 className="min-w-0 max-w-full break-words pe-1 text-lg font-bold text-slate-950 mb-1.5 sm:mb-2 sm:text-xl md:text-2xl">
@@ -294,7 +300,11 @@ const SurveyDetailPage = async ({
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-blue-100 bg-blue-50/60 p-3 dark:border-blue-900/50 dark:bg-blue-950/20">
         <div>
           <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">Invite respondents</p>
-          <p className="text-xs text-slate-600 dark:text-slate-400">Scan or share the ScholarBase survey link.</p>
+          <p className="text-xs text-slate-600 dark:text-slate-400">
+            {survey.loginRequired
+              ? "Scan or share the ScholarBase survey link."
+              : "Anyone with the link can respond without an account."}
+          </p>
         </div>
         <SurveyQrCode surveyId={survey.id} surveyTitle={survey.title} />
       </div>
@@ -315,6 +325,8 @@ const SurveyDetailPage = async ({
             response={response}
             consentRequired={survey.consentRequired === true}
             consentText={survey.consentText}
+            isGuest={isGuest}
+            loginRequired={survey.loginRequired}
           />
         </div>
       )}

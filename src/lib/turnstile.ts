@@ -1,14 +1,11 @@
+import {
+  CONTACT_FORM_TURNSTILE_ACTION,
+  INSTITUTION_TURNSTILE_ACTION,
+  SURVEY_RESPONSE_TURNSTILE_ACTION,
+} from "@/constants/turnstile";
+
 const TURNSTILE_VERIFY_URL =
   "https://challenges.cloudflare.com/turnstile/v0/siteverify";
-
-/**
- * Widget actions. The server checks `result.action === expected` so a token
- * minted for one form (the public domain-request widget) cannot be replayed
- * against another (the contact form). Keep these in sync with the `action`
- * passed to `window.turnstile.render` in each widget.
- */
-export const INSTITUTION_TURNSTILE_ACTION = "institution-domain-request";
-export const CONTACT_FORM_TURNSTILE_ACTION = "contact-form";
 
 type TurnstileVerificationResponse = {
   success: boolean;
@@ -59,4 +56,10 @@ export async function verifyContactFormTurnstile(
   token: string,
 ): Promise<boolean> {
   return verifyTurnstileToken(token, CONTACT_FORM_TURNSTILE_ACTION);
+}
+
+export async function verifySurveyResponseTurnstile(
+  token: string,
+): Promise<boolean> {
+  return verifyTurnstileToken(token, SURVEY_RESPONSE_TURNSTILE_ACTION);
 }

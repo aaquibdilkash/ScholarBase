@@ -1,9 +1,9 @@
 /**
  * Shared Cloudflare Turnstile widget typing.
  *
- * Lives here so the two widgets (institution domain request, contact form)
- * cannot drift apart or each declare their own `Window.turnstile` global —
- * two modules declaring the same global with nominally different types is a
+ * Lives here so the shared `TurnstileWidget` (and every form that renders it)
+ * cannot drift apart or each declare its own `Window.turnstile` global — two
+ * modules declaring the same global with nominally different types is a
  * TypeScript error, and two widget option shapes is a silent bug.
  */
 
@@ -19,6 +19,7 @@ export type TurnstileRenderOptions = {
 export type TurnstileWidget = {
   render: (container: HTMLElement, options: TurnstileRenderOptions) => string;
   reset: (widgetId: string) => void;
+  remove?: (widgetId: string) => void;
 };
 
 declare global {

@@ -458,6 +458,7 @@ export const CONTENT_LIST_CONFIGS = {
       description: true,
       privacy: true,
       shareData: true,
+      loginRequired: true,
       status: true,
       // Survey-specific zero-compute aggregates.
       totalResponses: true,

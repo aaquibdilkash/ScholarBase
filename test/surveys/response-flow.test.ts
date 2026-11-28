@@ -20,6 +20,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { fakeDb, resetFakeDb } from "../fake-prisma";
+import { TURNSTILE_FAILED_MESSAGE } from "@/constants/turnstile";
 
 fakeDb.link({
   parent: "surveyResponse",
@@ -67,7 +68,14 @@ vi.mock("@/lib/auth", () => ({
 vi.mock("@/lib/rate-limit", () => ({
   checkRateLimit: vi.fn(async () => ({ allowed: rateLimitAllowed, degraded: false })),
   enforceRateLimit: vi.fn(async () => ({ allowed: true })),
+  getRequestIpKey: vi.fn(() => "guest-ip-key"),
   RATE_LIMIT_ERROR: "Too many requests. Please slow down.",
+}));
+vi.mock("next/headers", () => ({
+  headers: vi.fn(async () => new Headers({ "x-forwarded-for": "203.0.113.7" })),
+}));
+vi.mock("@/lib/turnstile", () => ({
+  verifySurveyResponseTurnstile: vi.fn(async (token: string) => token === "valid-token"),
 }));
 vi.mock("@/lib/notifications", async (importOriginal) => {
   const actual = (await importOriginal()) as Record<string, unknown>;
@@ -110,6 +118,7 @@ function seedSurvey(
     title: "Research survey",
     privacy: "HYBRID",
     shareData: false,
+    loginRequired: true,
     consentRequired: false,
     consentText: null,
     totalResponses: 0,
@@ -761,5 +770,102 @@ describe("submitSurveyResponse — first submission", () => {
 
     expect(answerRows()).toHaveLength(0);
     expect(surveyRow().totalResponses).toBe(0);
+  });
+});
+
+describe("submitSurveyResponse — public surveys (no account)", () => {
+  const guestForm = (
+    answers: Array<{ questionId: string; value: unknown }>,
+    extra: Record<string, string> = {},
+  ) => responseForm(answers, { turnstileToken: "valid-token", ...extra });
+
+  it("refuses a guest when the survey still requires an account", async () => {
+    seedSurvey([{ id: "q1", order: 0 }], { loginRequired: true });
+    session = null;
+
+    const result = await submit(guestForm([{ questionId: "q1", value: "x" }]));
+
+    expect(result).toEqual({ error: "UNAUTHORIZED" });
+    expect(answerRows()).toHaveLength(0);
+  });
+
+  it("requires a Turnstile token from a guest", async () => {
+    seedSurvey([{ id: "q1", order: 0 }], { loginRequired: false });
+    session = null;
+
+    const result = await submit(
+      responseForm([{ questionId: "q1", value: "x" }], {
+        turnstileToken: "forged",
+      }),
+    );
+
+    expect(result).toEqual({ error: TURNSTILE_FAILED_MESSAGE });
+    expect(answerRows()).toHaveLength(0);
+  });
+
+  it("stores a guest response anonymously and links it to no account", async () => {
+    seedSurvey([{ id: "q1", order: 0 }], { loginRequired: false });
+    session = null;
+
+    const result = await submit(guestForm([{ questionId: "q1", value: "x" }]));
+
+    expect(result).toMatchObject({ success: true });
+    const row = fakeDb.rows("surveyResponse")[0];
+    expect(row.respondentId).toBeNull();
+    expect(row.isAnonymous).toBe(true);
+    expect(surveyRow().totalResponses).toBe(1);
+  });
+
+  it("grants no reputation, activity or notification for a guest", async () => {
+    seedSurvey([{ id: "q1", order: 0 }], { loginRequired: false });
+    session = null;
+
+    await submit(guestForm([{ questionId: "q1", value: "x" }]));
+
+    expect(userRow().reputation).toBe(0);
+    expect(userRow().surveyParticipationCount).toBe(0);
+    expect(fakeDb.rows("userActivity")).toHaveLength(0);
+    expect(notifyUserById).not.toHaveBeenCalled();
+    expect(notifyFollowersOfActivity).not.toHaveBeenCalled();
+  });
+
+  it("forces anonymity even when the survey claims non-anonymous privacy", async () => {
+    seedSurvey([{ id: "q1", order: 0 }], {
+      loginRequired: false,
+      privacy: "NON_ANONYMOUS",
+    });
+    session = null;
+
+    await submit(
+      guestForm([{ questionId: "q1", value: "x" }], { isAnonymous: "false" }),
+    );
+
+    expect(fakeDb.rows("surveyResponse")[0].isAnonymous).toBe(true);
+  });
+
+  it("lets a guest submit more than once — there is no identity to dedupe on", async () => {
+    seedSurvey([{ id: "q1", order: 0 }], { loginRequired: false });
+    session = null;
+
+    await submit(guestForm([{ questionId: "q1", value: "first" }]));
+    await submit(guestForm([{ questionId: "q1", value: "second" }]));
+
+    expect(fakeDb.rows("surveyResponse")).toHaveLength(2);
+    expect(surveyRow().totalResponses).toBe(2);
+  });
+
+  it("keeps the one-response upsert for signed-in scholars on a public survey", async () => {
+    seedSurvey([{ id: "q1", order: 0 }], { loginRequired: false });
+
+    await submit(responseForm([{ questionId: "q1", value: "first" }]));
+    // The fake serves the update path's `question: { archivedAt: null }` filter
+    // only when the relation is materialised on the answer row.
+    for (const row of answerRows()) {
+      row.question = { id: row.questionId, archivedAt: null };
+    }
+    await submit(responseForm([{ questionId: "q1", value: "second" }]));
+
+    expect(fakeDb.rows("surveyResponse")).toHaveLength(1);
+    expect(answerRows()[0].value).toBe("second");
   });
 });

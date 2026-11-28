@@ -16,6 +16,14 @@ import { SurveySectionHeader } from "./SurveySectionHeader";
 import { SurveyConsentGate } from "./SurveyConsentGate";
 import { SurveyQuestionCard } from "./SurveyQuestionCard";
 import { SurveyPager } from "./SurveyPager";
+import { TurnstileWidget, type TurnstileWidgetHandle } from "@/components/ui/TurnstileWidget";
+import {
+  SURVEY_RESPONSE_TURNSTILE_ACTION,
+  TURNSTILE_FAILED_MESSAGE,
+  TURNSTILE_INCOMPLETE_MESSAGE,
+  TURNSTILE_SITE_KEY,
+  TURNSTILE_UNAVAILABLE_MESSAGE,
+} from "@/constants/turnstile";
 import type { SkipRule, SurveyBlock } from "@/types/survey";
 
 type Answer = {
@@ -58,6 +66,8 @@ export function SurveyResponseForm({
   response,
   consentRequired = false,
   consentText,
+  isGuest = false,
+  loginRequired = true,
 }: {
   surveyId: string;
   questions: Question[];
@@ -67,16 +77,24 @@ export function SurveyResponseForm({
   response: Response;
   consentRequired?: boolean;
   consentText?: string | null;
+  isGuest?: boolean;
+  loginRequired?: boolean;
 }) {
   const router = useRouter();
   const { toast } = useToast();
   const { openAuthModal } = useAuthModal();
 
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isAnonymous, setIsAnonymous] = useState(privacy === "ANONYMOUS");
+  const [isAnonymous, setIsAnonymous] = useState(isGuest || privacy === "ANONYMOUS");
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [draftRestored, setDraftRestored] = useState(false);
   const [hasHydrated, setHasHydrated] = useState(false);
+  const [guestSubmitted, setGuestSubmitted] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState("");
+  const turnstileRef = useRef<TurnstileWidgetHandle>(null);
+  // Guests only face a challenge when the survey actually accepts guests; a
+  // login-required survey rejects them server-side before Turnstile runs.
+  const needsTurnstile = isGuest && !loginRequired;
   const [page, setPage] = useState(0);
   const draftKey = `draft_survey_response_${surveyId}`;
   const activeQuestionIds = useMemo(
@@ -272,6 +290,7 @@ export function SurveyResponseForm({
       setConsented(response.consentedAt !== null);
       setDraftRestored(false);
     } else {
+      if (isGuest) setIsAnonymous(true);
       try {
         const saved = localStorage.getItem(draftKey);
         if (saved) {
@@ -286,7 +305,7 @@ export function SurveyResponseForm({
             setAnswers(activeSavedAnswers);
             setDraftRestored(true);
           }
-          if (savedIsAnonymous !== null && savedIsAnonymous !== undefined) {
+          if (!isGuest && savedIsAnonymous !== null && savedIsAnonymous !== undefined) {
             setIsAnonymous(savedIsAnonymous);
           }
           if (savedConsented !== null && savedConsented !== undefined) {
@@ -298,7 +317,7 @@ export function SurveyResponseForm({
       }
     }
     setHasHydrated(true);
-  }, [response, draftKey, privacy, activeQuestionIds]);
+  }, [response, draftKey, privacy, activeQuestionIds, isGuest]);
 
   // Persist answers to the local draft once hydrated, and only when there is
   // no submitted response from the DB (editing uses the DB record directly).
@@ -383,10 +402,21 @@ export function SurveyResponseForm({
       }
     }
 
+    if (needsTurnstile && (!TURNSTILE_SITE_KEY || !turnstileToken)) {
+      toast(
+        TURNSTILE_SITE_KEY
+          ? TURNSTILE_INCOMPLETE_MESSAGE
+          : TURNSTILE_UNAVAILABLE_MESSAGE,
+        "error",
+      );
+      return;
+    }
+
     setIsSubmitting(true);
     try {
       const formData = new FormData();
       formData.set("isAnonymous", String(isAnonymous));
+      if (needsTurnstile) formData.set("turnstileToken", turnstileToken);
       formData.set(
         "startedAt",
         mountedAtRef.current
@@ -410,6 +440,9 @@ export function SurveyResponseForm({
           openAuthModal();
         } else if (result.error) {
           toast(result.error, "error");
+          if (result.error === TURNSTILE_FAILED_MESSAGE) {
+            turnstileRef.current?.reset();
+          }
         }
         return;
       }
@@ -419,6 +452,14 @@ export function SurveyResponseForm({
           localStorage.removeItem(draftKey);
         } catch {
           // ignore
+        }
+        turnstileRef.current?.reset();
+        // A guest has no saved row to refresh into, so show a confirmation with
+        // a "submit another response" action instead of resetting to the same
+        // filled form (which invites an accidental duplicate).
+        if (isGuest) {
+          setGuestSubmitted(true);
+          return;
         }
         router.refresh();
       }
@@ -430,6 +471,32 @@ export function SurveyResponseForm({
     }
   };
 
+  if (guestSubmitted) {
+    return (
+      <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-6 text-center dark:border-emerald-500/30 dark:bg-emerald-500/10">
+        <p className="text-sm font-semibold text-emerald-800 dark:text-emerald-300">
+          Thanks — your response was recorded.
+        </p>
+        <p className="mt-1 text-xs text-emerald-700 dark:text-emerald-400">
+          You responded without an account, so this response cannot be edited
+          later.
+        </p>
+        <button
+          type="button"
+          className="sb-button-soft mt-4"
+          onClick={() => {
+            setAnswers({});
+            setConsentError(false);
+            setPage(0);
+            if (consentRequired) setConsented(false);
+            setGuestSubmitted(false);
+          }}
+        >
+          Submit another response
+        </button>
+      </div>
+    );
+  }
 
   return (
     <form onSubmit={handleSubmit} noValidate className="space-y-8">
@@ -460,8 +527,8 @@ export function SurveyResponseForm({
         </div>
       ) : null}
 
-      {/* Privacy selection for HYBRID */}
-      {privacy === "HYBRID" && (
+      {/* Privacy selection for HYBRID — guests are always anonymous */}
+      {privacy === "HYBRID" && !isGuest && (
         <div className="rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-700 dark:bg-slate-800/30">
           <h3 className="text-sm font-semibold text-slate-700 dark:text-slate-300 mb-3">
             Response Privacy
@@ -517,15 +584,17 @@ export function SurveyResponseForm({
         </div>
       )}
 
-      {privacy === "ANONYMOUS" && (
+      {(isGuest || privacy === "ANONYMOUS") && (
         <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-center dark:border-amber-500/30 dark:bg-amber-500/10">
           <p className="text-sm font-medium text-amber-700 dark:text-amber-300">
-            🔒 This survey is anonymous. Your identity will not be recorded.
+            {isGuest
+              ? "You're responding without an account. Your response is anonymous and cannot be edited later."
+              : "🔒 This survey is anonymous. Your identity will not be recorded."}
           </p>
         </div>
       )}
 
-      {privacy === "NON_ANONYMOUS" && (
+      {!isGuest && privacy === "NON_ANONYMOUS" && (
         <div className="rounded-2xl border border-blue-200 bg-blue-50 p-4 text-center dark:border-blue-500/30 dark:bg-blue-500/10">
           <p className="text-sm font-medium text-blue-700 dark:text-blue-300">
             📝 This survey is non-anonymous. Your responses will be linked to
@@ -593,6 +662,17 @@ export function SurveyResponseForm({
           }
         />
       ))}
+
+      {/* Cloudflare Turnstile: guests only, and only for surveys that accept
+          them. Signed-in scholars never see it. */}
+      {needsTurnstile && (
+        <TurnstileWidget
+          ref={turnstileRef}
+          action={SURVEY_RESPONSE_TURNSTILE_ACTION}
+          onTokenChange={setTurnstileToken}
+          className="flex justify-center"
+        />
+      )}
 
       {/* Pagination controls. The pager must also render on the consent page,
           otherwise `consentRequired` hides every advance control and the

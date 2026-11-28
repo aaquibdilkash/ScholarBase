@@ -1,8 +1,7 @@
 "use client";
 
 import { Loader2 } from "lucide-react";
-import Script from "next/script";
-import { useCallback, useEffect, useRef, useState, useActionState } from "react";
+import { useEffect, useRef, useState, useActionState } from "react";
 import Link from "next/link";
 import { useFormStatus } from "react-dom";
 import { useAuthModal } from "@/components/interactions/AuthModal";
@@ -10,6 +9,13 @@ import { useToast } from "@/components/ui/Toast";
 import { useUser } from "@/hooks/useUser";
 import { useFormDraft } from "@/hooks/useFormDraft";
 import { sendContactMessage } from "@/app/actions/contact";
+import { TurnstileWidget, type TurnstileWidgetHandle } from "@/components/ui/TurnstileWidget";
+import {
+  CONTACT_FORM_TURNSTILE_ACTION,
+  TURNSTILE_INCOMPLETE_MESSAGE,
+  TURNSTILE_SITE_KEY,
+  TURNSTILE_UNAVAILABLE_MESSAGE,
+} from "@/constants/turnstile";
 import {
   MAX_CONTACT_NAME,
   MAX_CONTACT_EMAIL,
@@ -69,45 +75,9 @@ export function ContactForm() {
   const { name, email, subject, message } = draftFields;
 
   // Cloudflare Turnstile (server-verified before any email is sent — see
-  // `sendContactMessage`). Mirrors the institution domain-request widget.
-  const turnstileSiteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
+  // `sendContactMessage`).
   const [turnstileToken, setTurnstileToken] = useState("");
-  const turnstileContainerRef = useRef<HTMLDivElement>(null);
-  const turnstileWidgetIdRef = useRef<string | null>(null);
-
-  const resetTurnstile = useCallback(() => {
-    setTurnstileToken("");
-    if (turnstileWidgetIdRef.current && window.turnstile) {
-      window.turnstile.reset(turnstileWidgetIdRef.current);
-    }
-  }, []);
-
-  const renderTurnstile = useCallback(() => {
-    if (
-      !turnstileSiteKey ||
-      !window.turnstile ||
-      !turnstileContainerRef.current ||
-      turnstileWidgetIdRef.current
-    ) {
-      return;
-    }
-
-    turnstileWidgetIdRef.current = window.turnstile.render(
-      turnstileContainerRef.current,
-      {
-        sitekey: turnstileSiteKey,
-        action: "contact-form",
-        size: "flexible",
-        callback: (token) => setTurnstileToken(token),
-        "expired-callback": resetTurnstile,
-        "error-callback": resetTurnstile,
-      },
-    );
-  }, [resetTurnstile, turnstileSiteKey]);
-
-  useEffect(() => {
-    renderTurnstile();
-  }, [renderTurnstile]);
+  const turnstileRef = useRef<TurnstileWidgetHandle>(null);
 
   useEffect(() => {
     if (state.message && state.message !== lastShownRef.current) {
@@ -115,21 +85,21 @@ export function ContactForm() {
       toast(state.message, state.success ? "success" : "error");
       if (state.success) {
         resetDraft();
-        resetTurnstile();
+        turnstileRef.current?.reset();
       }
     }
-  }, [state, toast, resetDraft, resetTurnstile]);
+  }, [state, toast, resetDraft]);
 
   const handleFormAction = (formData: FormData) => {
     if (!user) {
       openAuthModal();
       return;
     }
-    if (!turnstileSiteKey || !turnstileToken) {
+    if (!TURNSTILE_SITE_KEY || !turnstileToken) {
       toast(
-        turnstileSiteKey
-          ? "Please complete the security check before submitting."
-          : "Security verification is temporarily unavailable. Please try again later.",
+        TURNSTILE_SITE_KEY
+          ? TURNSTILE_INCOMPLETE_MESSAGE
+          : TURNSTILE_UNAVAILABLE_MESSAGE,
         "error",
       );
       return;
@@ -230,11 +200,11 @@ export function ContactForm() {
         </div>
       </div>
 
-      <div ref={turnstileContainerRef} className="flex justify-center" />
-      <Script
-        src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"
-        strategy="afterInteractive"
-        onLoad={renderTurnstile}
+      <TurnstileWidget
+        ref={turnstileRef}
+        action={CONTACT_FORM_TURNSTILE_ACTION}
+        onTokenChange={setTurnstileToken}
+        className="flex justify-center"
       />
 
       <SubmitButton />

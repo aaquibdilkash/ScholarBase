@@ -12,7 +12,7 @@ the corresponding code reaches production.
 | `SUPABASE_CA_CERT_BASE64` | Coolify application environment | **YES — startup failing by design** | `src/lib/db.ts` throws at import in production when the CA is absent. `next build` is exempt via `NEXT_PHASE`; the running Coolify container must have the certificate. |
 | `NEXT_PUBLIC_SENTRY_DSN` | Coolify build environment + Sentry project | Recommended | Sentry initialises disabled; the app runs but you are back to finding out from user complaints. |
 | `SENTRY_AUTH_TOKEN` / `SENTRY_ORG` / `SENTRY_PROJECT` | Coolify/CI build environment only | Recommended | Enables source-map upload during the image build. Never expose `SENTRY_AUTH_TOKEN` to the browser or runtime container. |
-| `TURNSTILE_SECRET_KEY` / `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | Coolify application environment | Already required | Contact form now fails closed without them (same as the institution form). |
+| `TURNSTILE_SECRET_KEY` / `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | Coolify application environment; production build also needs the matching `NEXT_PROD_PUBLIC_TURNSTILE_SITE_KEY` GitHub secret | Already required | Contact form fails closed without them. Use a matching site/secret pair and allow the exact staging or production hostname in Cloudflare Turnstile. |
 
 ## 2. Lock origin traffic to Cloudflare (rate-limit bypass)
 

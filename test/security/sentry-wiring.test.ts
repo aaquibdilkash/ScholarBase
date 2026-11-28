@@ -184,4 +184,10 @@ describe("Sentry wiring", () => {
     const projectDsnRegion = "de"; // from NEXT_PUBLIC_SENTRY_DSN: o4512215083122688.ingest.de.sentry.io
     expect(allowedRegions).toContain(projectDsnRegion);
   });
+
+  it("the staging and production image builds receive the public DSN", () => {
+    const workflow = readFileSync(join(process.cwd(), ".github", "workflows", "ci.yml"), "utf8");
+    const buildArg = "NEXT_PUBLIC_SENTRY_DSN=${{ secrets.NEXT_PUBLIC_SENTRY_DSN }}";
+    expect(workflow.match(new RegExp(buildArg.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "g"))).toHaveLength(2);
+  });
 });

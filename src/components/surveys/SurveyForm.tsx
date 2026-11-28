@@ -47,6 +47,7 @@ import {
   SURVEY_DESCRIPTION_TIP,
   SURVEY_PRIVACY_TIP,
   SURVEY_SHARE_DATA_TIP,
+  SURVEY_LOGIN_REQUIRED_TIP,
 } from "@/constants/tooltips";
 
 export type SurveyFormValues = {
@@ -57,6 +58,7 @@ export type SurveyFormValues = {
   shareData: boolean;
   consentRequired?: boolean;
   consentText?: string | null;
+  loginRequired?: boolean;
   blocks?: BlockInput[];
   questions: Question[];
 };
@@ -106,10 +108,15 @@ export default function SurveyForm({
   const [draft, updateDraft, resetDraft] = useFormDraft(draftKey, {
     title: initialData?.title || "",
     description: initialData?.description || "",
-    privacy: initialData?.privacy || "NON_ANONYMOUS",
+    privacy:
+      initialData?.loginRequired === false &&
+      initialData.privacy === "NON_ANONYMOUS"
+        ? "HYBRID"
+        : initialData?.privacy || "NON_ANONYMOUS",
     shareData: initialData?.shareData || false,
     consentRequired: initialData?.consentRequired || false,
     consentText: initialData?.consentText || "",
+    loginRequired: initialData?.loginRequired !== false,
     blocks: initialBlocks,
     questions: initialQuestions,
   });
@@ -136,7 +143,7 @@ export default function SurveyForm({
     },
   });
 
-  const { title, description, privacy, shareData, consentRequired, consentText, blocks, questions } = draft;
+  const { title, description, privacy, shareData, consentRequired, consentText, loginRequired, blocks, questions } = draft;
   const generalQuestions = questions.filter((q) => (q.blockId ?? null) === null);
 
   const [activeTab, setActiveTab] = useState<"build" | "preview">("build");
@@ -371,6 +378,7 @@ export default function SurveyForm({
     formData.set("shareData", String(shareData));
     formData.set("consentRequired", String(consentRequired === true));
     formData.set("consentText", consentText ?? "");
+    formData.set("loginRequired", String(loginRequired !== false));
     formData.set("blocks", JSON.stringify(blocks));
     formData.set("questions", JSON.stringify(questions));
 
@@ -624,15 +632,26 @@ export default function SurveyForm({
                 label: "Hybrid",
                 desc: "Respondent chooses",
               },
-            ].map((opt) => (
+            ].map((opt) => {
+              const disabled =
+                opt.value === "NON_ANONYMOUS" && loginRequired === false;
+              return (
               <button
                 key={opt.value}
                 type="button"
+                disabled={disabled}
+                title={
+                  disabled
+                    ? "Guests are always anonymous. Choose Anonymous or Hybrid, or require sign-in."
+                    : undefined
+                }
                 onClick={() => updateDraft("privacy", opt.value)}
                 className={`w-full rounded-xl border-2 p-4 text-left transition ${
-                  privacy === opt.value
-                    ? "border-blue-500 bg-blue-50 dark:bg-blue-500/10 dark:border-blue-500/50"
-                    : "border-slate-200 hover:border-slate-300 dark:border-slate-700 dark:hover:border-slate-600"
+                  disabled
+                    ? "cursor-not-allowed border-slate-200 opacity-50 dark:border-slate-700"
+                    : privacy === opt.value
+                      ? "border-blue-500 bg-blue-50 dark:bg-blue-500/10 dark:border-blue-500/50"
+                      : "border-slate-200 hover:border-slate-300 dark:border-slate-700 dark:hover:border-slate-600"
                 }`}
               >
                 <div className="text-sm font-semibold text-slate-900 dark:text-slate-100">
@@ -642,8 +661,37 @@ export default function SurveyForm({
                   {opt.desc}
                 </div>
               </button>
-            ))}
+              );
+            })}
           </div>
+        </div>
+
+        <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-800/40">
+          <label className="flex cursor-pointer items-start gap-3">
+            <input
+              type="checkbox"
+              checked={loginRequired !== false}
+              onChange={(e) => {
+                const checked = e.target.checked;
+                updateDraft("loginRequired", checked);
+                if (!checked && privacy === "NON_ANONYMOUS") {
+                  updateDraft("privacy", "HYBRID");
+                }
+              }}
+              className="mt-0.5 h-5 w-5 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+            />
+            <div>
+              <span className="text-sm font-semibold text-slate-700 inline-flex items-center gap-1.5 dark:text-slate-200">
+                Require a ScholarBase account to respond
+                <InfoTooltip message={SURVEY_LOGIN_REQUIRED_TIP} />
+              </span>
+              <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                {loginRequired !== false
+                  ? "Only signed-in scholars can respond. Each scholar submits once and can edit that response until the survey closes."
+                  : "Anyone with the link can respond without signing in. Guest responses are always anonymous, can be submitted more than once, and cannot be edited or withdrawn later. Signed-in scholars still submit once and can edit."}
+              </p>
+            </div>
+          </label>
         </div>
 
         <div className="flex items-center gap-3 rounded-lg border border-slate-200 bg-slate-50 p-4">
