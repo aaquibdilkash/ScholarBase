@@ -61,7 +61,7 @@ export function ResearchToolsList({
             currentUserId={currentUserId}
           />
         )}
-        className="mt-6 grid gap-6 md:grid-cols xl:grid-cols"
+        className="mt-6 grid gap-6 md:grid-cols-2"
         emptyMessage={listEmptyMessage(appliedQuery, "No research tools posted yet.")}
       />
     </div>

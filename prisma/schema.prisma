@@ -101,6 +101,19 @@ enum OpenAccessStatus {
   UNKNOWN
 }
 
+enum JournalDataSource {
+  USER
+  OPENALEX
+}
+
+enum JournalIndexStatus {
+  UNKNOWN
+  VERIFIED
+  NOT_FOUND
+  UNAVAILABLE
+  STALE
+}
+
 /// Outcome a scholar experienced with a journal's submission process. Drives the
 /// review card/detail badges and mirrors `Recommendation`'s domain-specific fields.
 enum JournalOutcome {
@@ -1894,6 +1907,33 @@ model Journal {
   subjectArea String?
   frequency   String?
   openAccess  OpenAccessStatus @default(UNKNOWN)
+
+  /// Provenance for catalog imports. Imported rows are attributed to the
+  /// configured ScholarBase catalog user and remain visible as normal posts.
+  dataSource                   JournalDataSource @default(USER)
+  openAlexId                   String?           @unique
+  openAlexUpdatedAt            DateTime?
+  openAlexFirstPublicationYear Int?
+  openAlexLastPublicationYear  Int?
+  openAlexWorksCount           Int?
+  openAlexCitedByCount         Int?
+  openAlexHIndex               Int?
+  openAlexTwoYearMeanCitedness Float?
+  openAlexIsCore               Boolean?
+  openAlexDoajListed           Boolean?
+  openAlexTopics               Json?
+  openAlexListedIn             Json?
+  aboutSourceUrl               String?
+  aboutFetchedAt               DateTime?
+  scopusIndexStatus            JournalIndexStatus @default(UNKNOWN)
+  scopusCheckedAt              DateTime?
+  scopusSourceUrl              String?
+  abdcIndexStatus              JournalIndexStatus @default(UNKNOWN)
+  abdcCheckedAt                DateTime?
+  abdcSourceUrl                String?
+  wosIndexStatus               JournalIndexStatus @default(UNKNOWN)
+  wosCheckedAt                 DateTime?
+  wosSourceUrl                 String?
 
   // ZERO-COMPUTE FIELDS
   totalVotes     Int                         @default(0)

@@ -224,11 +224,14 @@ export async function updateJournal(formData: FormData, journalId: string) {
 
   const journal = await prisma.journal.findUnique({
     where: { id: journalId },
-    select: { authorId: true, isAnonymous: true },
+    select: { authorId: true, isAnonymous: true, dataSource: true },
   });
 
   if (!journal) {
     throw new Error("Journal not found.");
+  }
+  if (journal.dataSource === "OPENALEX") {
+    throw new Error("OpenAlex journals are maintained by the catalog importer.");
   }
   if (!(await isAuthorizedOrAdmin(journal.authorId, user.id))) {
     throw new Error("Not authorized to edit this journal.");
@@ -326,11 +329,14 @@ export async function deleteJournal(journalId: string) {
 
   const journal = await prisma.journal.findUnique({
     where: { id: journalId },
-    select: { authorId: true, totalVotes: true, totalComments: true, reviewCount: true, isAnonymous: true },
+    select: { authorId: true, totalVotes: true, totalComments: true, reviewCount: true, isAnonymous: true, dataSource: true },
   });
 
   if (!journal) {
     throw new Error("Journal not found.");
+  }
+  if (journal.dataSource === "OPENALEX") {
+    throw new Error("OpenAlex journals are maintained by the catalog importer.");
   }
   const deletedByType = await resolvePostDeletePermission(
     user.id,

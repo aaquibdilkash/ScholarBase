@@ -7,14 +7,15 @@ import { parseNetnoKitUrl } from "@/lib/netnokit/urls";
 import { collectYouTube } from "@/lib/netnokit/providers/youtube";
 import { collectScrapeCreators } from "@/lib/netnokit/providers/scrapecreators";
 import { requireEnv } from "@/lib/env";
+import { MAX_NETNOKIT_API_KEY, MAX_NETNOKIT_URL } from "@/lib/constants";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const bodySchema = z.object({
-  url: z.string().trim().min(1).max(2048),
+  url: z.string().trim().min(1).max(MAX_NETNOKIT_URL),
   provider: z.enum(["youtube-shared", "youtube-byok", "scrapecreators"]).default("youtube-shared"),
-  apiKey: z.string().trim().max(256).optional(),
+  apiKey: z.string().trim().max(MAX_NETNOKIT_API_KEY).optional(),
   maxComments: z.number().int().min(1).max(10000).default(1000),
   includeReplies: z.boolean().default(false),
   anonymize: z.boolean().default(true),

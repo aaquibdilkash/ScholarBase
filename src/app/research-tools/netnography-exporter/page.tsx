@@ -12,7 +12,7 @@ export const metadata: Metadata = buildMetadata({
 
 export default function NetnoKitPage() {
   return (
-    <main className="mx-auto w-full max-w-5xl px-4 py-6 sm:py-8">
+    <main className="sb-shell mx-auto max-w-5xl py-6 sm:py-8">
       <NetnoKitStudio />
     </main>
   );
