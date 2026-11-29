@@ -109,7 +109,6 @@ export function SurveyOwnerControls({
   };
 
   const isOpen = state.status === "OPEN";
-  const showResults = state.shareData || !isOpen;
   const busy = (action: "close" | "reopen" | "share") =>
     isPending && pendingAction === action;
 
@@ -137,14 +136,15 @@ export function SurveyOwnerControls({
         </button>
       )}
 
-      {showResults ? (
-        <Link prefetch={false}
-          href={`/surveys/${surveyId}/results`}
-          className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-100 transition"
-        >
-          View Results
-        </Link>
-      ) : (
+      <Link
+        prefetch={false}
+        href={`/surveys/${surveyId}/results`}
+        className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-2 text-sm font-semibold text-blue-700 transition hover:bg-blue-100"
+      >
+        View Results
+      </Link>
+
+      {!state.shareData && (
         <button
           type="button"
           onClick={handleToggleShare}
