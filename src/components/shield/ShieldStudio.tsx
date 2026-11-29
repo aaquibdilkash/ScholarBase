@@ -1,13 +1,14 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { ArrowRight, BookOpen, Check, ChevronLeft, Copy, Cpu, Download, FileText, HardDrive, Loader2, Lock, RotateCcw, ShieldAlert, Sparkles, UploadCloud } from "lucide-react";
+import { ArrowRight, Check, ChevronLeft, Copy, Cpu, Download, FileText, HardDrive, Loader2, Lock, RotateCcw, ShieldAlert, Sparkles, UploadCloud } from "lucide-react";
 import { analyzeCadenceAndEntropy, boostBurstiness, calculateBalancedEnsemble, forceBurstiness, type StatisticalProfile } from "@/lib/shield/statistical-analyzer";
 import { parseDocumentClientSide } from "@/lib/shield/document-parser";
 import { useFormDraft } from "@/hooks/useFormDraft";
 import { useUser } from "@/hooks/useUser";
 import { useAuthModal } from "@/components/interactions/AuthModal";
 import { InfoTooltip } from "@/components/ui/InfoTooltip";
+import { HowToUseBanner } from "@/components/ui/HowToUseBanner";
 import {
   SHIELD_BALANCED_TIP,
   SHIELD_BURSTINESS_TIP,
@@ -173,7 +174,6 @@ export function ShieldStudioInner({ initialTab = "detector" }: { initialTab?: Sh
   const [clearTarget, setClearTarget] = useState<"detector" | "rewriter" | null>(null);
   const [isClearing, setIsClearing] = useState(false);
   const [showDisclaimer, setShowDisclaimer] = useState(true);
-  const [showHowToUse, setShowHowToUse] = useState(true);
   useEffect(() => {
     void getChromeRewriterAvailability().then((availability) => {
       setChromeAvailability(availability);
@@ -631,27 +631,10 @@ export function ShieldStudioInner({ initialTab = "detector" }: { initialTab?: Sh
           </button>
         </div>
       )}
-      {showHowToUse && (
-        <div className="mb-6 flex items-start justify-between gap-4 rounded-xl border border-sky-500/30 bg-sky-500/10 px-4 py-3 text-xs text-sky-800 sm:text-sm dark:text-sky-200">
-          <p className="flex items-start gap-2">
-            <BookOpen className="mt-0.5 h-4 w-4 shrink-0" />
-            <span>
-              <strong>How to use Scholar Shield:</strong> paste your draft or
-              upload a PDF/DOCX, run a scan, then review the indicators before
-              deciding what to revise.{" "}
-              <a href="https://scholarbase.app/blog/how-to-use-scholar-shield-ai-detector-powered-by-scholarbase" className="font-semibold underline underline-offset-2">Read the guide on our blog</a>.
-            </span>
-          </p>
-          <button
-            type="button"
-            onClick={() => setShowHowToUse(false)}
-            aria-label="Dismiss how to use guide"
-            className="shrink-0 rounded-lg px-2 py-1 font-semibold text-sky-700 hover:bg-sky-500/15 dark:text-sky-300"
-          >
-            Dismiss
-          </button>
-        </div>
-      )}
+      <HowToUseBanner guideHref="https://scholarbase.app/blog/how-to-use-scholar-shield-ai-detector-powered-by-scholarbase">
+        paste your draft or upload a PDF/DOCX, run a scan, then review the
+        indicators before deciding what to revise
+      </HowToUseBanner>
       <div className="mb-8 flex w-full flex-wrap gap-2 rounded-2xl border border-slate-200 bg-white/80 p-1.5 shadow-sm sm:inline-flex sm:w-auto sm:gap-0 dark:border-slate-800 dark:bg-slate-950/80">
         <button type="button" onClick={() => setTab("detector")} className={clsx("rounded-xl px-6 py-2 font-semibold transition-all", currentTab === "detector" ? "bg-slate-950 text-white shadow-sm dark:bg-slate-100 dark:text-slate-950" : "text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100")}>AI Detector</button>
         <button type="button" onClick={() => setTab("rewriter")} className={clsx("flex items-center gap-2 rounded-xl px-6 py-2 font-semibold transition-all", currentTab === "rewriter" ? "bg-slate-950 text-white shadow-sm dark:bg-slate-100 dark:text-slate-950" : "text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100")}><Sparkles className="h-4 w-4" />AI Rewriter</button>
