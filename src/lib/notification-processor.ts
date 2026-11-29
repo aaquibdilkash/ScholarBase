@@ -24,6 +24,23 @@ const ROLLUP_TYPES = new Set([
   "survey-response",
 ]);
 
+/**
+ * Publication notifications are queued asynchronously. A publication can be
+ * soft-deleted between enqueue and delivery, so reject stale jobs before they
+ * recreate notifications that deletion already removed.
+ */
+async function isActiveNotificationTarget(
+  targetType: string,
+  targetId: string,
+): Promise<boolean> {
+  if (targetType.toLowerCase() !== "publication") return true;
+  const publication = await prisma.publication.findFirst({
+    where: { id: targetId, isDeleted: false },
+    select: { id: true },
+  });
+  return Boolean(publication);
+}
+
 
 function formatRollupBody(
   type: string,
@@ -88,6 +105,10 @@ export async function processNotificationPayload(payload: NotificationPayload) {
   }
 
   if (payload.mode === "TARGETED") {
+    if (!(await isActiveNotificationTarget(payload.targetType, payload.targetId))) {
+      return { success: true, processed: 0, skipped: "deleted-target" as const };
+    }
+
     if (payload.actorId === payload.recipientId) {
       return { success: true, processed: 0 };
     }
@@ -172,6 +193,10 @@ export async function processNotificationPayload(payload: NotificationPayload) {
   }
 
   if (payload.mode === "FAN_OUT") {
+    if (!(await isActiveNotificationTarget(payload.targetType, payload.targetId))) {
+      return { success: true, processed: 0, skipped: "deleted-target" as const };
+    }
+
     // Bounded work per invocation: walk at most
     // FAN_OUT_CHUNK_SIZE * MAX_CHUNKS_PER_INVOCATION followers, then hand the
     // remainder to a fresh message that carries its own cursor.

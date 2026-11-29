@@ -83,8 +83,12 @@ export function SurveyOwnerControls({
             shareData: Boolean(result.data.shareData),
           }));
           toast({
-            title: "Data sharing enabled",
-            description: "Respondents can now view aggregate results.",
+            title: result.data.shareData
+              ? "Data sharing enabled"
+              : "Data sharing disabled",
+            description: result.data.shareData
+              ? "Respondents can now view aggregate results."
+              : "Only you can view the survey results now.",
           });
         } else {
           toast({
@@ -144,17 +148,21 @@ export function SurveyOwnerControls({
         View Results
       </Link>
 
-      {!state.shareData && (
-        <button
-          type="button"
-          onClick={handleToggleShare}
-          disabled={busy("share") || isPending}
-          className="inline-flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2 text-sm font-semibold text-amber-700 hover:bg-amber-100 transition disabled:cursor-not-allowed disabled:opacity-70"
-        >
-          {busy("share") && <Loader2 className="h-4 w-4 animate-spin" />}
-          {busy("share") ? "Enabling…" : "Enable Data Sharing & View Results"}
-        </button>
-      )}
+      <button
+        type="button"
+        onClick={handleToggleShare}
+        disabled={busy("share") || isPending}
+        className="inline-flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2 text-sm font-semibold text-amber-700 transition hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-70"
+      >
+        {busy("share") && <Loader2 className="h-4 w-4 animate-spin" />}
+        {busy("share")
+          ? state.shareData
+            ? "Disabling…"
+            : "Enabling…"
+          : state.shareData
+            ? "Disable Data Sharing"
+            : "Enable Data Sharing"}
+      </button>
     </div>
   );
 }
