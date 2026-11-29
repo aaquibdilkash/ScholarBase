@@ -11,6 +11,7 @@ import { NewGroupForm } from '@/components/messages/NewGroupForm'
 import { useToast } from '@/components/ui/Toast'
 import CreateOrEditPageShell from '@/components/layout/CreateOrEditPageShell'
 import Link from 'next/link'
+import { ConversationLoadingSkeleton } from '@/components/ui/Skeleton'
 
 type Scholar = NonNullable<Awaited<ReturnType<typeof getScholarById>>>
 
@@ -65,9 +66,7 @@ function NewConversationPageContent() {
 
   if (loading) {
     return (
-      <div className="flex h-full items-center justify-center p-4">
-        <p>Loading...</p>
-      </div>
+      <ConversationLoadingSkeleton />
     )
   }
 
@@ -90,7 +89,7 @@ function NewConversationPageContent() {
 
 export default function NewConversationPage() {
   return (
-    <Suspense fallback={<div className="flex h-full items-center justify-center p-4"><p>Loading...</p></div>}>
+    <Suspense fallback={<ConversationLoadingSkeleton />}>
       <NewConversationPageContent />
     </Suspense>
   )

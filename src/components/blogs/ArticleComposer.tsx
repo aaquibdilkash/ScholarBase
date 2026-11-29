@@ -30,12 +30,13 @@ import {
   ARTICLE_EXCERPT_TIP,
   ARTICLE_CONTENT_TIP,
 } from "@/constants/tooltips";
+import { EditorLoadingSkeleton } from "@/components/ui/Skeleton";
 
 const Editor = dynamic(
   () => import("@/components/ui/Editor").then((m) => m.Editor),
   {
     ssr: false,
-    loading: () => <p>Loading editor...</p>,
+    loading: () => <EditorLoadingSkeleton />,
   },
 );
 

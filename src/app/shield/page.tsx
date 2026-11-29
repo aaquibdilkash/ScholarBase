@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { buildMetadata } from "@/lib/seo";
 import { SEO_PAGES } from "@/constants/seo";
 import ShieldStudio from "@/components/shield/ShieldStudio";
+import { ShieldLoadingSkeleton } from "@/components/ui/Skeleton";
 
 export const metadata: Metadata = buildMetadata({
   title: SEO_PAGES.shield.title,
@@ -21,7 +22,7 @@ export default async function ShieldPage({
 
   return (
     <main className="mx-auto w-full max-w-7xl py-6 sm:py-8">
-      <Suspense fallback={<div className="p-8 text-sm text-slate-500">Loading Scholar Shield...</div>}>
+      <Suspense fallback={<ShieldLoadingSkeleton />}>
         <ShieldStudio initialTab={initialTab} />
       </Suspense>
     </main>

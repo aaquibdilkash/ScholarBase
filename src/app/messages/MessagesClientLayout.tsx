@@ -16,6 +16,7 @@ import { Check, CheckCheck, ChevronsLeft, ChevronsRight, Loader2 } from "lucide-
 import useMediaQuery from "@/hooks/useMediaQuery";
 import { useInboxSearch } from "@/hooks/useInboxSearch";
 import { SearchInput } from "@/components/ui/SearchInput";
+import { Skeleton } from "@/components/ui/Skeleton";
 
 type Participant = { user: { id: string; name: string | null; handle: string | null; avatarUrl: string | null; isFrozen?: boolean; isDeleted?: boolean; }; lastReadAt: Date | string | null; leftAt?: Date | string | null; };
 type Message = { id?: string; body: string; createdAt?: Date | string | number; senderId?: string; sender?: { id: string; }; };
@@ -30,6 +31,31 @@ const PAGE_SIZE = 10;
 function SidebarTimeAgo({ date }: { date: Date | string | number | null | undefined }) {
   const label = useTimeAgo(date);
   return <>{label}</>;
+}
+
+function ConversationSidebarSkeleton({ expanded }: { expanded: boolean }) {
+  return (
+    <div
+      className="space-y-2 p-2"
+      role="status"
+      aria-label="Loading conversations"
+    >
+      {Array.from({ length: 4 }).map((_, index) => (
+        <div
+          key={index}
+          className={`flex items-center gap-3 rounded-xl p-3 ${expanded ? "" : "justify-center"}`}
+        >
+          <Skeleton className="h-10 w-10 shrink-0 rounded-full" />
+          {expanded && (
+            <div className="min-w-0 flex-1 space-y-2">
+              <Skeleton className="h-4 w-3/5" />
+              <Skeleton className="h-3 w-4/5" />
+            </div>
+          )}
+        </div>
+      ))}
+    </div>
+  );
 }
 
 function ConversationSidebar({ user, isAuthLoading, isInline = false }: { user: User | null; isAuthLoading: boolean; isInline?: boolean }) {
@@ -464,10 +490,7 @@ function ConversationSidebar({ user, isAuthLoading, isInline = false }: { user: 
       <div className="flex-1 overflow-y-auto overflow-x-hidden">
         {user ? (
           isLoading ? (
-            <div className="flex items-center justify-center gap-2 p-6 text-sm text-slate-500 dark:text-slate-400">
-              <Loader2 className="h-4 w-4 animate-spin" />
-              {showExpanded && <span>Loading conversations...</span>}
-            </div>
+            <ConversationSidebarSkeleton expanded={showExpanded} />
           ) : displayList.length > 0 ? (
             <div className="space-y-2 p-2 overflow-x-hidden">
               {displayList.map((conversation) => {
@@ -589,10 +612,7 @@ function ConversationSidebar({ user, isAuthLoading, isInline = false }: { user: 
           ) : null
           ) : showExpanded ? (
            isAuthLoading ? (
-             <div className="flex items-center justify-center gap-2 p-6 text-sm text-slate-500 dark:text-slate-400">
-               <Loader2 className="h-4 w-4 animate-spin" />
-               <span>Loading conversations...</span>
-             </div>
+             <ConversationSidebarSkeleton expanded={showExpanded} />
            ) : (
             <div className="p-4 text-center text-sm text-slate-500 dark:text-slate-400">Please sign in to see your conversations.</div>
            )

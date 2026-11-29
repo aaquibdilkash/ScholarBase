@@ -10,6 +10,7 @@ import React, {
 } from "react";
 import Link from "next/link";
 import { UserAvatar } from "@/components/ui/UserAvatar";
+import { ConversationLoadingSkeleton } from "@/components/ui/Skeleton";
 import { useRouter } from "next/navigation";
 import {
   getConversation,
@@ -707,12 +708,7 @@ export default function ConversationPage({
   // changed but the new conversation has not loaded yet. Rendering the previous
   // thread under the new URL is what made the chat look stale until a refresh.
   if (!user || !conversation || conversation.id !== conversationId) {
-    return (
-      <div className="flex flex-col h-full items-center justify-center gap-3 text-slate-500">
-        <Loader2 className="h-6 w-6 animate-spin" />
-        <p className="text-sm font-semibold">Loading conversation...</p>
-      </div>
-    );
+    return <ConversationLoadingSkeleton />;
   }
 
   const handleToggleBlock = async () => {

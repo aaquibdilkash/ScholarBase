@@ -376,15 +376,20 @@ export const MessageItem = React.memo(
           </Link>
         <div className="flex min-w-0 max-w-[90%] flex-col items-start">
           {showSenderIdentity && !isMine && (
-            <Link
-              href={`/scholars/${message.sender.id}`}
-              prefetch={false}
-              className="mb-1 max-w-full truncate px-1 text-[11px] font-semibold text-blue-700 hover:underline dark:text-blue-300"
-            >
-              {message.sender.handle
-                ? `@${message.sender.handle}`
-                : message.sender.name || "Scholar"}
-            </Link>
+            <div className="mb-1 flex min-w-0 items-baseline gap-2 px-1">
+              <Link
+                href={`/scholars/${message.sender.id}`}
+                prefetch={false}
+                className="min-w-0 truncate text-xs font-semibold text-slate-700 hover:text-blue-600 hover:underline dark:text-slate-200 dark:hover:text-blue-300"
+              >
+                {message.sender.name || "Scholar"}
+              </Link>
+              {message.sender.handle && (
+                <span className="shrink-0 text-[11px] text-slate-400 dark:text-slate-500">
+                  @{message.sender.handle}
+                </span>
+              )}
+            </div>
           )}
           <div className="flex min-w-0 max-w-full items-center gap-0">
 

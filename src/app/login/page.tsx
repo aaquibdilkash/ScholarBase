@@ -11,6 +11,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { LoginForm } from "@/components/auth/LoginForm";
 import { Suspense } from "react";
+import { LoginLoadingSkeleton } from "@/components/ui/Skeleton";
 
 interface LoginPageProps {
   searchParams: Promise<{
@@ -44,7 +45,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
   }
 
   return (
-    <Suspense fallback={<div>Loading...</div>}>
+    <Suspense fallback={<LoginLoadingSkeleton />}>
       <LoginForm returnUrl={returnUrl} initialError={error} />
     </Suspense>
   );
