@@ -141,7 +141,7 @@ export function SurveyCard({
           </span>
           {survey.loginRequired === false && (
             <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300">
-              No sign-in
+              No sign-in required
             </span>
           )}
           <span className="rounded-full bg-blue-100 px-3 py-1 text-xs font-semibold text-blue-700">

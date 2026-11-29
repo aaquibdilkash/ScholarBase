@@ -896,6 +896,21 @@ describe("previewOutreachImport", () => {
     }
   });
 
+  it("accepts a contact file larger than the old 1024-row cap", async () => {
+    const rows = Array.from(
+      { length: 1100 },
+      (_, index) => `Scholar ${index},scholar-${index}@university.edu`,
+    );
+    const { previewOutreachImport } = await import("@/app/actions/outreach");
+
+    const result = await previewOutreachImport(
+      uploadFormData(csvFile("large-contacts.csv", ["Name,Email", ...rows].join("\n"))),
+    );
+
+    expect(result.success).toBe(true);
+    if (result.success) expect(result.data.rows).toHaveLength(1100);
+  });
+
   it("parses an XLSX upload", async () => {
     const workbook = new ExcelJS.Workbook();
     const sheet = workbook.addWorksheet("Contacts");

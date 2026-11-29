@@ -423,7 +423,8 @@ export async function importOutreachContacts(
       await prisma.outreach.createMany({ data: creates, skipDuplicates: true });
     }
 
-    // Chunked so a 1000-row import never holds one giant transaction.
+    // Chunked so a large re-import never holds one giant transaction. New
+    // contacts use createMany above; only existing rows take this path.
     const UPDATE_CHUNK_SIZE = 100;
     for (let index = 0; index < updates.length; index += UPDATE_CHUNK_SIZE) {
       const chunk = updates.slice(index, index + UPDATE_CHUNK_SIZE);

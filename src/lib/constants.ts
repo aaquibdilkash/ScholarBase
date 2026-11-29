@@ -227,8 +227,12 @@ export const MAX_OUTREACH_BATCH_SIZE = 10;
 
 // Importer bounds shared by the upload modal and the server action. 4 MB sits
 // comfortably under the 6 MB Server Action body limit.
-export const MAX_OUTREACH_IMPORT_ROWS = 1024;
-export const MAX_OUTREACH_IMPORT_FILE_BYTES = 4 * 1024 * 1024;
+// 8192 fits the current 4 MB file / 6 MB Server Action envelope
+// for normal contact exports while leaving room for validation and duplicate
+// checks on the server. Larger files should still be split for a responsive
+// preview and shorter update transactions.
+export const MAX_OUTREACH_IMPORT_ROWS = 8192;
+export const MAX_OUTREACH_IMPORT_FILE_BYTES = 6 * 1024 * 1024;
 
 export const MAX_AUTH_EMAIL = 32;
 export const MAX_AUTH_PASSWORD = 16;

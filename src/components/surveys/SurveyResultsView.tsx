@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import { ChevronDown, Download, Loader2 } from "lucide-react";
 import type { QuestionResult, SurveyResults } from "@/types/survey";
 import { useToast } from "@/components/ui/Toast";
+import { useAuthModal } from "@/components/interactions/AuthModal";
+import { useUser } from "@/hooks/useUser";
 
 type ExportFormat = "xlsx" | "csv";
 type ExportStatus = "QUEUED" | "RUNNING" | "DONE" | "FAILED";
@@ -56,6 +58,8 @@ export function SurveyResultsView({
   const [exportDownloadUrl, setExportDownloadUrl] = useState<string | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
   const { toast } = useToast();
+  const { openAuthModal } = useAuthModal();
+  const { user, loading: authLoading } = useUser();
 
   useEffect(() => {
     if (!surveyId) return;
@@ -136,6 +140,11 @@ export function SurveyResultsView({
 
   const handleDownload = async (format: ExportFormat) => {
     if (!surveyId) return;
+    if (authLoading) return;
+    if (!user) {
+      openAuthModal();
+      return;
+    }
 
     if (exportJob?.format === format) {
       if (exportStatus === "FAILED") {
@@ -169,6 +178,11 @@ export function SurveyResultsView({
       setExportError(null);
       const trigger = await fetch(`/api/surveys/${surveyId}/export?format=${format}`);
       if (!trigger.ok) {
+        if (trigger.status === 401) {
+            setStartingFormat(null);
+          openAuthModal();
+          return;
+        }
         const body = await trigger.json().catch(() => null) as { error?: string } | null;
         throw new Error(body?.error ?? "Failed to queue export");
       }
@@ -298,7 +312,7 @@ export function SurveyResultsView({
               <button
                 type="button"
                 onClick={() => handleDownload("xlsx")}
-                disabled={exportStarting || exportInProgress || (!!exportJob && exportJob.format !== "xlsx")}
+                disabled={authLoading || exportStarting || exportInProgress || (!!exportJob && exportJob.format !== "xlsx")}
                 className="sb-button-soft text-sm inline-flex w-full min-w-0 max-w-full items-center justify-center gap-2.5 text-center disabled:opacity-50 min-[420px]:w-auto min-[420px]:min-w-[180px] min-[420px]:flex-1 lg:w-auto lg:min-w-0 lg:max-w-none lg:flex-none lg:whitespace-nowrap"
               >
                 {startingFormat === "xlsx" || (exportJob?.format === "xlsx" && exportInProgress) ? (
@@ -325,7 +339,7 @@ export function SurveyResultsView({
               <button
                 type="button"
                 onClick={() => handleDownload("csv")}
-                disabled={exportStarting || exportInProgress || (!!exportJob && exportJob.format !== "csv")}
+                disabled={authLoading || exportStarting || exportInProgress || (!!exportJob && exportJob.format !== "csv")}
                 className="sb-button-soft text-sm inline-flex w-full min-w-0 max-w-full items-center justify-center gap-2.5 text-center disabled:opacity-50 min-[420px]:w-auto min-[420px]:min-w-[180px] min-[420px]:flex-1 lg:w-auto lg:min-w-0 lg:max-w-none lg:flex-none lg:whitespace-nowrap"
               >
                 {startingFormat === "csv" || (exportJob?.format === "csv" && exportInProgress) ? (
