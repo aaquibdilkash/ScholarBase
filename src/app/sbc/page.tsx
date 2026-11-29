@@ -12,7 +12,15 @@ export const metadata: Metadata = buildMetadata({
   section: "Conferences",
 });
 
-export default async function ConferencesIndexPage() {
-  const venues = await getPublishedVenues("CONFERENCE");
-  return <VenueDirectory type="CONFERENCE" venues={venues} />;
+export default async function ConferencesIndexPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ cursor?: string | string[] }>;
+}) {
+  const query = await searchParams;
+  const page = await getPublishedVenues(
+    "CONFERENCE",
+    typeof query.cursor === "string" ? query.cursor : undefined,
+  );
+  return <VenueDirectory type="CONFERENCE" venues={page.items} nextCursor={page.nextCursor} />;
 }

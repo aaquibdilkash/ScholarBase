@@ -77,7 +77,7 @@ export type ArticleWithAuthor = Partial<Article> & {
 export type AcademicPositionWithAuthor = Partial<AcademicPosition> & {
     id: string;
     createdAt: Date;
-    deadline: Date;
+    deadline: Date | null;
     title: string;
     institution: string;
     description: string;

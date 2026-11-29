@@ -41,9 +41,12 @@ export async function generateMetadata({
     .map((part) => part?.trim())
     .filter((part): part is string => !!part)
     .join(" • ");
+  const applicationTiming = academicPosition.isRolling
+    ? "Applications are accepted on a rolling basis"
+    : `Last date to apply: ${new Date(academicPosition.deadline!).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })}`;
   const description = affiliation
-    ? `${academicPosition.title} at ${academicPosition.institution} (${affiliation}). Last date to apply: ${new Date(academicPosition.deadline).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })}.`
-    : `${academicPosition.title} at ${academicPosition.institution}. Last date to apply: ${new Date(academicPosition.deadline).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })}.`;
+    ? `${academicPosition.title} at ${academicPosition.institution} (${affiliation}). ${applicationTiming}.`
+    : `${academicPosition.title} at ${academicPosition.institution}. ${applicationTiming}.`;
   return buildMetadata({
     title: `${academicPosition.title} at ${academicPosition.institution}`,
     description,
@@ -328,14 +331,16 @@ const AcademicPositionDetailPage = async ({
 
       <div className="mb-3 sm:mb-4 flex min-w-0 items-center gap-2 text-xs sm:text-sm text-slate-600">
         <Clock className="h-5 w-5 shrink-0 text-slate-400" />
-        <span className="shrink-0">Last Date to Apply:</span>
+        <span className="shrink-0">{academicPosition.isRolling ? "Application timing:" : "Last Date to Apply:"}</span>
         <span className="min-w-0 flex-1 break-words font-medium [overflow-wrap:anywhere]">
-          {new Date(academicPosition.deadline).toLocaleDateString("en-US", {
-            weekday: "long",
-            month: "long",
-            day: "numeric",
-            year: "numeric",
-          })}
+          {academicPosition.isRolling
+            ? "Accepted on a rolling basis"
+            : new Date(academicPosition.deadline!).toLocaleDateString("en-US", {
+                weekday: "long",
+                month: "long",
+                day: "numeric",
+                year: "numeric",
+              })}
         </span>
       </div>
       {isValidImageUrl(academicPosition.imageUrl) && (

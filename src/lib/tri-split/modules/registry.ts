@@ -567,6 +567,7 @@ export const CONTENT_LIST_CONFIGS = {
       location: true,
       isRemote: true,
       deadline: true,
+      isRolling: true,
       description: true,
       imageUrl: true,
       notificationLink: true,

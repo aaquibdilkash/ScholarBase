@@ -40,6 +40,7 @@ export default async function EditAcademicPositionPage({
       location: true,
       isRemote: true,
       deadline: true,
+      isRolling: true,
       description: true,
       imageUrl: true,
       notificationLink: true,
@@ -83,7 +84,10 @@ export default async function EditAcademicPositionPage({
             : "",
           location: academicPosition.location ?? "",
           isRemote: academicPosition.isRemote,
-          deadline: new Date(academicPosition.deadline).toISOString().slice(0, 10),
+          deadline: academicPosition.isRolling || !academicPosition.deadline
+            ? ""
+            : new Date(academicPosition.deadline).toISOString().slice(0, 10),
+          isRolling: academicPosition.isRolling,
           description: academicPosition.description,
           notificationLink: academicPosition.notificationLink ?? "",
           imageUrl: academicPosition.imageUrl ?? "",

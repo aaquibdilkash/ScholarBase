@@ -9,8 +9,8 @@ import {
 } from "@/components/publishing/VenueMasthead";
 import { formatDate } from "@/utils/date";
 import {
-  getPublishedArticles,
-  getConferenceEditions,
+  getPublishedArticlesPage,
+  getConferenceEditionsPage,
   getVenuePage,
   groupIntoIssues,
   issueStats,
@@ -56,9 +56,13 @@ function IssueHeading({
 function JournalArchive({
   venue,
   articles,
+  nextArticleCursor,
+  archivePath,
 }: {
   venue: PublicVenue;
   articles: ArticleSummary[];
+  nextArticleCursor: string | null;
+  archivePath: string;
 }) {
   const issues = groupIntoIssues(articles);
   const stats = issueStats(issues);
@@ -76,8 +80,8 @@ function JournalArchive({
     <div className="grid gap-8 lg:grid-cols-[13rem_minmax(0,1fr)]">
       <nav aria-label="Volumes" className="h-fit lg:sticky lg:top-6">
         <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-          {stats.articleCount} article{stats.articleCount === 1 ? "" : "s"} ·{" "}
-          {stats.volumeCount} volume{stats.volumeCount === 1 ? "" : "s"}
+          {stats.articleCount} article{stats.articleCount === 1 ? "" : "s"} shown ·{" "}
+          {stats.volumeCount} volume{stats.volumeCount === 1 ? "" : "s"} shown
         </h2>
         <ul className="mt-3 space-y-1">
           {issues.map((group) => (
@@ -117,6 +121,12 @@ function JournalArchive({
           </section>
         ))}
       </div>
+      {nextArticleCursor ? (
+        <ArchiveMoreLink
+          href={`${archivePath}?articlesCursor=${encodeURIComponent(nextArticleCursor)}`}
+          label="Older archive entries"
+        />
+      ) : null}
     </div>
   );
 }
@@ -125,17 +135,27 @@ function ConferenceArchive({
   venue,
   articles,
   editions,
+  nextArticleCursor,
+  nextEditionCursor,
+  archivePath,
+  articleCursor,
+  editionCursor,
 }: {
   venue: PublicVenue;
   articles: ArticleSummary[];
   editions: PublicConferenceEdition[];
+  nextArticleCursor: string | null;
+  nextEditionCursor: string | null;
+  archivePath: string;
+  articleCursor?: string;
+  editionCursor?: string;
 }) {
   const issues = groupIntoIssues(articles);
   const volumes = issues.filter((group) => group.volume !== null);
   const online = issues.find((group) => group.volume === null) ?? null;
   const base = venueBasePath(venue.type);
 
-  if (articles.length === 0) {
+  if (articles.length === 0 && editions.length === 0) {
     return (
       <p className="rounded-2xl border border-dashed border-[var(--card-border)] px-4 py-8 text-sm text-slate-500 dark:text-slate-400">
         No papers have been published for this conference yet.
@@ -157,6 +177,15 @@ function ConferenceArchive({
             ))}
           </ul>
         </section>
+      ) : null}
+      {nextEditionCursor ? (
+        <ArchiveMoreLink
+          href={archiveCursorHref(archivePath, {
+            articlesCursor: articleCursor,
+            editionsCursor: nextEditionCursor,
+          })}
+          label="Older conference editions"
+        />
       ) : null}
       {volumes.length > 0 ? (
         <section>
@@ -211,6 +240,36 @@ function ConferenceArchive({
           </div>
         </section>
       ))}
+      {nextArticleCursor ? (
+        <ArchiveMoreLink
+          href={archiveCursorHref(archivePath, {
+            articlesCursor: nextArticleCursor,
+            editionsCursor: editionCursor,
+          })}
+          label="Older published papers"
+        />
+      ) : null}
+    </div>
+  );
+}
+
+function archiveCursorHref(
+  path: string,
+  cursors: { articlesCursor?: string | null; editionsCursor?: string | null },
+): string {
+  const params = new URLSearchParams();
+  if (cursors.articlesCursor) params.set("articlesCursor", cursors.articlesCursor);
+  if (cursors.editionsCursor) params.set("editionsCursor", cursors.editionsCursor);
+  const query = params.toString();
+  return query ? `${path}?${query}` : path;
+}
+
+function ArchiveMoreLink({ href, label }: { href: string; label: string }) {
+  return (
+    <div className="flex justify-center border-t border-[var(--card-border)] pt-6">
+      <Link href={href} className="sb-button-soft text-sm">
+        {label}
+      </Link>
     </div>
   );
 }
@@ -218,17 +277,25 @@ function ConferenceArchive({
 export async function VenueArchivePage({
   slug,
   type,
+  articleCursor,
+  editionCursor,
 }: {
   slug: string;
   type: VenueType;
+  articleCursor?: string;
+  editionCursor?: string;
 }) {
   const result = await getVenuePage(slug, type);
   if (!result) notFound();
 
-  const [articles, editions] = await Promise.all([
-    getPublishedArticles(result.venue.id, 500),
-    result.venue.type === "CONFERENCE" ? getConferenceEditions(result.venue.id, result.preview) : Promise.resolve([]),
+  const [articlePage, editionPage] = await Promise.all([
+    getPublishedArticlesPage(result.venue.id, articleCursor),
+    result.venue.type === "CONFERENCE"
+      ? getConferenceEditionsPage(result.venue.id, result.preview, editionCursor)
+      : Promise.resolve({ items: [] as PublicConferenceEdition[], nextCursor: null }),
   ]);
+  const articles = articlePage.items;
+  const editions = editionPage.items;
 
   return (
     <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-10">
@@ -240,9 +307,23 @@ export async function VenueArchivePage({
       />
       <div className="mt-8">
         {result.venue.type === "JOURNAL" ? (
-          <JournalArchive venue={result.venue} articles={articles} />
+          <JournalArchive
+            venue={result.venue}
+            articles={articles}
+            nextArticleCursor={articlePage.nextCursor}
+            archivePath={`/sbj/${result.venue.slug}/archive`}
+          />
         ) : (
-          <ConferenceArchive venue={result.venue} articles={articles} editions={editions} />
+          <ConferenceArchive
+            venue={result.venue}
+            articles={articles}
+            editions={editions}
+            nextArticleCursor={articlePage.nextCursor}
+            nextEditionCursor={editionPage.nextCursor}
+            archivePath={`/sbc/${result.venue.slug}/archive`}
+            articleCursor={articleCursor}
+            editionCursor={editionCursor}
+          />
         )}
       </div>
       <VenueImprint venue={result.venue} />

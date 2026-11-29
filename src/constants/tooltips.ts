@@ -101,6 +101,7 @@ export const POSITION_START_DATE_TIP = "The expected start date for the appointm
 export const POSITION_LOCATION_TIP = "The city and country where the position is based. Optional.";
 export const POSITION_REMOTE_TIP = "Tick if the position can be done remotely or is fully online.";
 export const POSITION_DEADLINE_TIP = "The last date to submit the application.";
+export const POSITION_ROLLING_TIP = "Use this when applications are reviewed continuously and the institution has not published a fixed closing date.";
 export const POSITION_DESCRIPTION_TIP = "Required qualifications, responsibilities, and other details.";
 export const POSITION_NOTIFICATION_LINK_TIP = "URL to the official advertisement or notification.";
 export const POSITION_APPLY_LINK_TIP = "URL to the application portal or email address for applications.";

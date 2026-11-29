@@ -24,6 +24,8 @@ const VENUE_TYPE_LABELS = {
   CONFERENCE: "Conference",
 } as const;
 
+const SUBMISSIONS_PAGE_SIZE = 20;
+
 /**
  * The author's own record: every manuscript they own, plus conference
  * invitations to submit an extended version to a journal.
@@ -33,14 +35,23 @@ const VENUE_TYPE_LABELS = {
  * exists. A completed transfer is not listed twice — it already appears in the
  * manuscript list below.
  */
-export default async function SubmissionsPage() {
+export default async function SubmissionsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ cursor?: string | string[] }>;
+}) {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
 
-  const [manuscripts, invitations] = await Promise.all([
+  const params = await searchParams;
+  const cursor = typeof params.cursor === "string" ? params.cursor : undefined;
+
+  const [manuscriptPage, manuscriptTotal, manuscriptGroups, invitations] = await Promise.all([
     prisma.manuscript.findMany({
       where: { authorId: user.id },
       orderBy: { createdAt: "desc" },
+      take: SUBMISSIONS_PAGE_SIZE + 1,
+      ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
       select: {
         id: true,
         title: true,
@@ -49,8 +60,23 @@ export default async function SubmissionsPage() {
         venue: { select: { name: true, type: true } },
       },
     }),
+    prisma.manuscript.count({ where: { authorId: user.id } }),
+    prisma.manuscript.groupBy({
+      by: ["status"],
+      where: { authorId: user.id },
+      _count: { _all: true },
+    }),
     listAuthorInvitations(user.id),
   ]);
+
+  const hasMoreManuscripts = manuscriptPage.length > SUBMISSIONS_PAGE_SIZE;
+  const manuscripts = manuscriptPage.slice(0, SUBMISSIONS_PAGE_SIZE);
+  const nextManuscriptCursor = hasMoreManuscripts
+    ? manuscripts[manuscripts.length - 1]?.id
+    : undefined;
+  const manuscriptCounts = new Map(
+    manuscriptGroups.map((group) => [group.status, group._count._all]),
+  );
 
   const visibleInvitations: AuthorInvitationView[] = invitations
     .filter((invitation) => invitation.state !== "SUBMITTED")
@@ -67,15 +93,9 @@ export default async function SubmissionsPage() {
   const openCount = visibleInvitations.filter(
     (invitation) => invitation.state === "OPEN",
   ).length;
-  const inProgress = manuscripts.filter(
-    (manuscript) =>
-      manuscript.status === "SUBMITTED" ||
-      manuscript.status === "UNDER_REVIEW" ||
-      manuscript.status === "REVISION_REQUIRED",
-  ).length;
-  const published = manuscripts.filter(
-    (manuscript) => manuscript.status === "PUBLISHED",
-  ).length;
+  const inProgressCount = (["SUBMITTED", "UNDER_REVIEW", "REVISION_REQUIRED"] as const)
+    .reduce((total, status) => total + (manuscriptCounts.get(status) ?? 0), 0);
+  const published = manuscriptCounts.get("PUBLISHED") ?? 0;
 
   return (
     <main>
@@ -90,12 +110,12 @@ export default async function SubmissionsPage() {
       <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <StatCard
           label="Manuscripts"
-          value={manuscripts.length}
+          value={manuscriptTotal}
           icon={<FileText className="h-4 w-4" aria-hidden="true" />}
         />
         <StatCard
           label="In progress"
-          value={inProgress}
+          value={inProgressCount}
           icon={<TrendingUp className="h-4 w-4" aria-hidden="true" />}
         />
         <StatCard
@@ -136,7 +156,7 @@ export default async function SubmissionsPage() {
           <h2 id="manuscripts-heading" className="sb-heading text-lg">
             Manuscripts
           </h2>
-          {manuscripts.length > 0 ? (
+          {manuscriptTotal > 0 ? (
             <Link
               href="/workspace/submissions/new"
               className="sb-button-soft inline-flex items-center gap-1.5 text-sm"
@@ -147,7 +167,7 @@ export default async function SubmissionsPage() {
           ) : null}
         </div>
 
-        {manuscripts.length === 0 ? (
+        {manuscriptTotal === 0 ? (
           <div className="sb-card mt-3 text-center">
             <FilePlus2
               className="mx-auto h-8 w-8 text-slate-400"
@@ -198,6 +218,16 @@ export default async function SubmissionsPage() {
             ))}
           </ul>
         )}
+        {hasMoreManuscripts && nextManuscriptCursor ? (
+          <div className="mt-4 flex justify-center">
+            <Link
+              href={`/workspace/submissions?cursor=${encodeURIComponent(nextManuscriptCursor)}`}
+              className="sb-button-soft text-sm"
+            >
+              Older manuscripts
+            </Link>
+          </div>
+        ) : null}
       </section>
     </main>
   );

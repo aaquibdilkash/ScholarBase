@@ -1,6 +1,6 @@
 import "server-only";
 
-import type { Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 
 import prisma from "@/lib/db";
 
@@ -103,14 +103,33 @@ export type AuthorInvitation = {
 export async function listAuthorInvitations(
   userId: string,
 ): Promise<AuthorInvitation[]> {
+  // Reduce the append-only event log in PostgreSQL first. Prisma distinct is
+  // not a database DISTINCT ON and would still transfer the full history.
+  const latestEventIds = await prisma.$queryRaw<Array<{ id: string; manuscriptId: string }>>(Prisma.sql`
+    SELECT DISTINCT ON (event."manuscriptId", event."targetVenueId")
+      event."id", event."manuscriptId"
+    FROM "ManuscriptEvent" AS event
+    INNER JOIN "Manuscript" AS manuscript
+      ON manuscript."id" = event."manuscriptId"
+    WHERE manuscript."authorId" = ${userId}
+      AND event."targetVenueId" IS NOT NULL
+      AND event."type" IN (${Prisma.join(INVITATION_EVENT_TYPES)})
+    ORDER BY
+      event."manuscriptId",
+      event."targetVenueId",
+      event."createdAt" DESC,
+      (event."type" = 'TRANSFER_DECLINED') DESC,
+      event."id" DESC
+  `);
+
+  if (latestEventIds.length === 0) return [];
+
+  const eventIds = latestEventIds.map((event) => event.id);
+  const sourceManuscriptIds = [...new Set(latestEventIds.map((event) => event.manuscriptId))];
+
   const [events, clones] = await Promise.all([
     prisma.manuscriptEvent.findMany({
-      where: {
-        type: { in: [...INVITATION_EVENT_TYPES] },
-        targetVenueId: { not: null },
-        manuscript: { authorId: userId },
-      },
-      orderBy: { createdAt: "desc" },
+      where: { id: { in: eventIds } },
       select: {
         id: true,
         type: true,
@@ -129,8 +148,7 @@ export async function listAuthorInvitations(
     }),
     prisma.manuscript.findMany({
       where: {
-        authorId: userId,
-        originalManuscriptId: { not: null },
+        originalManuscriptId: { in: sourceManuscriptIds },
         status: { not: "WITHDRAWN" },
       },
       select: { originalManuscriptId: true, venueId: true },
@@ -143,19 +161,10 @@ export async function listAuthorInvitations(
       .map((clone) => invitationKey(clone.originalManuscriptId!, clone.venueId)),
   );
 
-  const grouped = new Map<string, (typeof events)[number][]>();
+  const latestByPair = new Map<string, (typeof events)[number]>();
   for (const event of events) {
     if (!event.targetVenueId || !event.targetVenue) continue;
-    const key = invitationKey(event.manuscript.id, event.targetVenueId);
-    const list = grouped.get(key) ?? [];
-    list.push(event);
-    grouped.set(key, list);
-  }
-
-  const latestByPair = new Map<string, (typeof events)[number]>();
-  for (const [key, list] of grouped) {
-    const winner = latestInvitationEvent(list);
-    if (winner) latestByPair.set(key, winner);
+    latestByPair.set(invitationKey(event.manuscript.id, event.targetVenueId), event);
   }
 
   return [...latestByPair.values()].map((event) => {

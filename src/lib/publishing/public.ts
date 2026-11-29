@@ -172,6 +172,11 @@ export type PublicConferenceEdition = {
   }>;
 };
 
+export type CursorPage<T> = {
+  items: T[];
+  nextCursor: string | null;
+};
+
 export type PublicJournalIssue = {
   id: string;
   volume: number;
@@ -358,6 +363,7 @@ export async function getPublishedArticles(
     orderBy: [
       { publishedAt: { sort: "desc", nulls: "last" } },
       { createdAt: "desc" },
+      { id: "desc" },
     ],
     take,
     select: ARTICLE_SELECT,
@@ -366,15 +372,54 @@ export async function getPublishedArticles(
   return rows.map(toArticleSummary);
 }
 
-export async function getConferenceEditions(
+const ARCHIVE_PAGE_SIZE = 50;
+
+export async function getPublishedArticlesPage(
+  venueId: string,
+  cursor?: string,
+): Promise<CursorPage<ArticleSummary>> {
+  const rows = await prisma.manuscript.findMany({
+    where: { venueId, status: "PUBLISHED" },
+    orderBy: [
+      { publishedAt: { sort: "desc", nulls: "last" } },
+      { createdAt: "desc" },
+      { id: "desc" },
+    ],
+    take: ARCHIVE_PAGE_SIZE + 1,
+    ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+    select: ARTICLE_SELECT,
+  });
+
+  const page = rows.slice(0, ARCHIVE_PAGE_SIZE);
+  return {
+    items: page.map(toArticleSummary),
+    nextCursor: rows.length > ARCHIVE_PAGE_SIZE
+      ? page[page.length - 1]?.id ?? null
+      : null,
+  };
+}
+
+const EDITION_PAGE_SIZE = 24;
+
+export async function getConferenceEditionsPage(
   venueId: string,
   includeUnpublished = false,
-): Promise<PublicConferenceEdition[]> {
-  return prisma.conferenceEdition.findMany({
+  cursor?: string,
+): Promise<CursorPage<PublicConferenceEdition>> {
+  const rows = await prisma.conferenceEdition.findMany({
     where: { venueId, ...(includeUnpublished ? {} : { isPublished: true }) },
-    orderBy: [{ year: "desc" }, { term: "desc" }],
+    orderBy: [{ year: "desc" }, { term: "desc" }, { id: "desc" }],
+    take: EDITION_PAGE_SIZE + 1,
+    ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
     select: EDITION_SELECT,
   });
+  const page = rows.slice(0, EDITION_PAGE_SIZE);
+  return {
+    items: page,
+    nextCursor: rows.length > EDITION_PAGE_SIZE
+      ? page[page.length - 1]?.id ?? null
+      : null,
+  };
 }
 
 export const getConferenceEditionPage = cache(async function getConferenceEditionPage(
@@ -452,8 +497,40 @@ export function groupIntoIssues(
 
 export const issueStats = countIssues<ArticleSummary>;
 
+type VenueCursor = {
+  launchedAt: string | null;
+  name: string;
+  slug: string;
+};
+
+function decodeVenueCursor(value: string | undefined): VenueCursor | null {
+  if (!value) return null;
+  try {
+    const parsed = JSON.parse(Buffer.from(value, "base64url").toString("utf8")) as Partial<VenueCursor>;
+    if (
+      typeof parsed.name !== "string" ||
+      typeof parsed.slug !== "string" ||
+      (parsed.launchedAt !== null && typeof parsed.launchedAt !== "string")
+    ) return null;
+    return { launchedAt: parsed.launchedAt ?? null, name: parsed.name, slug: parsed.slug };
+  } catch {
+    return null;
+  }
+}
+
+function encodeVenueCursor(venue: { launchedAt: Date | null; name: string; slug: string }): string {
+  return Buffer.from(JSON.stringify({
+    launchedAt: venue.launchedAt?.toISOString() ?? null,
+    name: venue.name,
+    slug: venue.slug,
+  })).toString("base64url");
+}
+
 /** Published, non-demo venues for the directory pages. */
-export async function getPublishedVenues(type: VenueType): Promise<  Array<{
+export async function getPublishedVenues(
+  type: VenueType,
+  cursor?: string,
+): Promise<CursorPage<{
     slug: string;
     name: string;
     aimsAndScope: string | null;
@@ -463,11 +540,28 @@ export async function getPublishedVenues(type: VenueType): Promise<  Array<{
     editorName: string | null;
     launchedAt: Date | null;
     _count: { manuscripts: number };
-  }>
-> {
-  return prisma.venue.findMany({
-    where: { type, isPublished: true, isDemo: false },
-    orderBy: [{ launchedAt: "desc" }, { name: "asc" }],
+  }>> {
+  const where: Prisma.VenueWhereInput = { type, isPublished: true, isDemo: false };
+  const after = decodeVenueCursor(cursor);
+  if (after) {
+    const sameDate = after.launchedAt ? new Date(after.launchedAt) : null;
+    where.OR = sameDate
+      ? [
+          { launchedAt: { lt: sameDate } },
+          { launchedAt: sameDate, name: { gt: after.name } },
+          { launchedAt: sameDate, name: after.name, slug: { gt: after.slug } },
+          { launchedAt: null },
+        ]
+      : [
+          { launchedAt: null, name: { gt: after.name } },
+          { launchedAt: null, name: after.name, slug: { gt: after.slug } },
+        ];
+  }
+
+  const rows = await prisma.venue.findMany({
+    where,
+    orderBy: [{ launchedAt: "desc" }, { name: "asc" }, { slug: "asc" }],
+    take: 25 + 1,
     select: {
       slug: true,
       name: true,
@@ -482,6 +576,13 @@ export async function getPublishedVenues(type: VenueType): Promise<  Array<{
       _count: { select: { manuscripts: { where: { status: "PUBLISHED" } } } },
     },
   });
+  const page = rows.slice(0, 25);
+  return {
+    items: page,
+    nextCursor: rows.length > 25 && page[page.length - 1]
+      ? encodeVenueCursor(page[page.length - 1])
+      : null,
+  };
 }
 
 /** Article summary → the shape citation builders and metadata consume. */

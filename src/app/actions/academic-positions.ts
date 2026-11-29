@@ -57,6 +57,15 @@ function readOptionalDate(formData: FormData, key: string): Date | null {
   return date;
 }
 
+function readPositionDeadline(formData: FormData, isRolling: boolean): Date | null {
+  if (isRolling) return null;
+  const raw = readOptionalFormValue(formData, "deadline")?.trim() ?? "";
+  if (!raw) throw new Error("Last Date to Apply is required unless applications are rolling.");
+  const deadline = new Date(raw);
+  if (Number.isNaN(deadline.getTime())) throw new Error("Invalid application deadline.");
+  return deadline;
+}
+
 /**
  * Loads one page of academic position rows for the
  * *current* viewer.
@@ -97,6 +106,7 @@ export const getAcademicPositionById = cache(async (id: string, userId?: string)
       location: true,
       isRemote: true,
       deadline: true,
+      isRolling: true,
       description: true,
       imageUrl: true,
       notificationLink: true,
@@ -177,7 +187,8 @@ export async function createAcademicPosition(formData: FormData) {
   const startDate = readOptionalDate(formData, "startDate");
   const location = readOptionalShortText(formData, "location", MAX_POSITION_LOCATION, "Location");
   const isRemote = readFormValue(formData, "isRemote") === "on";
-  const deadline = new Date(readFormValue(formData, "deadline"));
+  const isRolling = formData.get("isRolling") === "on";
+  const deadline = readPositionDeadline(formData, isRolling);
   const description = readFormValue(formData, "description");
   assertRichTextWithinLimit(description, MAX_POSITION_DESCRIPTION, "Description");
   const notificationLink = readFormValue(formData, "notificationLink");
@@ -223,6 +234,7 @@ export async function createAcademicPosition(formData: FormData) {
         location,
         isRemote,
         deadline,
+        isRolling,
         description: publishedHtml,
         imageUrl: coverUrl,
         notificationLink: safeNotificationLink,
@@ -245,6 +257,7 @@ export async function createAcademicPosition(formData: FormData) {
         location: true,
         isRemote: true,
         deadline: true,
+        isRolling: true,
         description: true,
         notificationLink: true,
         applyLink: true,
@@ -297,7 +310,7 @@ export async function createAcademicPosition(formData: FormData) {
     targetType: "academicPosition",
     targetId: academicPosition.id,
     title: `${user.email?.split("@")[0] || "Someone"} posted a new academic position`,
-    body: `${title} at ${institution} - Apply by ${deadline.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}`,
+    body: `${title} at ${institution} - ${isRolling ? "Rolling applications" : `Apply by ${deadline!.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}`}`,
   });
 
   // Purge the cached academic position pages: publish must be visible at once, not after the TTL.
@@ -322,7 +335,8 @@ export async function updateAcademicPosition(formData: FormData, academicPositio
   const startDate = readOptionalDate(formData, "startDate");
   const location = readOptionalShortText(formData, "location", MAX_POSITION_LOCATION, "Location");
   const isRemote = readFormValue(formData, "isRemote") === "on";
-  const deadline = new Date(readFormValue(formData, "deadline"));
+  const isRolling = formData.get("isRolling") === "on";
+  const deadline = readPositionDeadline(formData, isRolling);
   const description = readFormValue(formData, "description");
   assertRichTextWithinLimit(description, MAX_POSITION_DESCRIPTION, "Description");
   const notificationLink = readFormValue(formData, "notificationLink");
@@ -391,6 +405,7 @@ export async function updateAcademicPosition(formData: FormData, academicPositio
       location,
       isRemote,
       deadline,
+      isRolling,
       description: publishedHtml,
       imageUrl: coverUrl,
       notificationLink: safeNotificationLink,
@@ -413,6 +428,7 @@ export async function updateAcademicPosition(formData: FormData, academicPositio
       location: true,
       isRemote: true,
       deadline: true,
+      isRolling: true,
       description: true,
       imageUrl: true,
       notificationLink: true,

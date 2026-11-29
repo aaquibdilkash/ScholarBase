@@ -45,15 +45,15 @@ const activityFindMany = vi.fn(async (_args?: unknown) => [
   },
 ]);
 
-// Bookmark rows for a deleted entity, keyed so the test can control the
-// bookmarkers whose tabs must be purged.
-const socialPostBookmarkFindMany = vi.fn(async () => [] as Array<{ userId: string }>);
+// Distinct bookmarkers for a deleted entity, returned by the database so the
+// application does not load duplicate bookmark rows into memory.
+const bookmarkerQueryRaw = vi.fn(async () => [] as Array<{ userId: string }>);
 
 vi.mock("@/lib/db", () => ({
   default: {
     user: { findUnique: userFindUnique },
     userActivity: { findMany: activityFindMany },
-    socialPostBookmark: { findMany: socialPostBookmarkFindMany },
+    $queryRaw: bookmarkerQueryRaw,
   },
 }));
 
@@ -395,19 +395,14 @@ describe("profile tab purges", () => {
   it("purges every bookmarker's tab once when their bookmarked content is deleted", async () => {
     // Alice bookmarked the post twice (two rows, same user) and Bob once —
     // each bookmarker's tab must be evicted exactly once.
-    socialPostBookmarkFindMany.mockResolvedValue([
+    bookmarkerQueryRaw.mockResolvedValue([
       { userId: ALICE },
       { userId: BOB },
-      { userId: ALICE },
     ]);
 
     await revalidateBookmarkersForDeletedContent("SOCIAL_POST", "post-1");
 
-    expect(socialPostBookmarkFindMany).toHaveBeenCalledTimes(1);
-    expect(socialPostBookmarkFindMany).toHaveBeenCalledWith({
-      where: { socialPostId: "post-1" },
-      select: { userId: true },
-    });
+    expect(bookmarkerQueryRaw).toHaveBeenCalledTimes(1);
     expect(revalidateTag).toHaveBeenCalledTimes(2);
     expect(revalidateTag).toHaveBeenCalledWith(
       `${PROFILE_BOOKMARKS_TAG}:${ALICE}`,
@@ -425,7 +420,7 @@ describe("profile tab purges", () => {
       "post-1",
     );
 
-    expect(socialPostBookmarkFindMany).not.toHaveBeenCalled();
+    expect(bookmarkerQueryRaw).not.toHaveBeenCalled();
     expect(revalidateTag).not.toHaveBeenCalled();
   });
 });

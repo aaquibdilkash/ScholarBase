@@ -34,7 +34,9 @@ export function AcademicPositionCard({ academicPosition,
   const isFollowing = (academicPosition.author?.followers?.length ?? 0) > 0;
   const userVote: "UPVOTE" | "DOWNVOTE" | null =
     (academicPosition.votes || [])[0]?.voteType ?? null;
-  const urgency = getTimeLeft(academicPosition.deadline);
+  const urgency = academicPosition.isRolling || !academicPosition.deadline
+    ? null
+    : getTimeLeft(academicPosition.deadline);
   const positionTypeLabel = getPositionTypeLabel(academicPosition.positionType);
   const employmentTypeLabel = getEmploymentTypeLabel(academicPosition.employmentType);
   const salaryLabel = academicPosition.salaryOrStipend;
@@ -51,21 +53,16 @@ export function AcademicPositionCard({ academicPosition,
     .filter((part): part is string => !!part)
     .join(" • ");
   const shareTitle = `${academicPosition.title} at ${academicPosition.institution}`;
+  const applicationTiming = academicPosition.isRolling
+    ? "Applications are accepted on a rolling basis"
+    : `Last date to apply: ${new Date(academicPosition.deadline!).toLocaleDateString("en-US", {
+      year: "numeric",
+      month: "long",
+      day: "numeric",
+    })}`;
   const shareText = shareAffiliation
-    ? `${academicPosition.title} at ${academicPosition.institution} (${shareAffiliation}). Last date to apply: ${
-    new Date(academicPosition.deadline).toLocaleDateString("en-US", {
-      year: "numeric",
-      month: "long",
-      day: "numeric",
-    })
-  }.`
-    : `${academicPosition.title} at ${academicPosition.institution}. Last date to apply: ${
-    new Date(academicPosition.deadline).toLocaleDateString("en-US", {
-      year: "numeric",
-      month: "long",
-      day: "numeric",
-    })
-  }.`;
+    ? `${academicPosition.title} at ${academicPosition.institution} (${shareAffiliation}). ${applicationTiming}.`
+    : `${academicPosition.title} at ${academicPosition.institution}. ${applicationTiming}.`;
 
   return (
     <ListPageCardShell
@@ -230,9 +227,11 @@ export function AcademicPositionCard({ academicPosition,
             <div className="mb-2 flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
               <Clock className="h-4 w-4 shrink-0 text-slate-400" strokeWidth={2} />
               <span>
-                Last Date:{" "}
+                {academicPosition.isRolling ? "Applications:" : "Last Date:"}{" "}
                 <span className="font-medium">
-                  {formatDate(academicPosition.deadline)}
+                  {academicPosition.isRolling
+                    ? "Accepted on a rolling basis"
+                    : formatDate(academicPosition.deadline)}
                 </span>
               </span>
             </div>

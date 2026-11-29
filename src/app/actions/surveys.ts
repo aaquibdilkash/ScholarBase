@@ -475,7 +475,8 @@ export async function updateSurvey(formData: FormData, surveyId: string) {
   const submittedIds = questions.flatMap((question) =>
     question.id ? [question.id] : [],
   );
-  if (new Set(submittedIds).size !== submittedIds.length) {
+  const submittedIdSet = new Set(submittedIds);
+  if (submittedIdSet.size !== submittedIds.length) {
     throw new Error("Each survey question may only be submitted once.");
   }
 
@@ -704,7 +705,7 @@ export async function updateSurvey(formData: FormData, surveyId: string) {
     }
 
     const removedQuestions = existingQuestions.filter(
-      (question) => !submittedIds.includes(question.id),
+      (question) => !submittedIdSet.has(question.id),
     );
     for (const question of removedQuestions) {
       if (question.totalAnswers > 0) {
@@ -1203,11 +1204,13 @@ export async function submitSurveyResponse(
       const deletedQuestionIds = [
         ...new Set(deletedAnswers.map((a) => a.questionId)),
       ];
+      const newQuestionIdSet = new Set(newQuestionIds);
+      const deletedQuestionIdSet = new Set(deletedQuestionIds);
       const questionsToDecrement = deletedQuestionIds.filter(
-        (id) => !newQuestionIds.includes(id),
+        (id) => !newQuestionIdSet.has(id),
       );
       const questionsToIncrement = newQuestionIds.filter(
-        (id) => !deletedQuestionIds.includes(id),
+        (id) => !deletedQuestionIdSet.has(id),
       );
 
       if (questionsToIncrement.length > 0) {

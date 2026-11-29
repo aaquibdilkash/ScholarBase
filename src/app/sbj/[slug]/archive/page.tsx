@@ -21,9 +21,18 @@ export async function generateMetadata({
 
 export default async function JournalArchivePage({
   params,
+  searchParams,
 }: {
   params: Promise<{ slug: string }>;
+  searchParams: Promise<{ articlesCursor?: string | string[] }>;
 }) {
   const { slug } = await params;
-  return <VenueArchivePage slug={slug} type="JOURNAL" />;
+  const query = await searchParams;
+  return (
+    <VenueArchivePage
+      slug={slug}
+      type="JOURNAL"
+      articleCursor={typeof query.articlesCursor === "string" ? query.articlesCursor : undefined}
+    />
+  );
 }

@@ -2,9 +2,7 @@ import { NextResponse } from 'next/server'
 import prisma from '@/lib/db'
 import { verifyCronSecret } from '@/lib/cron'
 import { CONTENT_TABLES } from '@/lib/module-registry'
-import {
-  deleteAllNotificationsForContent,
-} from '@/lib/notifications'
+import { deleteNotificationsForContent } from '@/lib/transactions'
 import type { ModuleKey } from '@/lib/transactions'
 
 /** Map the CronContentTable names (PascalCase) to ENTITY_CONFIG module keys. */
@@ -47,9 +45,14 @@ export async function GET() {
         `);
 
         const moduleKey = TABLE_TO_MODULE[table];
-        for (const row of rowsToDelete) {
-          await deleteAllNotificationsForContent(tx, moduleKey!, row.id);
-          totalNotificationsDeleted += 1;
+        if (moduleKey && rowsToDelete.length > 0) {
+          // Normalized content keys let one indexed delete cover every expired
+          // row and its descendants. Do not turn this maintenance job into one
+          // database round trip per post.
+          totalNotificationsDeleted += await deleteNotificationsForContent(
+            tx,
+            rowsToDelete.map((row) => row.id),
+          );
         }
 
         // Deletes rows where isDeleted is true AND the deletion happened 30+ days ago.

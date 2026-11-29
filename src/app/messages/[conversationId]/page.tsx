@@ -6,6 +6,7 @@ import React, {
   useContext,
   useRef,
   useCallback,
+  useMemo,
 } from "react";
 import Link from "next/link";
 import { UserAvatar } from "@/components/ui/UserAvatar";
@@ -399,11 +400,20 @@ export default function ConversationPage({
   const isOtherOnline = !isGroup && otherParticipant
     ? onlineUserIds.has(otherParticipant.id)
     : false;
+  const participantNamesById = useMemo(
+    () => new Map(
+      (conversation?.participants ?? []).map((participant) => [
+        participant.user.id,
+        participant.user.name,
+      ]),
+    ),
+    [conversation?.participants],
+  );
   const onlineGroupCount = isGroup
     ? (conversation?.participants.filter((participant) => participant.user.id !== userId && onlineUserIds.has(participant.user.id)).length ?? 0)
     : 0;
   const typingNames = isGroup
-    ? [...typingUserIds].map((id) => conversation?.participants.find((participant) => participant.user.id === id)?.user.name || "Scholar")
+    ? [...typingUserIds].map((id) => participantNamesById.get(id) || "Scholar")
     : [];
   const groupReadCutoff = isGroup && conversation
     ? Math.min(...conversation.participants.filter((participant) => participant.user.id !== userId).map((participant) => groupReadAt[participant.user.id] ?? 0))

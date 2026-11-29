@@ -972,9 +972,9 @@ export async function resolveNestedNotificationTargetId(
 export async function deleteNotificationsForContent(
   tx: Prisma.TransactionClient,
   targetIds: string[],
-): Promise<void> {
-  if (targetIds.length === 0) return;
-  await tx.notification.deleteMany({
+): Promise<number> {
+  if (targetIds.length === 0) return 0;
+  const deleted = await tx.notification.deleteMany({
     where: {
       OR: [
         { contentId: { in: targetIds } },
@@ -984,4 +984,5 @@ export async function deleteNotificationsForContent(
       ],
     },
   });
+  return deleted.count;
 }

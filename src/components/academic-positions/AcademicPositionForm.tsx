@@ -43,6 +43,7 @@ import {
   POSITION_LOCATION_TIP,
   POSITION_REMOTE_TIP,
   POSITION_DEADLINE_TIP,
+  POSITION_ROLLING_TIP,
   POSITION_DESCRIPTION_TIP,
   POSITION_NOTIFICATION_LINK_TIP,
   POSITION_APPLY_LINK_TIP,
@@ -63,6 +64,7 @@ export type AcademicPositionFormValues = {
   location: string;
   isRemote: boolean;
   deadline: string;
+  isRolling: boolean;
   description: string;
   notificationLink: string;
   applyLink: string;
@@ -93,6 +95,7 @@ export default function AcademicPositionForm({
     location: initialValues?.location ?? "",
     isRemote: initialValues?.isRemote ?? false,
     deadline: initialValues?.deadline ?? "",
+    isRolling: initialValues?.isRolling ?? false,
     description: initialValues?.description ?? "",
     notificationLink: initialValues?.notificationLink ?? "",
     applyLink: initialValues?.applyLink ?? "",
@@ -403,13 +406,29 @@ return (
           type="date"
           name="deadline"
           className="sb-input"
-          required
+          required={!draftFields.isRolling}
           min={today}
           value={draftFields.deadline}
           onChange={(e) => updateDraftField("deadline", e.target.value)}
-          disabled={isPending}
+          disabled={isPending || draftFields.isRolling}
         />
       </div>
+
+      <label className="inline-flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300">
+        <input
+          type="checkbox"
+          name="isRolling"
+          className="h-4 w-4 rounded border-slate-300"
+          checked={draftFields.isRolling}
+          onChange={(e) => {
+            updateDraftField("isRolling", e.target.checked);
+            if (e.target.checked) updateDraftField("deadline", "");
+          }}
+          disabled={isPending}
+        />
+        Rolling applications (no fixed closing date)
+        <InfoTooltip message={POSITION_ROLLING_TIP} />
+      </label>
 
       <div>
         <label className="sb-label inline-flex items-center gap-1.5">

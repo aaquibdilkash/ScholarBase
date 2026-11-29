@@ -213,6 +213,7 @@ export async function updatePublication(
   if (!publication) throw new Error("Publication not found.");
   if (publication.authorId !== user.id) throw new Error("Not authorized to edit this publication.");
   const previousAuthorIds = publication.publicationAuthors.map(({ userId }) => userId);
+  const previousAuthorIdSet = new Set(previousAuthorIds);
 
   const updatedPublication = await prisma.$transaction(async (tx) => {
     await tx.publicationAuthor.deleteMany({ where: { publicationId } });
@@ -243,7 +244,7 @@ export async function updatePublication(
 
   // Notify scholars newly added as co-authors on edit
   const newlyAddedAuthorIds = linkedPeople.authorIds.filter(
-    (id) => id !== user.id && !previousAuthorIds.includes(id),
+    (id) => id !== user.id && !previousAuthorIdSet.has(id),
   );
   if (newlyAddedAuthorIds.length > 0) {
     await Promise.all(

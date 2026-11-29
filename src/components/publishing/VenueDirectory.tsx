@@ -26,9 +26,11 @@ type DirectoryEntry = {
 export function VenueDirectory({
   type,
   venues,
+  nextCursor,
 }: {
   type: VenueType;
   venues: DirectoryEntry[];
+  nextCursor: string | null;
 }) {
   const isJournal = type === "JOURNAL";
   const base = isJournal ? "/sbj" : "/sbc";
@@ -95,6 +97,16 @@ export function VenueDirectory({
           })}
         </ul>
       )}
+      {nextCursor ? (
+        <div className="mt-6 flex justify-center">
+          <Link
+            href={`${base}?cursor=${encodeURIComponent(nextCursor)}`}
+            className="sb-button-soft text-sm"
+          >
+            Load more {isJournal ? "journals" : "conferences"}
+          </Link>
+        </div>
+      ) : null}
     </main>
   );
 }

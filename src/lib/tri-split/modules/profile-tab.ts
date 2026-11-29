@@ -43,6 +43,7 @@
  * a profile edit for the same reason.
  */
 import { revalidateTag, unstable_cache as unstableCache } from "next/cache";
+import { Prisma } from "@prisma/client";
 
 import prisma from "@/lib/db";
 import { ENTITY_CONFIG, type ModuleKey } from "@/lib/transactions";
@@ -439,18 +440,14 @@ export async function revalidateBookmarkersForDeletedContent(
   if (!config) return;
 
   try {
-    const bookmarkDelegate = (prisma as unknown as Record<string, {
-      findMany: (args: unknown) => Promise<Array<{ userId: string }>>;
-    }>)[config.bookmarkModel];
-
-    const bookmarks = await bookmarkDelegate.findMany({
-      where: { [config.parentFk]: entityId },
-      select: { userId: true },
-    });
-
-    const userIds = [...new Set(bookmarks.map((b) => b.userId).filter(Boolean))];
-    for (const userId of userIds) {
-      revalidateProfileBookmarks(userId);
+    const bookmarkTable = config.bookmarkModel.charAt(0).toUpperCase() + config.bookmarkModel.slice(1);
+    const userIds = await prisma.$queryRaw<Array<{ userId: string }>>(Prisma.sql`
+      SELECT DISTINCT "userId"
+      FROM ${Prisma.raw(`"${bookmarkTable}"`)}
+      WHERE ${Prisma.raw(`"${config.parentFk}"`)} = ${entityId}
+    `);
+    for (const { userId } of userIds) {
+      if (userId) revalidateProfileBookmarks(userId);
     }
   } catch (err) {
     console.error(

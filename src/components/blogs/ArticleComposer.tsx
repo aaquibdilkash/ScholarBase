@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import { RichContent } from "@/components/content/RichContent";
 import { SubmitBtnWithAuth } from "@/components/ui/SubmitBtnWithAuth";
@@ -172,6 +172,7 @@ export function ArticleComposer({
     () => content || "<p>Start writing to see the live article preview.</p>",
     [content],
   );
+  const [activeTab, setActiveTab] = useState<"build" | "preview">("build");
 
   const isContentOverLimit = getRichTextLength(content) > MAX_ARTICLE_CONTENT;
   const isFormOverLimit = isContentOverLimit;
@@ -193,10 +194,44 @@ export function ArticleComposer({
 
   return (
     <form onSubmit={onSubmit} className="flex min-w-0 flex-col gap-6">
-      <CautionNote />
-      <div className="grid gap-6 lg:h-[920px] lg:grid-cols-[1fr_1.05fr] lg:items-stretch lg:gap-8 xl:h-[980px]">
-        {/* Left column: form fields. */}
-        <div className="flex min-h-0 min-w-0 flex-col gap-6">
+      <div
+        role="tablist"
+        aria-label="Blog editor"
+        className="flex w-full gap-2 rounded-2xl border border-slate-200 bg-white/80 p-1.5 shadow-sm dark:border-slate-800 dark:bg-slate-950/80"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "build"}
+          onClick={() => setActiveTab("build")}
+          className={`flex-1 rounded-xl px-6 py-2 text-center font-semibold transition-all ${
+            activeTab === "build"
+              ? "bg-slate-950 text-white shadow-sm dark:bg-slate-100 dark:text-slate-950"
+              : "text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
+          }`}
+        >
+          ✏️ Write
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "preview"}
+          onClick={() => setActiveTab("preview")}
+          className={`flex-1 rounded-xl px-6 py-2 text-center font-semibold transition-all ${
+            activeTab === "preview"
+              ? "bg-slate-950 text-white shadow-sm dark:bg-slate-100 dark:text-slate-950"
+              : "text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
+          }`}
+        >
+          👁️ Preview
+        </button>
+      </div>
+
+      {activeTab === "build" ? (
+        <>
+          <CautionNote />
+          <div className="space-y-6">
+          <div className="grid gap-6 md:grid-cols-2">
           <div>
             <label className="sb-label inline-flex items-center gap-1.5">
               Blog Title
@@ -251,8 +286,9 @@ export function ArticleComposer({
               onChange={(url) => updateDraftField("coverImageUrl", url)}
             />
           </div>
+          </div>
 
-          <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+          <div className="flex min-w-0 flex-col">
             <div className="mb-3 flex items-center justify-between gap-3">
               <label className="sb-label mb-0 inline-flex items-center gap-1.5">
                 Content
@@ -263,22 +299,22 @@ export function ArticleComposer({
               </span>
             </div>
 
-            <div className="flex min-h-0 min-w-0 flex-col overflow-hidden rounded-[24px] border border-slate-200 bg-white lg:min-h-0 lg:flex-1">
+            <div className="flex min-h-[560px] min-w-0 flex-col overflow-hidden rounded-[24px] border border-slate-200 bg-white">
               <Editor
                 maxLength={MAX_ARTICLE_CONTENT}
                 value={content}
                 onChange={(value: string) => updateDraftField("content", value)}
                 onImageUpload={handleImageUpload}
-                className="min-h-0 lg:flex-1"
+                className="min-h-[560px]"
                 scrollable
               />
               <input type="hidden" name="content" value={content} />
             </div>
           </div>
-        </div>
-
-        {/* Right column: preview card. */}
-        <section className="sb-surface-strong flex min-h-0 min-w-0 flex-col overflow-hidden border border-slate-200/70 lg:min-h-0 lg:flex-1">
+          </div>
+        </>
+      ) : (
+        <section className="sb-surface-strong flex min-h-[720px] min-w-0 flex-col overflow-hidden border border-slate-200/70">
           <div className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-100 px-6 py-4 dark:border-slate-800">
             <div className="min-w-0">
               <p className="text-xs font-semibold uppercase tracking-[0.22em] text-slate-500 dark:text-slate-400">
@@ -293,7 +329,7 @@ export function ArticleComposer({
             </div>
           </div>
 
-          <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-6">
+          <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-6 sm:p-8 lg:p-10">
             <p className="break-words text-sm leading-relaxed text-slate-600 dark:text-slate-400">
               {draftFields.excerpt ||
                 "Your short description will appear here."}
@@ -304,10 +340,10 @@ export function ArticleComposer({
             </div>
           </div>
         </section>
-      </div>
+      )}
 
-      {/* Actions on the next line, right-aligned under the preview. */}
-      <div className="flex justify-end gap-3 border-t border-slate-100 pt-4">
+      {activeTab === "build" && (
+        <div className="flex justify-end gap-3 border-t border-slate-100 pt-4">
         <FormCancelButton />
         <SubmitBtnWithAuth
           disabled={isPending || isFormOverLimit}
@@ -322,7 +358,8 @@ export function ArticleComposer({
               ? "Save Changes"
               : "Publish Blog"}
         </SubmitBtnWithAuth>
-      </div>
+        </div>
+      )}
     </form>
   );
 }

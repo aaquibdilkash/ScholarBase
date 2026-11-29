@@ -21,9 +21,22 @@ export async function generateMetadata({
 
 export default async function ConferenceArchivePage({
   params,
+  searchParams,
 }: {
   params: Promise<{ slug: string }>;
+  searchParams: Promise<{
+    articlesCursor?: string | string[];
+    editionsCursor?: string | string[];
+  }>;
 }) {
   const { slug } = await params;
-  return <VenueArchivePage slug={slug} type="CONFERENCE" />;
+  const query = await searchParams;
+  return (
+    <VenueArchivePage
+      slug={slug}
+      type="CONFERENCE"
+      articleCursor={typeof query.articlesCursor === "string" ? query.articlesCursor : undefined}
+      editionCursor={typeof query.editionsCursor === "string" ? query.editionsCursor : undefined}
+    />
+  );
 }

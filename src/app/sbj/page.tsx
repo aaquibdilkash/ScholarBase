@@ -12,7 +12,15 @@ export const metadata: Metadata = buildMetadata({
   section: "Research journals",
 });
 
-export default async function JournalsIndexPage() {
-  const venues = await getPublishedVenues("JOURNAL");
-  return <VenueDirectory type="JOURNAL" venues={venues} />;
+export default async function JournalsIndexPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ cursor?: string | string[] }>;
+}) {
+  const query = await searchParams;
+  const page = await getPublishedVenues(
+    "JOURNAL",
+    typeof query.cursor === "string" ? query.cursor : undefined,
+  );
+  return <VenueDirectory type="JOURNAL" venues={page.items} nextCursor={page.nextCursor} />;
 }

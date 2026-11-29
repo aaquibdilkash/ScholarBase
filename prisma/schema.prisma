@@ -2756,7 +2756,9 @@ model AcademicPosition {
   startDate        DateTime?
   location         String?
   isRemote         Boolean        @default(false)
-  deadline         DateTime
+  /// Null for rolling applications, where the institution does not publish a fixed closing date.
+  deadline         DateTime?
+  isRolling        Boolean        @default(false)
   description      String
   imageUrl         String?
   notificationLink String?
@@ -3131,6 +3133,7 @@ model Venue {
   updatedAt DateTime @updatedAt
 
   @@index([type, isPublished])
+  @@index([type, isPublished, isDemo, launchedAt(sort: Desc), name, slug])
 }
 
 /// One actual occurrence of a first-party conference. The venue is the stable
@@ -3171,6 +3174,7 @@ model ConferenceEdition {
   @@unique([venueId, slug])
   @@unique([venueId, year, term])
   @@index([venueId, isPublished, startsAt(sort: Desc)])
+  @@index([venueId, isPublished, year(sort: Desc), term(sort: Desc), id(sort: Desc)])
   @@index([venueId, status])
 }
 
@@ -3301,6 +3305,7 @@ model Manuscript {
   updatedAt DateTime @updatedAt
 
   @@index([venueId, status, createdAt(sort: Desc)])
+  @@index([venueId, status, publishedAt(sort: Desc), createdAt(sort: Desc), id(sort: Desc)])
   @@index([editionId, status, createdAt(sort: Desc)])
   @@index([journalIssueId, status, createdAt(sort: Desc)])
   @@index([authorId, createdAt(sort: Desc)])
@@ -3452,6 +3457,7 @@ model ManuscriptEvent {
   createdAt DateTime @default(now())
 
   @@index([manuscriptId, createdAt])
+  @@index([manuscriptId, targetVenueId, createdAt(sort: Desc)])
   @@index([targetVenueId, type])
 }
 
