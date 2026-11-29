@@ -8,8 +8,13 @@
 #           STAGING_DB_CONTAINER env var to override the container ID.
 set -euo pipefail
 
-# Load .env if it exists (already-set env vars take precedence)
-if [ -f .env ]; then
+# The target-specific file is authoritative. This prevents a previously
+# sourced production DIRECT_URL from being used against staging.
+if [ -f cool_staging.env ]; then
+  set -a
+  . ./cool_staging.env
+  set +a
+elif [ -z "${DIRECT_URL:-}" ] && [ -f .env ]; then
   set -a
   . .env
   set +a
@@ -17,17 +22,19 @@ fi
 
 SSH_HOST="ubuntu@100.114.43.64"
 SSH_KEY="${HOME}/.ssh/scholarbase_oracle"
-LOCAL_PORT="15432"
+LOCAL_PORT="${PRISMA_TUNNEL_PORT:-}"
 
 # Staging container ID — override via env var if different
 DB_CONTAINER="${STAGING_DB_CONTAINER:-supabase-db-1gzzigqz5jnyp8nsmjxzcauc}"
 
 TUNNEL_PID=""
+TUNNEL_LOG=""
 
 cleanup() {
   echo ""
   echo "Stopping SSH tunnel..."
   if [ -n "$TUNNEL_PID" ]; then kill "$TUNNEL_PID" 2>/dev/null || true; fi
+  if [ -n "$TUNNEL_LOG" ]; then rm -f "$TUNNEL_LOG"; fi
 }
 trap cleanup EXIT INT TERM
 
@@ -71,9 +78,26 @@ if [ -z "$DB_IP" ]; then
 fi
 echo "  Database IP: $DB_IP"
 
+# Pick a free port when the local app is already using the default tunnel port.
+if [ -z "$LOCAL_PORT" ]; then
+  for candidate_port in $(seq 15432 15442); do
+    if ! (exec 3<>"/dev/tcp/127.0.0.1/${candidate_port}") 2>/dev/null; then
+      LOCAL_PORT="$candidate_port"
+      break
+    fi
+  done
+fi
+
+if [ -z "$LOCAL_PORT" ]; then
+  echo "ERROR: No free local port found in 15432-15442."
+  exit 1
+fi
+
 # Open SSH tunnel
 echo "Opening SSH tunnel on local port $LOCAL_PORT -> $DB_IP:5432..."
-ssh -N -o ExitOnForwardFailure=yes -i "$SSH_KEY" -L "$LOCAL_PORT:$DB_IP:5432" "$SSH_HOST" &
+TUNNEL_LOG=$(mktemp -t scholarbase-prisma-deploy.XXXXXX)
+ssh -N -o ExitOnForwardFailure=yes -o ServerAliveInterval=10 -o ServerAliveCountMax=6 \
+  -i "$SSH_KEY" -L "$LOCAL_PORT:$DB_IP:5432" "$SSH_HOST" 2>"$TUNNEL_LOG" &
 TUNNEL_PID=$!
 
 # Wait for the forwarded port to accept connections. `kill -0` alone only
@@ -83,7 +107,8 @@ TUNNEL_PID=$!
 tunnel_ready=0
 for _ in $(seq 1 30); do
   if ! kill -0 "$TUNNEL_PID" 2>/dev/null; then
-    echo "ERROR: SSH tunnel exited. Is port $LOCAL_PORT already in use?"
+    echo "ERROR: SSH tunnel exited before it became ready."
+    sed -n '1,20p' "$TUNNEL_LOG"
     exit 1
   fi
   if (exec 3<>"/dev/tcp/127.0.0.1/${LOCAL_PORT}") 2>/dev/null; then
@@ -96,6 +121,7 @@ done
 
 if [ "$tunnel_ready" -ne 1 ]; then
   echo "ERROR: SSH tunnel did not accept connections on 127.0.0.1:${LOCAL_PORT} within 30s."
+  sed -n '1,20p' "$TUNNEL_LOG"
   exit 1
 fi
 
@@ -105,6 +131,12 @@ export DIRECT_URL="postgresql://postgres:${DB_PASSWORD}@127.0.0.1:${LOCAL_PORT}/
 echo ""
 echo "Checking for failed migrations..."
 node scripts/prisma-resolve-failed-migration.mjs
+
+if ! kill -0 "$TUNNEL_PID" 2>/dev/null; then
+  echo "ERROR: SSH tunnel closed after the failed-migration check."
+  sed -n '1,20p' "$TUNNEL_LOG"
+  exit 1
+fi
 
 echo ""
 echo "Running prisma migrate deploy..."

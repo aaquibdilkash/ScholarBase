@@ -33,9 +33,10 @@ export async function uploadExportObject(
 
 export async function createSignedExportUrl(path: string): Promise<string | null> {
   const supabase = createServiceClient();
+  const downloadName = path.slice(path.lastIndexOf("/") + 1);
   const { data, error } = await supabase.storage
     .from(EXPORTS_BUCKET)
-    .createSignedUrl(path, EXPORTS_SIGNED_URL_TTL_SECONDS);
+    .createSignedUrl(path, EXPORTS_SIGNED_URL_TTL_SECONDS, { download: downloadName });
   if (error || !data?.signedUrl) return null;
   return data.signedUrl;
 }

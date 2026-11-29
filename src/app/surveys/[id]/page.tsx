@@ -136,22 +136,6 @@ const SurveyDetailPage = async ({
       relatedContent={
         <RelatedContent title="Related surveys" items={related} />
       }
-      preservedContent={
-        survey.shareData ? (
-          <div className="mb-4 sm:mb-6 flex flex-col gap-2 rounded-xl border border-slate-100/50 bg-slate-50/50 p-3 sm:p-4 text-xs sm:text-sm font-semibold text-slate-600 dark:bg-slate-900 dark:border-slate-700 dark:text-slate-300">
-            <Link
-              prefetch={false}
-              href={`/surveys/${survey.id}/results`}
-              className="flex items-center gap-2 text-blue-600 hover:text-blue-800 transition-colors dark:text-blue-400 dark:hover:text-blue-200"
-            >
-              <Share2 className="w-5 h-5" />
-              <span className="font-medium">
-                Data sharing is enabled — results are available
-              </span>
-            </Link>
-          </div>
-        ) : null
-      }
       isFrozen={survey.isFrozen ?? false}
       frozenEntityId={survey.id}
       frozenModule="RESEARCH_SURVEY"
@@ -308,6 +292,19 @@ const SurveyDetailPage = async ({
         </div>
         <SurveyQrCode surveyId={survey.id} surveyTitle={survey.title} />
       </div>
+
+      {survey.shareData && (
+        <div className="mb-6 flex flex-col gap-2 rounded-xl border border-slate-100/50 bg-slate-50/50 p-3 text-xs font-semibold text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 sm:p-4 sm:text-sm">
+          <Link
+            prefetch={false}
+            href={`/surveys/${survey.id}/results`}
+            className="flex items-center gap-2 text-blue-600 transition-colors hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-200"
+          >
+            <Share2 className="h-5 w-5" />
+            <span className="font-medium">Data sharing is enabled — results are available</span>
+          </Link>
+        </div>
+      )}
 
       {/* Survey Response Form */}
       {isOpen && (

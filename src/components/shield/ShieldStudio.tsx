@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { ArrowRight, Check, ChevronLeft, Copy, Cpu, Download, FileText, HardDrive, Loader2, Lock, RotateCcw, ShieldAlert, Sparkles, UploadCloud } from "lucide-react";
+import { ArrowRight, BookOpen, Check, ChevronLeft, Copy, Cpu, Download, FileText, HardDrive, Loader2, Lock, RotateCcw, ShieldAlert, Sparkles, UploadCloud } from "lucide-react";
 import { analyzeCadenceAndEntropy, boostBurstiness, calculateBalancedEnsemble, forceBurstiness, type StatisticalProfile } from "@/lib/shield/statistical-analyzer";
 import { parseDocumentClientSide } from "@/lib/shield/document-parser";
 import { useFormDraft } from "@/hooks/useFormDraft";
@@ -173,6 +173,7 @@ export function ShieldStudioInner({ initialTab = "detector" }: { initialTab?: Sh
   const [clearTarget, setClearTarget] = useState<"detector" | "rewriter" | null>(null);
   const [isClearing, setIsClearing] = useState(false);
   const [showDisclaimer, setShowDisclaimer] = useState(true);
+  const [showHowToUse, setShowHowToUse] = useState(true);
   useEffect(() => {
     void getChromeRewriterAvailability().then((availability) => {
       setChromeAvailability(availability);
@@ -625,6 +626,27 @@ export function ShieldStudioInner({ initialTab = "detector" }: { initialTab?: Sh
             onClick={() => setShowDisclaimer(false)}
             aria-label="Dismiss disclaimer"
             className="shrink-0 rounded-lg px-2 py-1 font-semibold text-amber-700 hover:bg-amber-500/15 dark:text-amber-300"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+      {showHowToUse && (
+        <div className="mb-6 flex items-start justify-between gap-4 rounded-xl border border-sky-500/30 bg-sky-500/10 px-4 py-3 text-xs text-sky-800 sm:text-sm dark:text-sky-200">
+          <p className="flex items-start gap-2">
+            <BookOpen className="mt-0.5 h-4 w-4 shrink-0" />
+            <span>
+              <strong>How to use Scholar Shield:</strong> paste your draft or
+              upload a PDF/DOCX, run a scan, then review the indicators before
+              deciding what to revise.{" "}
+              <a href="https://scholarbase.app/blog/how-to-use-scholar-shield-ai-detector-powered-by-scholarbase" className="font-semibold underline underline-offset-2">Read the guide on our blog</a>.
+            </span>
+          </p>
+          <button
+            type="button"
+            onClick={() => setShowHowToUse(false)}
+            aria-label="Dismiss how to use guide"
+            className="shrink-0 rounded-lg px-2 py-1 font-semibold text-sky-700 hover:bg-sky-500/15 dark:text-sky-300"
           >
             Dismiss
           </button>

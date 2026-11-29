@@ -29,6 +29,7 @@
     "import:opportunities:production": "node scripts/opportunity-importer/import-opportunities-production.mjs",
     "deploy:prisma:staging": "bash scripts/deploy-staging.sh",
     "deploy:prisma:production": "bash scripts/deploy-production.sh",
+    "status:prisma": "bash scripts/status-prisma.sh",
     "deploy:git:staging": "bash scripts/deploy-staging-branch.sh",
     "deploy:git:production": "bash scripts/deploy-production-branch.sh",
     "postinstall": "prisma generate"

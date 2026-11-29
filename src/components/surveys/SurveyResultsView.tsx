@@ -1,8 +1,15 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ChevronDown, Download, Loader2 } from "lucide-react";
 import type { QuestionResult, SurveyResults } from "@/types/survey";
+import { useToast } from "@/components/ui/Toast";
+
+type ExportFormat = "xlsx" | "csv";
+type ExportStatus = "QUEUED" | "RUNNING" | "DONE" | "FAILED";
+type StoredExportJob = { jobId: string; surveyId: string; format: ExportFormat };
+
+const exportStorageKey = (surveyId: string) => `scholarbase:survey-export:${surveyId}`;
 
 function mapValueToLabel(q: QuestionResult, value: unknown): string {
   // If Prisma already returned an array, handle it directly
@@ -43,7 +50,71 @@ export function SurveyResultsView({
   surveyId?: string;
 }) {
   const [activeQuestion, setActiveQuestion] = useState<string | null>(null);
-  const [exportingFormat, setExportingFormat] = useState<"xlsx" | "csv" | null>(null);
+  const [exportJob, setExportJob] = useState<StoredExportJob | null>(null);
+  const [startingFormat, setStartingFormat] = useState<ExportFormat | null>(null);
+  const [exportStatus, setExportStatus] = useState<ExportStatus | null>(null);
+  const [exportDownloadUrl, setExportDownloadUrl] = useState<string | null>(null);
+  const [exportError, setExportError] = useState<string | null>(null);
+  const { toast } = useToast();
+
+  useEffect(() => {
+    if (!surveyId) return;
+    const raw = window.localStorage.getItem(exportStorageKey(surveyId));
+    if (!raw) return;
+    try {
+      const stored = JSON.parse(raw) as StoredExportJob;
+      if (stored.surveyId === surveyId && stored.jobId && stored.format) {
+        setExportJob(stored);
+        setExportStatus("QUEUED");
+      }
+    } catch {
+      window.localStorage.removeItem(exportStorageKey(surveyId));
+    }
+  }, [surveyId]);
+
+  useEffect(() => {
+    if (!exportJob) return;
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+
+    const poll = async () => {
+      try {
+        const response = await fetch(`/api/exports/${exportJob.jobId}`, { cache: "no-store" });
+        if (!response.ok) {
+          const body = await response.json().catch(() => null) as { error?: string } | null;
+          throw new Error(body?.error ?? "Export status check failed");
+        }
+        const status = await response.json() as {
+          status: ExportStatus;
+          downloadUrl?: string;
+          error?: string | null;
+        };
+        if (cancelled) return;
+        setExportStatus(status.status);
+        if (status.status === "DONE" && status.downloadUrl) {
+          setExportDownloadUrl(status.downloadUrl);
+          return;
+        }
+        if (status.status === "FAILED") {
+          setExportError(status.error ?? "Export failed. Please try again.");
+          window.localStorage.removeItem(exportStorageKey(exportJob.surveyId));
+          return;
+        }
+        timer = setTimeout(poll, 2000);
+      } catch (error) {
+        if (cancelled) return;
+        setExportError(error instanceof Error ? error.message : "Could not check export status.");
+        setExportStatus("FAILED");
+        window.localStorage.removeItem(exportStorageKey(exportJob.surveyId));
+      }
+    };
+
+    void poll();
+    return () => {
+      cancelled = true;
+      if (timer) clearTimeout(timer);
+    };
+  }, [exportJob]);
 
   if (!survey) {
     return (
@@ -63,49 +134,62 @@ export function SurveyResultsView({
     }
   }
 
-  const handleDownload = async (format: "xlsx" | "csv") => {
-    if (!surveyId || exportingFormat) return;
+  const handleDownload = async (format: ExportFormat) => {
+    if (!surveyId) return;
+
+    if (exportJob?.format === format) {
+      if (exportStatus === "FAILED") {
+        window.localStorage.removeItem(exportStorageKey(surveyId));
+        setExportJob(null);
+        setExportStatus(null);
+        setExportError(null);
+        setExportDownloadUrl(null);
+      } else {
+      if (exportStatus === "DONE" && exportDownloadUrl) {
+        const tempLink = document.createElement("a");
+        tempLink.href = exportDownloadUrl;
+        tempLink.download = `ScholarBase_${survey.title.replace(/[^a-zA-Z0-9_-]/g, "_")}.${format}`;
+        document.body.appendChild(tempLink);
+        tempLink.click();
+        document.body.removeChild(tempLink);
+        window.localStorage.removeItem(exportStorageKey(surveyId));
+        setExportJob(null);
+        setExportStatus(null);
+        setExportDownloadUrl(null);
+        toast(`${format.toUpperCase()} response sheet downloaded.`, "success");
+      }
+      return;
+      }
+    }
+    if (exportJob && exportStatus !== "FAILED") return;
+    if (startingFormat) return;
 
     try {
-      setExportingFormat(format);
-
+      setStartingFormat(format);
+      setExportError(null);
       const trigger = await fetch(`/api/surveys/${surveyId}/export?format=${format}`);
-      if (!trigger.ok) throw new Error("Failed to queue export");
-      const { jobId } = (await trigger.json()) as { jobId: string };
-
-      // Poll the job until it completes or fails.
-      let downloadUrl: string | null = null;
-      for (let i = 0; i < 120; i++) {
-        await new Promise((r) => setTimeout(r, 2000));
-        const statusRes = await fetch(`/api/exports/${jobId}`);
-        if (!statusRes.ok) throw new Error("Export status check failed");
-        const status = (await statusRes.json()) as {
-          status: string;
-          downloadUrl?: string;
-          error?: string | null;
-        };
-        if (status.status === "DONE" && status.downloadUrl) {
-          downloadUrl = status.downloadUrl;
-          break;
-        }
-        if (status.status === "FAILED") {
-          throw new Error(status.error ?? "Export failed");
-        }
+      if (!trigger.ok) {
+        const body = await trigger.json().catch(() => null) as { error?: string } | null;
+        throw new Error(body?.error ?? "Failed to queue export");
       }
-      if (!downloadUrl) throw new Error("Export timed out");
-
-      const tempLink = document.createElement("a");
-      tempLink.href = downloadUrl;
-      tempLink.download = `ScholarBase_${survey.title.replace(/[^a-zA-Z0-9_-]/g, "_")}.${format}`;
-      document.body.appendChild(tempLink);
-      tempLink.click();
-      document.body.removeChild(tempLink);
+      const { jobId } = await trigger.json() as { jobId: string };
+      const stored = { jobId, surveyId, format } satisfies StoredExportJob;
+      window.localStorage.setItem(exportStorageKey(surveyId), JSON.stringify(stored));
+      setExportJob(stored);
+      setExportStatus("QUEUED");
+      setStartingFormat(null);
+      toast(`${format.toUpperCase()} is being prepared. You can leave this page and return later.`, "success");
     } catch (error) {
+      setStartingFormat(null);
       console.error("Download failed:", error);
-    } finally {
-      setExportingFormat(null);
+      toast(error instanceof Error ? error.message : "Could not start the response export.", "error");
     }
   };
+
+  const exportInProgress =
+    !!exportJob && (exportStatus === "QUEUED" || exportStatus === "RUNNING");
+  const exportReady = !!exportJob && exportStatus === "DONE" && !!exportDownloadUrl;
+  const exportStarting = !!startingFormat;
 
   const getQuestionStats = (q: QuestionResult) => {
     const answers = q.answers.map((a) => a.value);
@@ -214,17 +298,19 @@ export function SurveyResultsView({
               <button
                 type="button"
                 onClick={() => handleDownload("xlsx")}
-                disabled={!!exportingFormat}
+                disabled={exportStarting || exportInProgress || (!!exportJob && exportJob.format !== "xlsx")}
                 className="sb-button-soft text-sm inline-flex w-full min-w-0 max-w-full items-center justify-center gap-2.5 text-center disabled:opacity-50 min-[420px]:w-auto min-[420px]:min-w-[180px] min-[420px]:flex-1 lg:w-auto lg:min-w-0 lg:max-w-none lg:flex-none lg:whitespace-nowrap"
               >
-                {exportingFormat === "xlsx" ? (
+                {startingFormat === "xlsx" || (exportJob?.format === "xlsx" && exportInProgress) ? (
                   <Loader2 className="h-8 w-8 shrink-0 animate-spin" />
                 ) : (
                   <Download className="h-8 w-8 shrink-0" />
                 )}
                 <span className="flex min-w-0 flex-col items-center leading-tight">
-                  {exportingFormat === "xlsx" ? (
-                    <span className="font-medium">Generating XLSX...</span>
+                  {startingFormat === "xlsx" || (exportJob?.format === "xlsx" && exportInProgress) ? (
+                    <span className="font-medium">Starting XLSX...</span>
+                  ) : exportJob?.format === "xlsx" && exportReady ? (
+                    <span className="font-medium">Download XLSX</span>
                   ) : (
                     <>
                       <span className="font-semibold">XLSX</span>
@@ -239,17 +325,19 @@ export function SurveyResultsView({
               <button
                 type="button"
                 onClick={() => handleDownload("csv")}
-                disabled={!!exportingFormat}
+                disabled={exportStarting || exportInProgress || (!!exportJob && exportJob.format !== "csv")}
                 className="sb-button-soft text-sm inline-flex w-full min-w-0 max-w-full items-center justify-center gap-2.5 text-center disabled:opacity-50 min-[420px]:w-auto min-[420px]:min-w-[180px] min-[420px]:flex-1 lg:w-auto lg:min-w-0 lg:max-w-none lg:flex-none lg:whitespace-nowrap"
               >
-                {exportingFormat === "csv" ? (
+                {startingFormat === "csv" || (exportJob?.format === "csv" && exportInProgress) ? (
                   <Loader2 className="h-8 w-8 shrink-0 animate-spin" />
                 ) : (
                   <Download className="h-8 w-8 shrink-0" />
                 )}
                 <span className="flex min-w-0 flex-col items-center leading-tight">
-                  {exportingFormat === "csv" ? (
-                    <span className="font-medium">Generating CSV...</span>
+                  {startingFormat === "csv" || (exportJob?.format === "csv" && exportInProgress) ? (
+                    <span className="font-medium">Starting CSV...</span>
+                  ) : exportJob?.format === "csv" && exportReady ? (
+                    <span className="font-medium">Download CSV</span>
                   ) : (
                     <>
                       <span className="font-semibold">CSV</span>
@@ -264,6 +352,27 @@ export function SurveyResultsView({
           )}
         </div>
       </div>
+
+      {exportJob && (
+        <div className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900 dark:border-blue-900/60 dark:bg-blue-950/30 dark:text-blue-100" role="status">
+          {exportInProgress && (
+            <>
+              <p className="font-semibold">Preparing your {exportJob.format.toUpperCase()} response sheet</p>
+              <p className="mt-1">This can take longer for large surveys. You can leave this page; the export will continue and resume when you return.</p>
+            </>
+          )}
+          {exportReady && <p className="font-semibold">Your {exportJob.format.toUpperCase()} response sheet is ready. Click the button above to download it.</p>}
+          {exportStatus === "FAILED" && (
+            <p className="font-semibold text-red-700 dark:text-red-300">{exportError ?? "The export failed. Click the export button to try again."}</p>
+          )}
+        </div>
+      )}
+
+      {startingFormat && !exportJob && (
+        <div className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900 dark:border-blue-900/60 dark:bg-blue-950/30 dark:text-blue-100" role="status">
+          Starting your {startingFormat.toUpperCase()} response sheet…
+        </div>
+      )}
 
       {survey.questions.map((q, idx) => {
         const stats = getQuestionStats(q);

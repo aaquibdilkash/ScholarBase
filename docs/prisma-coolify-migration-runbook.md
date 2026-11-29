@@ -195,6 +195,16 @@ Always check status first:
 npx prisma migrate status
 ```
 
+The repository also provides tunnel-aware status commands. These discover the
+current Coolify database container IP and close the SSH tunnel automatically:
+
+```bash
+npm run status:prisma -- --staging
+npm run status:prisma -- --production
+```
+
+The status command is read-only. It does not apply, resolve, or reset migrations.
+
 For a normal update, this lists only the new migrations that have not been applied yet.
 
 ## Apply the migrations

@@ -16,9 +16,13 @@ export async function queueExportJob(jobId: string): Promise<void> {
 
   if (["localhost", "127.0.0.1", "::1"].includes(destination.hostname)) {
     if (process.env.NODE_ENV === "development") {
-      // Run inline in dev so the flow works without a public QStash destination.
+      // Keep local development asynchronous too. The Node dev server remains
+      // alive after the request, so large exports can finish in the background
+      // while the client polls the ExportJob status.
       const { processExportJob } = await import("@/lib/exports/processor");
-      await processExportJob(jobId);
+      void processExportJob(jobId).catch((error) => {
+        console.error("[survey-export] background export failed", error);
+      });
       return;
     }
     throw new Error("QStash destination must be publicly reachable in production.");

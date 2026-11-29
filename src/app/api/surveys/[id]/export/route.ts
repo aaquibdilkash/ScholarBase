@@ -58,17 +58,27 @@ export async function GET(
 
   const anonymize = !isOwner && !isAdmin;
 
-  const job = await createExportJob(user.id, "SURVEY", {
-    surveyId: id,
-    format,
-    anonymize,
-  });
+  let job;
+  try {
+    job = await createExportJob(user.id, "SURVEY", {
+      surveyId: id,
+      format,
+      anonymize,
+    });
+  } catch (error) {
+    console.error("[survey-export] could not create export job", error);
+    return NextResponse.json(
+      { error: "The export service is unavailable. Please try again shortly." },
+      { status: 503 },
+    );
+  }
 
   try {
     await queueExportJob(job.id);
   } catch (e) {
     const { markExportJobFailed } = await import("@/lib/exports/job");
-    await markExportJobFailed(job.id, e instanceof Error ? e.message : "Enqueue failed");
+    const errorMessage = e instanceof Error ? e.message : "Enqueue failed";
+    await markExportJobFailed(job.id, errorMessage);
     return NextResponse.json({ error: "Could not queue export" }, { status: 503 });
   }
 
