@@ -50,7 +50,7 @@
 
 - [x] **P1-2 Creation-time +1 reputation** `Critical (trust inflation)` ✅ DONE
   - Files: all 17 create/delete action files + `src/app/actions/reports.ts` (DELETE/RECOVER).
-  - Done: option (A) — removed creation `+1` and the matching delete `-1`; kept the `totalVotes` reversal (SO-style). Survey-participation `+1` kept (`surveys.ts:1139`) as agreed. History grandfathered (no recompute). `AGENTS.md` Rule 3 updated.
+  - Done: option (A) — removed creation `+1` and the matching delete `-1`; kept the `totalVotes` reversal (SO-style). Survey participation also grants no reputation. History grandfathered (no recompute). `AGENTS.md` Rule 3 updated.
   - Tests: `test/transactions/deletion-reversal.test.ts` updated (vote-only reversal; 0-votes = no change).
 
 - [x] **P1-2b Admin moderation DELETE/RECOVER map gap** `High (rep leak)` ✅ DONE
@@ -242,7 +242,7 @@
 
 ## Decisions recorded (agreed 2026-09-30)
 
-- Reputation is **votes-only**: no creation bonus, no self-votes. Survey-participation `+1` is the sole non-vote grant (engagement incentive).
+- Reputation is **votes-only**: no creation bonus, no survey-participation bonus, no self-votes.
 - Deletion keeps Stack Overflow semantics: the author loses exactly the `totalVotes` that content earned. No 60-day exception for now (revisit when moderators do bulk cleanups of old content).
 - Historical reputation is **grandfathered** — no backfill/recompute across the 105 models.
 - Self-vote block applies to **comments and replies** as well as all 17 top-level modules.

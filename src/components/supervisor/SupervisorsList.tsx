@@ -70,7 +70,7 @@ export function SupervisorsList({
             currentUserId={currentUserId}
           />
         )}
-        className="grid min-w-0 w-full gap-6 md:grid-cols xl:grid-cols"
+        className="grid min-w-0 w-full gap-6"
         emptyMessage={NO_SEARCH_MATCH}
         emptyState={
           searching ? undefined : (

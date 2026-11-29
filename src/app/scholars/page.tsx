@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { buildMetadata } from "@/lib/seo";
-import { SEO_PAGES, LIST_PAGE_TEXT, SHARE_INVITE } from "@/constants/seo";
+import { SEO_PAGES, LIST_PAGE_TEXT } from "@/constants/seo";
 
 export const metadata: Metadata = buildMetadata({
   title: SEO_PAGES.scholars.title,
@@ -14,7 +14,6 @@ import { getScholars } from "@/app/actions/scholars";
 import { ScholarsList } from "@/components/scholars/ScholarsList";
 import { getTrendingScholars } from "@/lib/trending";
 import { TrendingList } from "@/components/feed/TrendingList";
-import { ShareButton } from "@/components/interactions/ShareButton";
 import { AsyncListRegion } from "@/components/cards/AsyncListRegion";
 
 export default async function ScholarsPage({
@@ -36,16 +35,6 @@ export default async function ScholarsPage({
     <ListPageShell
       title={LIST_PAGE_TEXT.scholars.title}
       description={LIST_PAGE_TEXT.scholars.description}
-      addAction={
-        <ShareButton
-          href="/"
-          label="Share ScholarBase"
-          variant="primary"
-          title={SHARE_INVITE.home.title}
-          text={SHARE_INVITE.home.text}
-          copySuccessMessage="ScholarBase link copied"
-        />
-      }
       tab={tab}
       enableTrending={true}
       allHref="/scholars"

@@ -42,7 +42,7 @@ export async function rewriteWithChrome(text: string, onProgress?: (progress: nu
     format: "plain-text",
     length: "as-is",
     sharedContext:
-      "Rewrite academic prose for clarity and natural scholarly voice. Preserve the meaning, claims, uncertainty, citations, numbers, equations, names, and paragraph structure. Do not invent, remove, or strengthen evidence. Return only the rewritten prose.",
+        "Rewrite academic prose for clarity and natural scholarly voice. Preserve the meaning, claims, uncertainty, citations, numbers, equations, names, and paragraph structure. Do not invent, remove, or strengthen evidence. Return only plain text without Markdown, bold markers, headings, bullet formatting, or code fences.",
     monitor: (monitor) => {
       monitor.addEventListener("downloadprogress", (event) => {
         const loaded = (event as Event & { loaded?: number }).loaded;

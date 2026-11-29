@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { ShareButton } from "@/components/interactions/ShareButton";
 
 const clsx = (...inputs: Array<string | false | null | undefined>) =>
   inputs.filter(Boolean).join(" ");
@@ -57,11 +58,18 @@ export default function ListPageShell({
           ) : null}
         </div>
 
-        {addAction ? addAction : addHref && addLabel ? (
-          <Link prefetch={false} href={addHref} className="sb-button-accent w-full whitespace-nowrap sm:w-auto">
-            {addLabel}
-          </Link>
-        ) : null}
+        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+          <ShareButton
+            label="Share"
+            variant="primary"
+            copySuccessMessage="Link copied"
+          />
+          {addAction ? addAction : addHref && addLabel ? (
+            <Link prefetch={false} href={addHref} className="sb-button-accent w-full whitespace-nowrap sm:w-auto">
+              {addLabel}
+            </Link>
+          ) : null}
+        </div>
       </div>
 
       {enableTrending && trendingHref ? (

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { lockAcademicEntities, unlockAcademicEntities } from "@/lib/shield/masking";
+import { normalizeRewriteOutput } from "@/lib/shield/rewrite-output";
 import { createClient } from "@/utils/supabase/server";
 import { checkRateLimit, RATE_LIMIT_DEGRADED_ERROR, RATE_LIMIT_ERROR } from "@/lib/rate-limit";
 // This route uses the shared rate-limit helper, which intentionally uses
@@ -10,7 +11,7 @@ export const runtime = "nodejs";
 // needs at least a few sentences to vary cadence, and this is the one paid path
 // (Groq), so tiny inputs are refused here too — the UI check is not trusted.
 const MIN_REWRITE_WORDS = 40;
-const PROMPT = `Rewrite academic prose for clarity, coherence, and the author's natural scholarly voice. Preserve the meaning, claims, uncertainty, citations, numbers, equations, names, and paragraph structure. Do not invent evidence, remove caveats, or attempt to conceal authorship or evade AI detection. Preserve masked tokens like __REF_0__ exactly. Return ONLY the rewritten prose.`;
+const PROMPT = `Rewrite academic prose for clarity, coherence, and the author's natural scholarly voice. Preserve the meaning, claims, uncertainty, citations, numbers, equations, names, and paragraph structure. Do not invent evidence, remove caveats, or attempt to conceal authorship or evade AI detection. Preserve masked tokens like __REF_0__ exactly. Return ONLY plain text: do not use Markdown, bold markers, headings, bullet formatting, or code fences.`;
 async function groq(prompt: string, temperature: number) {
   const key = process.env.GROQ_API_KEY;
   if (!key) throw new Error("GROQ_API_KEY not configured");
@@ -37,7 +38,7 @@ export async function POST(req: Request) {
     const { paragraph } = parsed.data;
     const { maskedText, restoreMap } = lockAcademicEntities(paragraph.trim());
     const raw = await groq(maskedText, 0.82);
-    const finalText = unlockAcademicEntities(raw, restoreMap);
+    const finalText = normalizeRewriteOutput(unlockAcademicEntities(raw, restoreMap));
     const attemptsUsed = 1;
     return NextResponse.json({ originalText: paragraph, rewrittenText: finalText, providerUsed: "Groq Cloud", modelUsed: "openai/gpt-oss-120b", attemptsUsed });
   } catch (e: unknown) {

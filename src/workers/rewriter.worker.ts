@@ -151,7 +151,7 @@ self.addEventListener("message", async (event: MessageEvent) => {
       // sentence count, which is exactly what keeps sigma flat. We now ask for
       // deliberate sentence-length variation and explicitly ban the formulaic
       // transition list the statistical analyzer flags.
-      const prompt = `Rewrite this academic passage so it reads like a person wrote it. Deliberately vary sentence length: mix short, direct sentences with longer, more complex ones, and never make every sentence the same length. Avoid formulaic transitions such as moreover, furthermore, additionally, consequently, importantly, and in summary. Keep every claim, qualification, citation, number, equation, and proper name exactly intact. Never repeat a word or phrase unnecessarily. Do not add facts or remove meaning. Return only the rewritten passage:\n\n${chunk.text}`;
+      const prompt = `Rewrite this academic passage so it reads like a person wrote it. Deliberately vary sentence length: mix short, direct sentences with longer, more complex ones, and never make every sentence the same length. Avoid formulaic transitions such as moreover, furthermore, additionally, consequently, importantly, and in summary. Keep every claim, qualification, citation, number, equation, and proper name exactly intact. Never repeat a word or phrase unnecessarily. Do not add facts or remove meaning. Return only plain text without Markdown, bold markers, headings, bullet formatting, or code fences:\n\n${chunk.text}`;
       const inputWordCount = chunk.text.split(/\s+/).filter(Boolean).length;
       const budget = Math.min(512, Math.max(96, Math.round(inputWordCount * 2.2)));
       // A rewrite is safe when it keeps every protected academic token and does

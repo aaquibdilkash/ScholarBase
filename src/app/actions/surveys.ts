@@ -1269,14 +1269,14 @@ export async function submitSurveyResponse(
       data: { totalAnswers: { increment: 1 } },
     });
 
-    // Reputation, activity and notifications belong to an identifiable
-    // respondent. Guest responses grant nothing — there is no account to credit
-    // and no one to notify the author about.
+    // Participation activity and notifications belong to an identifiable
+    // respondent. Survey participation does not grant reputation. Guest
+    // responses have no account to update and no one to notify the author
+    // about.
     if (currentUser) {
-      // Award 1 reputation point for participating in a survey
       await tx.user.update({
         where: { id: currentUser.id },
-        data: { reputation: { increment: 1 }, surveyParticipationCount: { increment: 1 } },
+        data: { surveyParticipationCount: { increment: 1 } },
       });
 
       await tx.userActivity.create({

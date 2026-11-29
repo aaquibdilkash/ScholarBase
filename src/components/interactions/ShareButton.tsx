@@ -1,9 +1,8 @@
 "use client";
 
-import { usePathname } from "next/navigation";
 import { useCallback } from "react";
 import { useToast } from "@/components/ui/Toast";
-import { Share, type LucideIcon } from "lucide-react";
+import { Share2, type LucideIcon } from "lucide-react";
 
 /**
  * Read a `<meta property="og:*">` value from the document head. Every route
@@ -23,7 +22,7 @@ function readMeta(name: string): string {
  * cannot unfurl into a rich preview card. Resolving against the current
  * origin keeps one central fix for every list/detail card.
  */
-function resolveShareUrl(href: string | undefined, pathname: string): string {
+function resolveShareUrl(href: string | undefined): string {
   if (href) {
     if (/^https?:\/\//i.test(href)) return href;
     if (href.startsWith("/") && typeof window !== "undefined") {
@@ -31,7 +30,9 @@ function resolveShareUrl(href: string | undefined, pathname: string): string {
     }
     return href;
   }
-  if (typeof window !== "undefined") return `${window.location.origin}${pathname}`;
+  if (typeof window !== "undefined") {
+    return `${window.location.origin}${window.location.pathname}${window.location.search}`;
+  }
   return "";
 }
 
@@ -49,8 +50,9 @@ export function ShareButton({
   variant = "default",
   copySuccessMessage = "Link copied!",
   className,
-  icon: Icon = Share,
+  icon: Icon = Share2,
   iconClassName,
+  iconOnly = false,
   title,
   text,
 }: {
@@ -61,16 +63,16 @@ export function ShareButton({
   className?: string;
   icon?: LucideIcon;
   iconClassName?: string;
+  iconOnly?: boolean;
   /** Optional share title. Falls back to the page's `og:title`. */
   title?: string;
   /** Optional share text / message body. Falls back to the page's `og:description`. */
   text?: string;
 }) {
-  const pathname = usePathname();
   const { toast } = useToast();
 
   const onShare = useCallback(async () => {
-    const shareUrl = resolveShareUrl(href, pathname);
+    const shareUrl = resolveShareUrl(href);
 
     // Resolve title/text: explicit props win, otherwise read the page's Open
     // Graph tags (already emitted by generateMetadata) so detail/list pages get
@@ -110,7 +112,7 @@ export function ShareButton({
     } catch {
       // ignore (user canceled or clipboard denied)
     }
-  }, [copySuccessMessage, href, pathname, text, title, toast]);
+  }, [copySuccessMessage, href, text, title, toast]);
 
   const isPrimary = variant === "primary";
   const defaultClasses =
@@ -129,7 +131,7 @@ export function ShareButton({
       title={label}
     >
       <Icon className={iconClassName ?? (isPrimary ? "h-4 w-4" : "h-5 w-5")} strokeWidth={2.5} />
-      <span className={isPrimary ? undefined : "hidden sm:inline"}>{label}</span>
+      <span className={iconOnly ? "hidden" : !isPrimary ? "hidden sm:inline" : undefined}>{label}</span>
     </button>
   );
 }

@@ -60,7 +60,7 @@ export function HelpPostList({
             priority={index === 0}
           />
         )}
-        className="grid gap-6 md:grid-cols xl:grid-cols"
+        className="grid gap-6"
         emptyMessage={listEmptyMessage(appliedQuery, "No help posts yet.")}
       />
     </div>

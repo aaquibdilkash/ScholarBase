@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { InfoTooltip } from "@/components/ui/InfoTooltip";
 import { TextField } from "@/components/ui/TextField";
+import { ShareButton } from "@/components/interactions/ShareButton";
 import { MAX_NETNOKIT_API_KEY, MAX_NETNOKIT_URL } from "@/lib/constants";
 import type { NetnoKitComment, NetnoKitMetadata } from "@/lib/netnokit/types";
 
@@ -24,7 +25,7 @@ export default function NetnoKitStudio() {
   const [url, setUrl] = useState("");
   const [provider, setProvider] = useState<"youtube-shared" | "youtube-byok" | "scrapecreators">("youtube-shared");
   const [apiKey, setApiKey] = useState("");
-  const [maxComments, setMaxComments] = useState(1000);
+  const [maxComments, setMaxComments] = useState("1000");
   const [includeReplies, setIncludeReplies] = useState(false);
   const [anonymize, setAnonymize] = useState(true);
   const [studySalt] = useState(() => crypto.randomUUID());
@@ -35,9 +36,22 @@ export default function NetnoKitStudio() {
   const [error, setError] = useState<string | null>(null);
 
   const platform: Platform = tab;
+  const parsedMaxComments = maxComments === "" ? null : Number(maxComments);
+  const maxCommentsError =
+    parsedMaxComments === null
+      ? "Enter the maximum number of comments."
+      : !Number.isInteger(parsedMaxComments) || parsedMaxComments < 1
+        ? "Enter at least 1 comment."
+        : parsedMaxComments > 10000
+          ? "The maximum is 10,000 comments."
+          : null;
 
   const handleCollect = async () => {
     if (!url.trim() || collecting) return;
+    if (maxCommentsError || parsedMaxComments === null) {
+      setError(maxCommentsError ?? "Enter a valid maximum comment count.");
+      return;
+    }
     setCollecting(true);
     setError(null);
     setComments([]);
@@ -50,7 +64,7 @@ export default function NetnoKitStudio() {
           url: url.trim(),
           provider,
           apiKey: apiKey.trim() || undefined,
-          maxComments,
+          maxComments: parsedMaxComments,
           includeReplies,
           anonymize,
           studySalt,
@@ -99,8 +113,8 @@ export default function NetnoKitStudio() {
   return (
     <div className="space-y-8">
       <div className="sb-surface p-5 sm:p-7">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="max-w-3xl">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+          <div className="min-w-0 max-w-3xl flex-1">
             <p className="mb-2 text-sm font-semibold uppercase tracking-[0.14em] text-blue-700 dark:text-blue-300">
               ScholarBase research tool
             </p>
@@ -110,9 +124,12 @@ export default function NetnoKitStudio() {
               and export a reproducible dataset for netnographic research.
             </p>
           </div>
-          <span className="rounded-full border border-blue-200 bg-blue-50 px-3 py-1.5 text-sm font-semibold text-blue-800 dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-200">
-            CSV + Excel export
-          </span>
+          <div className="flex shrink-0 items-center gap-2 self-start">
+            <span className="rounded-full border border-blue-200 bg-blue-50 px-3 py-1.5 text-sm font-semibold text-blue-800 dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-200">
+              CSV + Excel export
+            </span>
+            <ShareButton label="Share NetnoKit" />
+          </div>
         </div>
       </div>
 
@@ -263,8 +280,10 @@ export default function NetnoKitStudio() {
                 type="number"
                 min={1}
                 max={10000}
+                maxLength={5}
                 value={maxComments}
-                onChange={(e) => setMaxComments(Math.max(1, Math.min(10000, Number(e.target.value) || 1000)))}
+                onChange={(e) => setMaxComments(e.target.value.slice(0, 5))}
+                aria-invalid={Boolean(maxCommentsError)}
                 className="sb-input ml-3 w-24 px-3 py-2 text-base"
               />
             </label>

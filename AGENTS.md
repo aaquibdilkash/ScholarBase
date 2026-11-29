@@ -87,7 +87,7 @@ CI order is `lint -> typecheck -> test:coverage`, then a production build on pul
 
 - Votes, comments, replies, follows, and bookmarks run inside `prisma.$transaction` and return updated counters/rows. Use `transactions.ts`; do not write ad-hoc counter updates.
 - Vote matrix: new vote = upsert + increment `totalVotes` + increment author reputation; toggle off = delete + reverse both; switch = update + double-adjust both. Self-votes are rejected server-side.
-- Reputation is 1 vote = 1 point. Content creation grants none; survey participation's +1 is the only non-vote grant. User-facing delete paths reverse the author's reputation by the deleted content's `totalVotes`.
+- Reputation is 1 vote = 1 point. Content creation and survey participation grant none. User-facing delete paths reverse the author's reputation by the deleted content's `totalVotes`.
 - `updatedAt` changes on counter updates. Use `editedAt` to detect real content edits.
 - Comments/replies are never hard-deleted: set `isDeleted`, `deletedByType`, and `deletedById`. Render a tombstone only when `totalReplies > 0`; hide it otherwise. Permission order is in `src/lib/deletion.ts`.
 - Main content uses soft delete (`isDeleted: true`); `trim-soft-deleted-posts` hard-deletes rows whose `updatedAt` is more than 30 days old. Do not add direct `.delete()` calls for content rows.

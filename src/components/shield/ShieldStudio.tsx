@@ -25,11 +25,13 @@ import {
   type StatisticalProfile,
 } from "@/lib/shield/statistical-analyzer";
 import { parseDocumentClientSide } from "@/lib/shield/document-parser";
+import { normalizeRewriteOutput } from "@/lib/shield/rewrite-output";
 import { useFormDraft } from "@/hooks/useFormDraft";
 import { useUser } from "@/hooks/useUser";
 import { useAuthModal } from "@/components/interactions/AuthModal";
 import { InfoTooltip } from "@/components/ui/InfoTooltip";
 import { HowToUseBanner } from "@/components/ui/HowToUseBanner";
+import { ShareButton } from "@/components/interactions/ShareButton";
 import {
   SHIELD_BALANCED_TIP,
   SHIELD_BURSTINESS_TIP,
@@ -853,7 +855,7 @@ export function ShieldStudioInner({
       // forceBurstiness pushes absolute σ above the >7 floor by building
       // long-vs-short sentence spread at clause boundaries. Protected tokens and
       // every word are preserved — only punctuation moves.
-      rewrittenText = rewrittenText
+      rewrittenText = normalizeRewriteOutput(rewrittenText)
         .split(/\n\s*\n/)
         .map((para) => {
           if (!para.trim()) return para;
@@ -944,7 +946,7 @@ export function ShieldStudioInner({
         aria-hidden
         tabIndex={-1}
       />
-      <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="max-w-2xl">
           <div className="flex flex-wrap items-center gap-2">
             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-600/10 text-blue-500 dark:text-blue-400">
@@ -971,6 +973,7 @@ export function ShieldStudioInner({
             </p>
           )}
         </div>
+        <ShareButton label="Share Scholar Shield" />
       </div>
       {showDisclaimer && (
         <div className="mb-6 flex items-start justify-between gap-4 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs text-amber-800 sm:text-sm dark:text-amber-200">

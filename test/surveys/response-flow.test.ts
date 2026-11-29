@@ -5,12 +5,12 @@
  * into a data point, and it carries more than storage: it re-validates skip logic
  * on the server (never trusting the hidden-question UI), refuses a response to a
  * survey that changed underneath the respondent, retains answers to archived
- * questions as historical data, and awards exactly one reputation point.
+ * questions as historical data, and records participation without changing
+ * reputation.
  *
  * That last part is a product rule, not an implementation detail: survey
- * participation is the ONLY non-vote grant of reputation, so it is also the one
- * place a bug would be farmable. Asserted here from both directions — granted
- * once on create, and NOT re-granted when the same respondent updates.
+ * participation must not change reputation. Asserted here from both directions
+ * — unchanged on create and unchanged when the same respondent updates.
  *
  * The fake's relation registry is declared at module scope because
  * `submitSurveyResponse` writes `answers: { create: [...] }` on a
@@ -593,9 +593,8 @@ describe("submitSurveyResponse — updating an existing response", () => {
     expect(surveyRow().totalResponses).toBe(0);
   });
 
-  it("does not re-award the participation reputation point on update", async () => {
-    // THE farmable path. Survey participation is the only non-vote reputation
-    // grant, so re-submitting must not pay out again.
+  it("does not change reputation on response update", async () => {
+    // Updating a response must not affect reputation or participation counts.
     seedWithExistingResponse(
       [{ id: "q1", order: 0 }],
       [{ questionId: "q1", value: "first" }],
@@ -673,14 +672,14 @@ describe("submitSurveyResponse — updating an existing response", () => {
 });
 
 describe("submitSurveyResponse — first submission", () => {
-  it("awards exactly one reputation point for participating", async () => {
-    // RULE 3: reputation is vote-derived, EXCEPT survey participation, which is
-    // the single engagement incentive. Creating content grants nothing.
+  it("records participation without awarding reputation", async () => {
+    // RULE 3: reputation is vote-derived. Survey participation and content
+    // creation grant no reputation.
     seedSurvey([{ id: "q1", order: 0 }]);
 
     await submit(responseForm([{ questionId: "q1", value: "a" }]));
 
-    expect(userRow().reputation).toBe(1);
+    expect(userRow().reputation).toBe(0);
     expect(userRow().surveyParticipationCount).toBe(1);
   });
 
@@ -758,10 +757,10 @@ describe("submitSurveyResponse — first submission", () => {
     expect(notifyFollowersOfActivity).not.toHaveBeenCalled();
   });
 
-  it("does not award reputation when the write fails part-way", async () => {
-    // RULE 3 atomicity: the response, the counters and the reputation grant must
-    // all commit together. A partial commit would pay reputation for a response
-    // that does not exist.
+  it("does not partially commit when the write fails", async () => {
+    // RULE 3 atomicity: the response, counters and participation bookkeeping
+    // must all commit together. A partial commit would record participation for
+    // a response that does not exist.
     seedSurvey([{ id: "q1", order: 0 }]);
     // A user row the update cannot find makes the transaction throw.
     fakeDb.rows("user").splice(0, 1);
