@@ -132,16 +132,23 @@ const nextConfig: NextConfig = {
   },
 };
 
-// Source-map uploads require a build-time auth token. Keep the wrapper off for
-// local/CI builds that do not have Sentry release credentials; runtime error
-// capture continues to work through the instrumentation files.
+// Source-map uploads require a build-time auth token. Release builds have a
+// SOURCE_COMMIT (Docker) or run in CI; ordinary local builds do not upload
+// sourcemaps, so developers do not need to set SENTRY_SKIP_BUILD_UPLOAD=1 on
+// every invocation. Set SENTRY_BUILD_UPLOAD=1 to opt in to a local upload.
 const hasSentryBuildCredentials = Boolean(
   process.env.SENTRY_AUTH_TOKEN &&
     process.env.SENTRY_ORG &&
     process.env.SENTRY_PROJECT,
 );
+const shouldUploadSentrySourceMaps =
+  process.env.SENTRY_SKIP_BUILD_UPLOAD !== "1" &&
+  (process.env.SENTRY_BUILD_UPLOAD === "1" ||
+    Boolean(process.env.SOURCE_COMMIT) ||
+    process.env.CI === "true" ||
+    process.env.CI === "1");
 
-export default hasSentryBuildCredentials
+export default hasSentryBuildCredentials && shouldUploadSentrySourceMaps
   ? withSentryConfig(nextConfig, {
       org: process.env.SENTRY_ORG,
       project: process.env.SENTRY_PROJECT,

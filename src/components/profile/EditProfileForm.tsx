@@ -122,7 +122,6 @@ export default function EditProfileForm({ user }: { user: UserData }) {
     }
   }, [avatarUrl, avatarRestored, avatarDraftKey]);
   const { toast } = useToast();
-
   const [bio, setBio] = useState(user.bio || "");
   const [interests, setInterests] = useState(user.interests || "");
   const debouncedCheckHandle = useDebounce(async (h: string) => {

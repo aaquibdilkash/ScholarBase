@@ -37,6 +37,7 @@ import {
 } from "@/lib/publishing/constants";
 import { formatFileSize } from "@/lib/format";
 import { createClient } from "@/utils/supabase/client";
+import { useFormDraft } from "@/hooks/useFormDraft";
 
 /**
  * One submission form for both entry points.
@@ -89,6 +90,18 @@ export type ManuscriptSubmissionProps =
 const EMPTY_RESULT: ManuscriptSubmitResult = { success: false, message: "" };
 
 type UploadStage = "idle" | "hashing" | "uploading" | "submitting";
+
+type ManuscriptDraft = {
+  title: string;
+  abstractText: string;
+  keywords: string;
+  jelCodes: string;
+  correspondingRoles: string[];
+  correspondingAffiliation: string;
+  correspondingRorId: string;
+  coAuthors: CoAuthorRow[];
+  declarations: SubmissionDeclarations;
+};
 
 const STAGE_LABELS: Record<Exclude<UploadStage, "idle">, string> = {
   hashing: "Checksumming your PDF…",
@@ -260,31 +273,40 @@ export function ManuscriptSubmissionForm(props: ManuscriptSubmissionProps) {
   const venueType = isInvitation ? "JOURNAL" : props.venueType;
   const noun = venueType === "JOURNAL" ? "article" : "paper";
 
-  const [title, setTitle] = useState(
-    isInvitation ? props.initialTitle.slice(0, MAX_MANUSCRIPT_TITLE) : "",
+  const [draftFields, updateDraftField, resetDraft] = useFormDraft<ManuscriptDraft>(
+    `draft_manuscript_submission_${isInvitation ? props.invitationId : props.venueSlug}`,
+    {
+      title: isInvitation ? props.initialTitle.slice(0, MAX_MANUSCRIPT_TITLE) : "",
+      abstractText: isInvitation ? props.initialAbstract.slice(0, MAX_MANUSCRIPT_ABSTRACT) : "",
+      keywords: isInvitation ? props.initialKeywords.slice(0, MAX_MANUSCRIPT_KEYWORDS) : "",
+      jelCodes: "",
+      correspondingRoles: [],
+      correspondingAffiliation: props.initialCorrespondingAuthor?.affiliation ?? "",
+      correspondingRorId: "",
+      coAuthors: initialCoAuthorRows(props),
+      declarations: {
+        fundingStatement: "",
+        dataAvailabilityStatement: "",
+        ethicsStatement: "",
+        competingInterests: "",
+        aiUseStatement: "",
+      },
+    },
   );
-  const [abstractText, setAbstractText] = useState(
-    isInvitation ? props.initialAbstract.slice(0, MAX_MANUSCRIPT_ABSTRACT) : "",
-  );
-  const [keywords, setKeywords] = useState(
-    isInvitation ? props.initialKeywords.slice(0, MAX_MANUSCRIPT_KEYWORDS) : "",
-  );
-  const [jelCodes, setJelCodes] = useState("");
-  const [correspondingRoles, setCorrespondingRoles] = useState<string[]>([]);
-  const [correspondingAffiliation, setCorrespondingAffiliation] = useState(
-    props.initialCorrespondingAuthor?.affiliation ?? "",
-  );
-  const [correspondingRorId, setCorrespondingRorId] = useState("");
-  const [coAuthors, setCoAuthors] = useState<CoAuthorRow[]>(() =>
-    initialCoAuthorRows(props),
-  );
-  const [declarations, setDeclarations] = useState<SubmissionDeclarations>({
-    fundingStatement: "",
-    dataAvailabilityStatement: "",
-    ethicsStatement: "",
-    competingInterests: "",
-    aiUseStatement: "",
-  });
+  const { title, abstractText, keywords, jelCodes, correspondingRoles, correspondingAffiliation, correspondingRorId, coAuthors, declarations } = draftFields;
+  const setTitle = (value: string) => updateDraftField("title", value);
+  const setAbstractText = (value: string) => updateDraftField("abstractText", value);
+  const setKeywords = (value: string) => updateDraftField("keywords", value);
+  const setJelCodes = (value: string) => updateDraftField("jelCodes", value);
+  const setCorrespondingRoles = (value: string[]) => updateDraftField("correspondingRoles", value);
+  const setCorrespondingAffiliation = (value: string) => updateDraftField("correspondingAffiliation", value);
+  const setCorrespondingRorId = (value: string) => updateDraftField("correspondingRorId", value);
+  const setCoAuthors = (value: CoAuthorRow[] | ((current: CoAuthorRow[]) => CoAuthorRow[])) => {
+    updateDraftField("coAuthors", typeof value === "function" ? value(coAuthors) : value);
+  };
+  const setDeclarations = (value: SubmissionDeclarations | ((current: SubmissionDeclarations) => SubmissionDeclarations)) => {
+    updateDraftField("declarations", typeof value === "function" ? value(declarations) : value);
+  };
   const [file, setFile] = useState<File | null>(null);
   const [dragging, setDragging] = useState(false);
   const [stage, setStage] = useState<UploadStage>("idle");
@@ -426,6 +448,7 @@ export function ManuscriptSubmissionForm(props: ManuscriptSubmissionProps) {
         return;
       }
 
+      resetDraft();
       router.push(`/workspace/submissions/${result.data.id}`);
       router.refresh();
     } catch {

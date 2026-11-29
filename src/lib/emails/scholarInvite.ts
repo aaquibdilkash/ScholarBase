@@ -75,7 +75,7 @@ export const SCHOLAR_OUTREACH_VARIANTS: OutreachVariant[] = [
       "If you would prefer not to receive ScholarBase outreach, reply anytime or use the unsubscribe option in your email app.",
   },
   {
-    subject: "Could ScholarBase be useful to your scholars?",
+    subject: "Could ScholarBase be useful to scholars?",
     greeting: "Greetings",
     headline: "A platform for sharing academic work",
     body: "I'm reaching out to introduce ScholarBase, a platform for scholars to share research surveys, exchange academic experiences, and discover resources that may help with research work. We're inviting doctoral researchers and faculty gradually, especially where the platform may be useful to a department, lab, or research group.",

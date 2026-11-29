@@ -14,20 +14,50 @@ import {
 import { InfoTooltip } from "@/components/ui/InfoTooltip";
 import { TextField } from "@/components/ui/TextField";
 import { ShareButton } from "@/components/interactions/ShareButton";
+import { useAuthModal } from "@/components/interactions/AuthModal";
+import { useUser } from "@/hooks/useUser";
+import { useFormDraft } from "@/hooks/useFormDraft";
 import { MAX_NETNOKIT_API_KEY, MAX_NETNOKIT_URL } from "@/lib/constants";
 import type { NetnoKitComment, NetnoKitMetadata } from "@/lib/netnokit/types";
 
 type Platform = "youtube" | "instagram";
 type Tab = Platform;
+type NetnoKitDraft = {
+  url: string;
+  provider: "youtube-shared" | "youtube-byok" | "scrapecreators";
+  apiKey: string;
+  maxComments: string;
+  includeReplies: boolean;
+  anonymize: boolean;
+};
 
 export default function NetnoKitStudio() {
+  const { user, loading: authLoading } = useUser();
+  const { openAuthModal } = useAuthModal();
   const [tab, setTab] = useState<Tab>("youtube");
-  const [url, setUrl] = useState("");
-  const [provider, setProvider] = useState<"youtube-shared" | "youtube-byok" | "scrapecreators">("youtube-shared");
-  const [apiKey, setApiKey] = useState("");
-  const [maxComments, setMaxComments] = useState("1000");
-  const [includeReplies, setIncludeReplies] = useState(false);
-  const [anonymize, setAnonymize] = useState(true);
+  const [draftFields, updateDraftField] = useFormDraft<NetnoKitDraft>(
+    "draft_netnokit_studio_v1",
+    {
+      url: "",
+      provider: "youtube-shared",
+      apiKey: "",
+      maxComments: "1000",
+      includeReplies: false,
+      anonymize: true,
+    },
+  );
+  const url = draftFields.url;
+  const provider = draftFields.provider;
+  const apiKey = draftFields.apiKey;
+  const maxComments = draftFields.maxComments;
+  const includeReplies = draftFields.includeReplies;
+  const anonymize = draftFields.anonymize;
+  const setUrl = (value: string) => updateDraftField("url", value);
+  const setProvider = (value: NetnoKitDraft["provider"]) => updateDraftField("provider", value);
+  const setApiKey = (value: string) => updateDraftField("apiKey", value);
+  const setMaxComments = (value: string) => updateDraftField("maxComments", value);
+  const setIncludeReplies = (value: boolean) => updateDraftField("includeReplies", value);
+  const setAnonymize = (value: boolean) => updateDraftField("anonymize", value);
   const [studySalt] = useState(() => crypto.randomUUID());
   const [collecting, setCollecting] = useState(false);
   const [exporting, setExporting] = useState<"csv" | "xlsx" | null>(null);
@@ -48,6 +78,10 @@ export default function NetnoKitStudio() {
 
   const handleCollect = async () => {
     if (!url.trim() || collecting) return;
+    if (authLoading || !user) {
+      openAuthModal();
+      return;
+    }
     if (maxCommentsError || parsedMaxComments === null) {
       setError(maxCommentsError ?? "Enter a valid maximum comment count.");
       return;
@@ -71,6 +105,10 @@ export default function NetnoKitStudio() {
         }),
       });
       const data = await res.json();
+      if (res.status === 401) {
+        openAuthModal();
+        return;
+      }
       if (!res.ok) throw new Error(data.error ?? "Collection failed");
       setComments(data.comments as NetnoKitComment[]);
       setMetadata(data.metadata as NetnoKitMetadata);
@@ -83,6 +121,10 @@ export default function NetnoKitStudio() {
 
   const handleExport = async (format: "csv" | "xlsx") => {
     if (comments.length === 0 || exporting) return;
+    if (authLoading || !user) {
+      openAuthModal();
+      return;
+    }
     setExporting(format);
     try {
       const res = await fetch("/api/netnokit/export", {
@@ -90,6 +132,10 @@ export default function NetnoKitStudio() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ format, comments, metadata, anonymize }),
       });
+      if (res.status === 401) {
+        openAuthModal();
+        return;
+      }
       if (!res.ok) throw new Error("Export failed");
       const blob = await res.blob();
       const downloadUrl = URL.createObjectURL(blob);
@@ -302,7 +348,7 @@ export default function NetnoKitStudio() {
           <button
             type="button"
             onClick={handleCollect}
-            disabled={collecting || !url.trim()}
+            disabled={collecting || authLoading || !url.trim()}
             className="sb-button-primary min-h-11 w-full gap-2 sm:w-auto"
           >
             {collecting ? <Loader2 aria-hidden="true" className="h-4 w-4 shrink-0 animate-spin" /> : <Search aria-hidden="true" className="h-4 w-4 shrink-0" />}
