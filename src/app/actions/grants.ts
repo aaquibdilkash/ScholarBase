@@ -39,7 +39,7 @@ export async function createResearchGrant(formData: FormData) {
   let safeApplyLink: string | null;
   let safeInfoLink: string | null;
   try {
-    safeApplyLink = validateExternalUrl(applyLink, "Apply link");
+    safeApplyLink = validateExternalUrl(applyLink, "Apply link", undefined, true);
     safeInfoLink = validateExternalUrl(infoLink, "Information link");
   } catch (err) {
     return { success: false, message: err instanceof Error ? err.message : "Invalid URL." };
@@ -120,7 +120,7 @@ export async function updateResearchGrant(formData: FormData, grantId: string) {
   let safeApplyLink: string | null;
   let safeInfoLink: string | null;
   try {
-    safeApplyLink = validateExternalUrl(applyLink, "Apply link");
+    safeApplyLink = validateExternalUrl(applyLink, "Apply link", undefined, true);
     safeInfoLink = validateExternalUrl(infoLink, "Information link");
   } catch (err) {
     return { success: false, message: err instanceof Error ? err.message : "Invalid URL." };

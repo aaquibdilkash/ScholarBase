@@ -103,6 +103,7 @@ type MessageListProps = {
    * offer them.
    */
   canManageMessages?: boolean;
+  showSenderIdentity?: boolean;
 };
 
 function MessageThread({
@@ -117,6 +118,7 @@ function MessageThread({
   onMessageRejected,
   onSetReplyingTo,
   canManageMessages = true,
+  showSenderIdentity = false,
 }: MessageListProps) {
   const { toast } = useToast();
   const [messages, setMessages] = useState<SentMessage[]>(() =>
@@ -593,6 +595,7 @@ function MessageThread({
           canManage={canManageMessages}
           onRetry={retryMessage}
           onSetReplyingTo={onSetReplyingTo}
+          showSenderIdentity={showSenderIdentity}
         />
       ))}
       <div ref={messagesEndRef} />

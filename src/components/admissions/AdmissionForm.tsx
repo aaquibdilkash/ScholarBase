@@ -293,14 +293,13 @@ export default function AdmissionForm({
 
       <div>
         <label className="sb-label inline-flex items-center gap-1.5">
-          Application Portal URL
+          Application Portal URL / Email
           <InfoTooltip message={ADMISSION_APPLY_LINK_TIP} />
         </label>
         <input
-          type="url"
-          pattern="https?://.+"
+          type="text"
           name="applyLink"
-          placeholder="https://jmicoe.in"
+          placeholder="https://jmicoe.in or admissions@university.edu"
           className="sb-input"
           required
           maxLength={MAX_ADMISSION_APPLY_LINK}

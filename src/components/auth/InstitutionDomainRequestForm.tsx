@@ -100,9 +100,7 @@ export function InstitutionDomainRequestForm({
   return (
     <form
       onSubmit={handleSubmit}
-      // ⚡ `px-4` on mobile: this was `px-0`, so on phones every input sat flush
-      // against the card edges. `md:px-4` is unchanged.
-      className="space-y-4 rounded-xl border border-blue-200 bg-blue-50/70 px-4 py-4 md:px-4 dark:border-blue-900/50 dark:bg-blue-950/20"
+      className="sb-card space-y-5 p-4 sm:p-6"
     >
       {showHeader && (
         <div>
@@ -116,7 +114,7 @@ export function InstitutionDomainRequestForm({
         </div>
       )}
 
-      <div className="space-y-3">
+      <div className="space-y-4">
         <div className="space-y-1">
           <label htmlFor="institutionEmail" className="sb-label">Institutional email *</label>
           <input
@@ -198,7 +196,7 @@ export function InstitutionDomainRequestForm({
         ref={turnstileRef}
         action={INSTITUTION_TURNSTILE_ACTION}
         onTokenChange={setTurnstileToken}
-        className="w-full"
+        className="flex justify-center"
       />
 
       <div className="mt-2 flex justify-end gap-3">

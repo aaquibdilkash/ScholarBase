@@ -302,7 +302,10 @@ export async function deletePublication(publicationId: string) {
     await tx.notification.deleteMany({
       where: {
         OR: [
-          { targetType: "Publication", targetId: publicationId },
+          {
+            targetType: { in: ["Publication", "publication"] },
+            targetId: publicationId,
+          },
         ],
       },
     });

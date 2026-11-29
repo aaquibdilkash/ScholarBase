@@ -974,10 +974,9 @@ export async function toggleShareData(surveyId: string) {
   const updatedSurvey = await prisma.researchSurvey.update({
     where: { id: surveyId },
     data: { shareData: !survey.shareData },
-    include: {
-      author: true,
-      votes: true,
-      questions: { include: { options: true } },
+    select: {
+      status: true,
+      shareData: true,
     },
   });
 

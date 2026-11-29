@@ -52,7 +52,7 @@ export const ADMISSION_LEVEL_TIP = "The research degree this admission is for: P
 export const ADMISSION_DEADLINE_TIP = "The last date to submit the application for this admission cycle.";
 export const ADMISSION_DESCRIPTION_TIP = "Seat matrix, eligibility criteria, and any special notes about the program.";
 export const ADMISSION_NOTIFICATION_LINK_TIP = "URL to the official admission notification or information brochure.";
-export const ADMISSION_APPLY_LINK_TIP = "URL to the online application portal for this program.";
+export const ADMISSION_APPLY_LINK_TIP = "URL to the online application portal or an email address for applications.";
 
 // -----------------------------------------------------------------------------
 // PUBLICATIONS MODULE
@@ -126,7 +126,7 @@ export const COURSE_DESCRIPTION_TIP = "Learning outcomes, prerequisites, and ins
 // -----------------------------------------------------------------------------
 export const GRANT_TITLE_TIP = "The official name of the grant or funding opportunity.";
 export const GRANT_AMOUNT_TIP = "The funding amount or fellowship details (e.g., USD 25,000).";
-export const GRANT_APPLY_LINK_TIP = "URL to the grant application portal.";
+export const GRANT_APPLY_LINK_TIP = "URL to the grant application portal or an email address for applications.";
 export const GRANT_INFO_LINK_TIP = "URL to detailed information about the grant.";
 export const GRANT_DESCRIPTION_TIP = "Eligibility criteria, application process, and required documents.";
 

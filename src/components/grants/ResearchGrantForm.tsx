@@ -153,14 +153,13 @@ export default function ResearchGrantForm({
         <div className="grid gap-5 md:grid-cols-2">
           <div>
             <label className="sb-label inline-flex items-center gap-1.5">
-              Apply Link
+              Apply Link / Email
               <InfoTooltip message={GRANT_APPLY_LINK_TIP} />
             </label>
             <input
               name="applyLink"
-              type="url"
-              pattern="https?://.+"
-              placeholder="https://..."
+              type="text"
+              placeholder="https://... or grants@institution.org"
               className="sb-input"
               maxLength={MAX_RESEARCH_GRANT_APPLY_LINK}
               value={draftFields.applyLink}

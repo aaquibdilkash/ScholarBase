@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import Link from "next/link";
 import { UserAvatar } from "@/components/ui/UserAvatar";
 import { useTimeAgo } from "@/utils/use-time-ago";
 import {
@@ -38,6 +39,8 @@ interface MessageItemProps {
    * so the menu must not offer them.
    */
   canManage?: boolean;
+  /** Shows the sender identity above received messages in group threads. */
+  showSenderIdentity?: boolean;
 }
 
 // ── Emoji visibility helpers ───────────────────────────────────────────────
@@ -97,6 +100,7 @@ export const MessageItem = React.memo(
     onRetry,
     onSetReplyingTo,
     canManage = true,
+    showSenderIdentity = false,
   }: MessageItemProps) {
     const isMine = Boolean(currentUserId && message.senderId === currentUserId);
     const isRead = new Date(message.createdAt) <= otherParticipantLastReadAt;
@@ -304,6 +308,12 @@ export const MessageItem = React.memo(
           id={`message-${message.id}`}
           className={`flex items-center gap-3 rounded-2xl ${isMine ? "flex-row-reverse" : ""}`}
         >
+          <Link
+            href={`/scholars/${message.sender?.id}`}
+            prefetch={false}
+            aria-label={`Open ${message.sender?.name || message.sender?.handle || "scholar"}'s profile`}
+            className={`block h-8 w-8 shrink-0 overflow-hidden rounded-full bg-slate-300 dark:bg-slate-700 ${isMine ? "hidden" : ""}`}
+          >
           <div
             className={`h-8 w-8 shrink-0 overflow-hidden rounded-full bg-slate-300 dark:bg-slate-700 ${isMine ? "hidden" : ""}`}
           >
@@ -319,6 +329,7 @@ export const MessageItem = React.memo(
               </div>
             )}
           </div>
+          </Link>
           <div className="max-w-[75%] rounded-lg border border-dashed border-slate-300 bg-slate-100 px-4 py-2 dark:border-slate-500 dark:bg-slate-800/70">
             <p className="text-sm italic text-slate-500 dark:text-slate-300">
               This message was deleted
@@ -341,6 +352,12 @@ export const MessageItem = React.memo(
         id={`message-${message.id}`}
         className={`group flex min-w-0 w-full items-center gap-3 rounded-2xl ${isMine ? "flex-row-reverse" : ""}`}
       >
+        <Link
+          href={`/scholars/${message.sender.id}`}
+          prefetch={false}
+          aria-label={`Open ${message.sender.name || message.sender.handle || "scholar"}'s profile`}
+          className={`block h-8 w-8 shrink-0 overflow-hidden rounded-full bg-slate-300 dark:bg-slate-700 ${isMine ? "hidden" : ""}`}
+        >
         <div
           className={`h-8 w-8 shrink-0 overflow-hidden rounded-full bg-slate-300 dark:bg-slate-700 ${isMine ? "hidden" : ""}`}
         >
@@ -355,8 +372,21 @@ export const MessageItem = React.memo(
               {message.sender.name?.charAt(0).toUpperCase() || "@"}
             </div>
           )}
-        </div>
-        <div className="flex min-w-0 max-w-[90%] items-center gap-0">
+          </div>
+          </Link>
+        <div className="flex min-w-0 max-w-[90%] flex-col items-start">
+          {showSenderIdentity && !isMine && (
+            <Link
+              href={`/scholars/${message.sender.id}`}
+              prefetch={false}
+              className="mb-1 max-w-full truncate px-1 text-[11px] font-semibold text-blue-700 hover:underline dark:text-blue-300"
+            >
+              {message.sender.handle
+                ? `@${message.sender.handle}`
+                : message.sender.name || "Scholar"}
+            </Link>
+          )}
+          <div className="flex min-w-0 max-w-full items-center gap-0">
 
           {/* ⚡ ISSUE 6: Message action bar (kebab) on owned, delivered messages.
               DB-loaded messages have no `status` field — only optimistic
@@ -576,6 +606,7 @@ export const MessageItem = React.memo(
               <Reply className="h-4 w-4" />
             </button>
           )}
+          </div>
         </div>
 
         {/* ⚡ Shared app-wide confirmation modal for delete */}
@@ -606,6 +637,7 @@ export const MessageItem = React.memo(
         nextProps.message.replyTo?.isDeleted &&
       prevProps.message.replyTo?.body === nextProps.message.replyTo?.body &&
       prevProps.onSetReplyingTo === nextProps.onSetReplyingTo &&
+      prevProps.showSenderIdentity === nextProps.showSenderIdentity &&
       prevProps.otherParticipantLastReadAt.getTime() ===
         nextProps.otherParticipantLastReadAt.getTime() &&
       prevProps.onEdit === nextProps.onEdit &&

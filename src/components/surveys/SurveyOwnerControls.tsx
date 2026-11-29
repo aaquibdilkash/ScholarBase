@@ -75,24 +75,36 @@ export function SurveyOwnerControls({
   const handleToggleShare = () => {
     setPendingAction("share");
     startTransition(async () => {
-      const result = await toggleShareData(surveyId);
-      if (result.success && result.data) {
-        setState({
-          status: (result.data.status as SurveyStatus) ?? state.status,
-          shareData: Boolean(result.data.shareData),
-        });
-        toast({
-          title: "Data sharing enabled",
-          description: "Respondents can now view aggregate results.",
-        });
-      } else {
+      try {
+        const result = await toggleShareData(surveyId);
+        if (result.success && result.data) {
+          setState((current) => ({
+            status: (result.data.status as SurveyStatus) ?? current.status,
+            shareData: Boolean(result.data.shareData),
+          }));
+          toast({
+            title: "Data sharing enabled",
+            description: "Respondents can now view aggregate results.",
+          });
+        } else {
+          toast({
+            title: "Error",
+            description: result.error || "Failed to enable data sharing.",
+            variant: "destructive",
+          });
+        }
+      } catch (error) {
         toast({
           title: "Error",
-          description: "Failed to enable data sharing.",
+          description:
+            error instanceof Error
+              ? error.message
+              : "Failed to enable data sharing.",
           variant: "destructive",
         });
+      } finally {
+        setPendingAction(null);
       }
-      setPendingAction(null);
     });
   };
 
