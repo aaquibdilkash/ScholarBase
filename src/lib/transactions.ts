@@ -964,15 +964,24 @@ export async function resolveNestedNotificationTargetId(
   return targetId;
 }
 
-/** Delete every notification (read or unread) that points at these target ids.
- * All-or-nothing: used when content is soft-deleted so no notification can
- * leak identity or link to a tombstone. */
+/** Delete every notification (read or unread) owned by these content ids.
+ *
+ * contentId removes notifications for the exact item; contentRootId removes
+ * descendants when a parent is deleted. The targetId fallback keeps cleanup
+ * correct for rows written before the cleanup-key migration. */
 export async function deleteNotificationsForContent(
   tx: Prisma.TransactionClient,
   targetIds: string[],
 ): Promise<void> {
   if (targetIds.length === 0) return;
   await tx.notification.deleteMany({
-    where: { targetId: { in: targetIds } },
+    where: {
+      OR: [
+        { contentId: { in: targetIds } },
+        { contentParentId: { in: targetIds } },
+        { contentRootId: { in: targetIds } },
+        { targetId: { in: targetIds } },
+      ],
+    },
   });
 }

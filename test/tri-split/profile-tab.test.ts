@@ -243,6 +243,8 @@ describe("profile tab loaders", () => {
     expect(args.where).toEqual({
       userId: "u-author",
       hiddenByContent: false,
+      hiddenByParent: false,
+      hiddenByRoot: false,
       hiddenByComment: false,
     });
     // `id` breaks the tie so cursor paging cannot skip a row when two activity

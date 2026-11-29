@@ -301,6 +301,8 @@ const loadCachedActivityPage = createScopedLoader<
     where: {
       userId: profileId,
       hiddenByContent: false,
+      hiddenByParent: false,
+      hiddenByRoot: false,
       hiddenByComment: false,
     },
     // One extra row answers "is there another page" exactly, and the `id`

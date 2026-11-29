@@ -4,12 +4,14 @@
  * `UserActivity` rows are written once and read as a static feed, so deleting
  * the thing they describe cannot be done by a join at read time. Instead:
  *
- *   hiddenByContent — the parent content row is soft-deleted
+ *   hiddenByContent — the activity's own content row is soft-deleted
+ *   hiddenByParent — the immediate parent content row is soft-deleted
+ *   hiddenByRoot — the top-level content owner is soft-deleted
  *   hiddenByComment — the comment/reply the row describes is soft-deleted
  *
- * Both flip independently, and a row is visible only when both are false. That
- * is what makes recover exact: recovering content clears `hiddenByContent`
- * without resurrecting activity for a comment that is still deleted.
+ * The flags flip independently, and a row is visible only when all are false.
+ * That is what makes recovery exact: recovering a child does not resurrect it
+ * while its parent is still deleted.
  *
  * Every content module goes through these helpers — user delete, admin delete
  * and admin recover — so no module can drift.
@@ -146,10 +148,28 @@ export async function hideContentActivity(
   const ids = activityIds(id, ...extraIds);
   await tx.userActivity.updateMany({
     where: {
-      ...contentWhere(moduleType, ids),
+      OR: [
+        ...(contentWhere(moduleType, ids).OR ?? []),
+        { contentId: { in: ids } },
+      ],
       hiddenByContent: false,
     },
     data: { hiddenByContent: true },
+  });
+  const descendantWhere = {
+    OR: [
+      { contentParentId: { in: ids } },
+      { contentRootId: { in: ids } },
+    ],
+    contentId: { notIn: ids },
+  };
+  await tx.userActivity.updateMany({
+    where: extraIds.length > 0
+      ? { ...descendantWhere, hiddenByParent: false }
+      : { ...descendantWhere, hiddenByRoot: false },
+    data: extraIds.length > 0
+      ? { hiddenByParent: true }
+      : { hiddenByRoot: true },
   });
 }
 
@@ -163,10 +183,28 @@ export async function restoreContentActivity(
   const ids = activityIds(id, ...extraIds);
   await tx.userActivity.updateMany({
     where: {
-      ...contentWhere(moduleType, ids),
+      OR: [
+        ...(contentWhere(moduleType, ids).OR ?? []),
+        { contentId: { in: ids } },
+      ],
       hiddenByContent: true,
     },
     data: { hiddenByContent: false },
+  });
+  const descendantWhere = {
+    OR: [
+      { contentParentId: { in: ids } },
+      { contentRootId: { in: ids } },
+    ],
+    contentId: { notIn: ids },
+  };
+  await tx.userActivity.updateMany({
+    where: extraIds.length > 0
+      ? { ...descendantWhere, hiddenByParent: true }
+      : { ...descendantWhere, hiddenByRoot: true },
+    data: extraIds.length > 0
+      ? { hiddenByParent: false }
+      : { hiddenByRoot: false },
   });
 }
 

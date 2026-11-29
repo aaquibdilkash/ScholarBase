@@ -31,6 +31,9 @@ type NotificationWithActor = {
   type: string;
   targetType: string | null;
   targetId: string | null;
+  contentId: string | null;
+  contentParentId: string | null;
+  contentRootId: string | null;
   title: string;
   body: string;
   count: number;
@@ -57,6 +60,9 @@ const makeNotification = (
   type: "survey-response",
   targetType: "survey",
   targetId: "survey-1",
+  contentId: "survey-1",
+  contentParentId: null,
+  contentRootId: "survey-1",
   title: "ada participated in a survey",
   body: 'ada posted a response to "Research survey".',
   count: 1,

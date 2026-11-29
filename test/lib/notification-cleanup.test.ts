@@ -23,6 +23,9 @@ type NotificationRow = {
   body: string;
   count: number;
   readAt: Date | null;
+  contentId?: string | null;
+  contentParentId?: string | null;
+  contentRootId?: string | null;
 };
 
 let rows: NotificationRow[] = [];
@@ -34,9 +37,17 @@ const dbStub = {
       const w = args.where as {
         targetId?: { in: string[] } | string;
         actorId?: string;
+        OR?: Array<Record<string, { in: string[] } | string>>;
       };
       const before = rows.length;
-      if (w.targetId && typeof w.targetId !== "string") {
+      if (w.OR) {
+        rows = rows.filter((row) => !w.OR!.some((condition) => {
+          const [field, value] = Object.entries(condition)[0];
+          const ids = typeof value === "object" ? value.in : [value];
+          const actual = row[field as keyof NotificationRow];
+          return typeof actual === "string" && ids.includes(actual);
+        }));
+      } else if (w.targetId && typeof w.targetId !== "string") {
         const ids = w.targetId.in as string[];
         rows = rows.filter((r) => !ids.includes(r.targetId!));
       } else if (w.targetId && w.actorId) {
@@ -82,6 +93,9 @@ const dbStub = {
   journalReviewComment: {
     findMany: vi.fn(async () => [{ id: "jr-1" }]),
   },
+  supervisorComment: {
+    findMany: vi.fn(async () => []),
+  },
 };
 
 const tx = dbStub as unknown as Prisma.TransactionClient;
@@ -93,13 +107,14 @@ vi.mock("@/lib/db", () => ({
 describe("notification cleanup", () => {
   beforeEach(() => {
     rows = [
-      { id: "n1", recipientId: "u1", actorId: "u2", type: "NEW_VOTE", targetType: "post", targetId: "post-1", title: "Upvote", body: "x", count: 1, readAt: null },
-      { id: "n2", recipientId: "u1", actorId: "u2", type: "content-published", targetType: "post", targetId: "post-1", title: "Post", body: "x", count: 1, readAt: null },
-      { id: "n3", recipientId: "u1", actorId: "u3", type: "NEW_COMMENT", targetType: "post", targetId: "post-1::comment::c-1", title: "Comment", body: "x", count: 1, readAt: null },
-      { id: "n4", recipientId: "u1", actorId: "u4", type: "NEW_VOTE", targetType: "post", targetId: "post-10", title: "Upvote", body: "x", count: 1, readAt: null },
-      { id: "n5", recipientId: "u1", actorId: "u2", type: "NEW_VOTE", targetType: "recommendation", targetId: "sup-1/rec-1", title: "Upvote", body: "x", count: 1, readAt: null },
-      { id: "n6", recipientId: "u1", actorId: "u2", type: "content-published", targetType: "recommendation", targetId: "rec-1", title: "Rec", body: "x", count: 1, readAt: null },
-      { id: "n7", recipientId: "u1", actorId: "u2", type: "NEW_COMMENT", targetType: "recommendation", targetId: "sup-1/rec-1::comment::rc-1", title: "Comment", body: "x", count: 1, readAt: null },
+      { id: "n1", recipientId: "u1", actorId: "u2", type: "NEW_VOTE", targetType: "post", targetId: "post-1", title: "Upvote", body: "x", count: 1, readAt: null, contentId: "post-1", contentRootId: "post-1" },
+      { id: "n2", recipientId: "u1", actorId: "u2", type: "content-published", targetType: "post", targetId: "post-1", title: "Post", body: "x", count: 1, readAt: null, contentId: "post-1", contentRootId: "post-1" },
+      { id: "n3", recipientId: "u1", actorId: "u3", type: "NEW_COMMENT", targetType: "post", targetId: "post-1::comment::c-1", title: "Comment", body: "x", count: 1, readAt: null, contentId: "c-1", contentParentId: "post-1", contentRootId: "post-1" },
+      { id: "n4", recipientId: "u1", actorId: "u4", type: "NEW_VOTE", targetType: "post", targetId: "post-10", title: "Upvote", body: "x", count: 1, readAt: null, contentId: "post-10", contentRootId: "post-10" },
+      { id: "n5", recipientId: "u1", actorId: "u2", type: "NEW_VOTE", targetType: "recommendation", targetId: "sup-1/rec-1", title: "Upvote", body: "x", count: 1, readAt: null, contentId: "rec-1", contentParentId: "sup-1", contentRootId: "sup-1" },
+      { id: "n6", recipientId: "u1", actorId: "u2", type: "content-published", targetType: "recommendation", targetId: "rec-1", title: "Rec", body: "x", count: 1, readAt: null, contentId: "rec-1", contentParentId: "sup-1", contentRootId: "sup-1" },
+      { id: "n7", recipientId: "u1", actorId: "u2", type: "NEW_COMMENT", targetType: "recommendation", targetId: "sup-1/rec-1::comment::rc-1", title: "Comment", body: "x", count: 1, readAt: null, contentId: "rc-1", contentParentId: "rec-1", contentRootId: "sup-1" },
+      { id: "n8", recipientId: "u1", actorId: "u2", type: "content-published", targetType: "recommendation", targetId: "sup-1/rec-2", title: "Rec", body: "x", count: 1, readAt: null, contentId: "rec-2", contentParentId: "sup-1", contentRootId: "sup-1" },
     ];
     vi.clearAllMocks();
   });
@@ -112,14 +127,15 @@ describe("notification cleanup", () => {
       expect(rows.map((r) => r.id)).not.toContain("n2");
       // post-10 must NOT match post-1 (no prefix collision).
       expect(rows.map((r) => r.id)).toContain("n4");
-      // Comment notifications point at ::comment:: ids, not bare post-1.
-      expect(rows.map((r) => r.id)).toContain("n3");
+      // The normalized parent/root keys remove descendants without loading
+      // comment ids or constructing a large IN list.
+      expect(rows.map((r) => r.id)).not.toContain("n3");
     });
 
     it("is a no-op for an empty id list", async () => {
       const { deleteNotificationsForContent } = await import("@/lib/transactions");
       await deleteNotificationsForContent(tx, []);
-      expect(rows).toHaveLength(7);
+      expect(rows).toHaveLength(8);
     });
   });
 
@@ -183,6 +199,12 @@ describe("notification cleanup", () => {
       expect(rows.map((r) => r.id)).not.toContain("n2");
       // Comment notification on post-1 gone (stub returns c-1, c-2 for socialComment).
       expect(rows.map((r) => r.id)).not.toContain("n3");
+    });
+
+    it("deletes descendants through the indexed root key", async () => {
+      const { deleteAllNotificationsForContent } = await import("@/lib/notifications");
+      await deleteAllNotificationsForContent(tx, "SUPERVISOR", "sup-1");
+      expect(rows.map((r) => r.id)).not.toContain("n8");
     });
   });
 });

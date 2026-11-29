@@ -33,6 +33,7 @@ describe("activity visibility (hide / restore)", () => {
     const call = tx.userActivity.updateMany.mock.calls[0][0];
     expect(call.where.OR?.[0].moduleType).toBe("ARTICLE");
     expect(call.where.OR?.[0].entityId.in).toContain("article-1");
+    expect(call.where.OR?.[2].contentId.in).toContain("article-1");
     expect(call.data.hiddenByContent).toBe(true);
   });
 
@@ -42,6 +43,7 @@ describe("activity visibility (hide / restore)", () => {
     const call = tx.userActivity.updateMany.mock.calls[0][0];
     expect(call.where.OR?.[0].moduleType).toBe("RECOMMENDATION");
     expect(call.where.OR?.[0].entityId.in).toEqual(expect.arrayContaining(["rec-1", "sup-1/rec-1"]));
+    expect(call.where.OR?.[2].contentId.in).toEqual(expect.arrayContaining(["rec-1", "sup-1/rec-1"]));
     expect(call.data.hiddenByContent).toBe(true);
   });
 
@@ -51,6 +53,21 @@ describe("activity visibility (hide / restore)", () => {
     const call = tx.userActivity.updateMany.mock.calls[0][0];
     expect(call.where.hiddenByContent).toBe(true);
     expect(call.data.hiddenByContent).toBe(false);
+  });
+
+  it("keeps parent and root deletion causes independently recoverable", async () => {
+    const rootTx = makeTx();
+    await hideContentActivity(rootTx, "SUPERVISOR", "sup-1");
+    expect(rootTx.userActivity.updateMany.mock.calls[1][0].data.hiddenByRoot).toBe(true);
+
+    const nestedTx = makeTx();
+    await hideContentActivity(nestedTx, "RECOMMENDATION", "rec-1", "sup-1/rec-1");
+    expect(nestedTx.userActivity.updateMany.mock.calls[1][0].data.hiddenByParent).toBe(true);
+
+    const restoreTx = makeTx();
+    await restoreContentActivity(restoreTx, "RECOMMENDATION", "rec-1", "sup-1/rec-1");
+    expect(restoreTx.userActivity.updateMany.mock.calls[1][0].data.hiddenByParent).toBe(false);
+    expect(restoreTx.userActivity.updateMany.mock.calls[1][0].where.hiddenByRoot).toBeUndefined();
   });
 
   it("hides a comment's activity by entityChildId", async () => {

@@ -23,16 +23,26 @@ model UserActivity {
   moduleType      String // e.g., 'SOCIAL_POST', 'ARTICLE', ' CALL_FOR_PAPER'
   entityId        String // ID of the specific post/article (route-ready for nested content)
   entityTitle     String // Stored statically to avoid JOINs on reads
+  /// Immediate content row represented by this activity (comment id for comment activity).
+  contentId       String?
+  /// Direct parent content row (e.g. recommendation for a recommendation comment).
+  contentParentId String?
+  /// Top-level content owner for descendant cleanup (e.g. supervisor for recommendations).
+  contentRootId   String?
   /// Route-ready parent content id for comment / comment-vote activity
   /// (e.g. `supervisorId/recommendationId` for nested resources). Null for
   /// top-level publish/vote rows.
   parentEntityId  String?
   /// Comment id for COMMENTED / REPLIED / comment-vote activity.
   entityChildId   String?
-  /// Visibility flags. Deleting content sets hiddenByContent; deleting a
-  /// comment sets hiddenByComment. A row is visible only when both are false,
+  /// Visibility flags. Deleting the described row sets hiddenByContent;
+  /// hiddenByParent means the immediate parent content is soft-deleted.
+  /// hiddenByRoot means the top-level content owner is soft-deleted.
+  /// A row is visible only when all flags are false,
   /// so recovering one deleted thing cannot resurrect another.
   hiddenByContent Boolean  @default(false)
+  hiddenByParent  Boolean  @default(false)
+  hiddenByRoot    Boolean  @default(false)
   hiddenByComment Boolean  @default(false)
   createdAt       DateTime @default(now())
 
@@ -43,8 +53,12 @@ model UserActivity {
   // and orders by createdAt DESC. This composite covers the full read pattern.
   @@index([userId, action, createdAt(sort: Desc)])
   @@index([userId, hiddenByContent, hiddenByComment, createdAt(sort: Desc)])
+  @@index([userId, hiddenByContent, hiddenByParent, hiddenByRoot, hiddenByComment, createdAt(sort: Desc)])
   @@index([parentEntityId])
   @@index([entityChildId])
+  @@index([contentId])
+  @@index([contentParentId])
+  @@index([contentRootId, hiddenByContent, hiddenByParent, hiddenByRoot])
 }
 
 enum VoteType {
@@ -1471,6 +1485,12 @@ model Notification {
   type        String
   targetType  String?
   targetId    String?
+  /// Immediate content row represented by this notification.
+  contentId       String?
+  /// Direct parent content row.
+  contentParentId String?
+  /// Top-level content owner for descendant cleanup.
+  contentRootId   String?
   title       String
   body        String
   // Number of interactions represented by this unread notification.
@@ -1487,6 +1507,9 @@ model Notification {
   @@index([recipientId, readAt, createdAt(sort: Desc)])
   @@index([recipientId, targetId, type, readAt])
   @@index([targetId])
+  @@index([contentId])
+  @@index([contentParentId])
+  @@index([contentRootId])
   // CRITICAL: Isolates unsent notifications per user via B-Tree lookup,
   // preventing CPU-spiking sequential scans during digest cron runs.
   @@index([recipientId, isEmailed])

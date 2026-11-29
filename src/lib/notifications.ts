@@ -1,10 +1,9 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
-// `any` is intentional here: `ENTITY_CONFIG` maps each module to a union of
-// concrete Prisma delegates, and Prisma 7's strict client types forbid calling
-// methods directly on that union. We route through a permissive structural type.
 import { Prisma } from "@prisma/client";
 import type { ModuleKey } from "@/lib/transactions";
-import { ENTITY_CONFIG, deleteNotificationsForContent, resolveNestedNotificationTargetId } from "@/lib/transactions";
+import {
+  deleteNotificationsForContent,
+  resolveNestedNotificationTargetId,
+} from "@/lib/transactions";
 import { getModuleLabel } from "@/lib/notification-links";
 import prisma from "@/lib/db";
 import { queueNotification } from "@/lib/qstash";
@@ -220,13 +219,11 @@ export async function deleteAuthorNotificationsForContent(
   });
 }
 
-/** Delete every notification that points at this content row, including
- * comment/reply notifications (`<parentTargetId>::comment::<commentId>`) and
- * nested composite ids (`supervisorId/recId`, `journalId/reviewId`).
+/** Delete every notification owned by this content row or its descendants.
  *
- * Runs inside the caller's transaction. Fetches comment ids once and builds
- * the exact `::comment::` target ids so every deletion is an indexed lookup —
- * no `startsWith` guesswork, no prefix collisions (e.g. `post-1` vs `post-10`). */
+ * The normalized content keys make this one indexed delete for the content
+ * and all descendants; no comment ids are loaded into application memory.
+ */
 export async function deleteAllNotificationsForContent(
   tx: Prisma.TransactionClient,
   moduleKey: ModuleKey,
@@ -241,17 +238,6 @@ export async function deleteAllNotificationsForContent(
   const targetIds: string[] = [entityId];
   if (parentTargetId !== entityId) {
     targetIds.push(parentTargetId);
-  }
-
-  const config = ENTITY_CONFIG[moduleKey];
-  if (config) {
-    const comments = await (tx as any)[config.commentModel].findMany({
-      where: { [config.commentFk]: entityId },
-      select: { id: true },
-    });
-    for (const comment of comments) {
-      targetIds.push(`${parentTargetId}::comment::${comment.id}`);
-    }
   }
 
   await deleteNotificationsForContent(tx, targetIds);
