@@ -1,5 +1,5 @@
 /**
- * Blog image garbage collection on edit.
+ * Blogs image garbage collection on edit.
  *
  * The feed deletes a replaced post image as soon as it is replaced. The blog
  * does the same for its cover image and extends it to INLINE body images,
@@ -54,11 +54,11 @@ vi.mock("@/lib/tri-split/modules/registry", () => ({
 }));
 
 vi.mock("@/lib/notifications", () => ({
-  notifyFollowersOfActivity: vi.fn(async () => {}),
-  notifyMentionedUsers: vi.fn(async () => {}),
+  notifyFollowersOfActivity: vi.fn(async () => { }),
+  notifyMentionedUsers: vi.fn(async () => { }),
 }));
 
-vi.mock("@/lib/qstash", () => ({ queueNotification: vi.fn(async () => {}) }));
+vi.mock("@/lib/qstash", () => ({ queueNotification: vi.fn(async () => { }) }));
 
 /** Records the order of storage deletes vs the database write. */
 const callOrder: string[] = [];
@@ -242,7 +242,7 @@ describe("updateArticle reports a failed image publish instead of throwing", () 
       ),
     );
     const updateSpy = vi.spyOn(fakeDb.client.article, "update");
-    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => { });
 
     const result = await updateArticle(
       form({

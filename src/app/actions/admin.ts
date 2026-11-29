@@ -309,9 +309,9 @@ export async function getAdminInstitutionDomainRequests(
   const skip = (safePage - 1) * safePageSize;
   const safeStatus =
     status === "PENDING" ||
-    status === "APPROVED" ||
-    status === "REJECTED" ||
-    status === "ALL"
+      status === "APPROVED" ||
+      status === "REJECTED" ||
+      status === "ALL"
       ? status
       : "PENDING";
   const where = safeStatus === "ALL" ? undefined : { status: safeStatus };
@@ -603,15 +603,15 @@ export async function getAdminAppeals(
       if (contentType === "recommendation") select.supervisorId = true;
       const entity = delegate
         ? ((await delegate.findUnique({
-            where: { id: row.entityId },
-            select,
-          })) as {
-            isFrozen: boolean;
-            isDeleted: boolean;
-            reportCount: number;
-            slug?: string;
-            supervisorId?: string;
-          } | null)
+          where: { id: row.entityId },
+          select,
+        })) as {
+          isFrozen: boolean;
+          isDeleted: boolean;
+          reportCount: number;
+          slug?: string;
+          supervisorId?: string;
+        } | null)
         : null;
 
       const entityStatus = entity?.isDeleted
@@ -624,7 +624,7 @@ export async function getAdminAppeals(
       // entity itself; for comment appeals it is the parent post (comments
       // have no page of their own). `linkCt`/`linkId` describe the target, and
       // `linkEntity` carries the extra fields (slug, supervisorId) needed to
-      // build pretty URLs for blog/recommendation.
+      // build pretty URLs for blogs/recommendation.
       let linkCt = contentType;
       let linkId = row.entityId;
       let linkEntity: { slug?: string; supervisorId?: string } | undefined =
@@ -650,10 +650,10 @@ export async function getAdminAppeals(
           linkEntity =
             parentDelegate && Object.keys(parentSelect).length > 0
               ? ((await parentDelegate.findUnique({
-                  where: { id: parentId },
-                  select: parentSelect,
-                })) as { slug?: string; supervisorId?: string } | null) ??
-                undefined
+                where: { id: parentId },
+                select: parentSelect,
+              })) as { slug?: string; supervisorId?: string } | null) ??
+              undefined
               : undefined;
         }
       }
@@ -662,7 +662,7 @@ export async function getAdminAppeals(
       let detailHref = "";
       if (linkCt === "feed") detailHref = `/feed/${linkId}`;
       else if (linkCt === "blog")
-        detailHref = `/blog/${linkEntity?.slug ?? linkId}`;
+        detailHref = `/blogs/${linkEntity?.slug ?? linkId}`;
       else if (linkCt === "journal") detailHref = `/journals/${linkId}`;
       else if (linkCt === "researchTool")
         detailHref = `/research-tools/${linkId}`;
@@ -931,8 +931,8 @@ export async function getAdminContent(
     const commentParent = COMMENT_TOP_LEVEL[commentConfig.modelKey];
     const parentIds = commentParent
       ? rows
-          .map((row) => (row as Record<string, unknown>)[commentParent.fk])
-          .filter((id): id is string => typeof id === "string")
+        .map((row) => (row as Record<string, unknown>)[commentParent.fk])
+        .filter((id): id is string => typeof id === "string")
       : [];
     const parentDelegate = commentParent
       ? (prisma as unknown as Record<string, { findMany: (args: unknown) => Promise<Array<Record<string, unknown>>> }>)[commentParent.model]
@@ -944,9 +944,9 @@ export async function getAdminContent(
     const parents =
       parentDelegate && parentIds.length > 0
         ? await parentDelegate.findMany({
-            where: { id: { in: [...new Set(parentIds)] } },
-            select: parentSelect,
-          })
+          where: { id: { in: [...new Set(parentIds)] } },
+          select: parentSelect,
+        })
         : [];
     const parentById = new Map(parents.map((parent) => [String(parent.id), parent]));
     const commentHref = (row: Record<string, unknown>) => {
@@ -958,7 +958,7 @@ export async function getAdminContent(
       let href = "";
       switch (commentParent.model) {
         case "socialPost": href = `/feed/${parentId}`; break;
-        case "article": href = `/blog/${String(parent?.slug ?? parentId)}`; break;
+        case "article": href = `/blogs/${String(parent?.slug ?? parentId)}`; break;
         case "journal": href = `/journals/${parentId}`; break;
         case "researchTool": href = `/research-tools/${parentId}`; break;
         case "researchGrant": href = `/grants/${parentId}`; break;
@@ -996,7 +996,7 @@ export async function getAdminContent(
       },
       blog: {
         model: prisma.article,
-        detailHref: (item) => `/blog/${"slug" in item ? item.slug : item.id}`,
+        detailHref: (item) => `/blogs/${"slug" in item ? item.slug : item.id}`,
       },
       journals: {
         model: prisma.journal,
@@ -1112,7 +1112,7 @@ export async function getAdminContent(
     };
   }
 
-    return { items: [], total: 0, page, pageSize, totalPages: 1 };
+  return { items: [], total: 0, page, pageSize, totalPages: 1 };
 }
 
 /**

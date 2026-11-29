@@ -9,7 +9,7 @@ ScholarBase is a research-community platform combining social feed functionality
 - **Social Feed** - Posts, comments, votes, bookmarks, follows
 - **Research Infrastructure** - Journals, supervisors, publications, surveys, admissions, academic positions, call for papers, grants
 - **Communication** - Messaging, notifications, push notifications
-- **Content** - Blog, research tools, learning resources
+- **Content** - Blogs, research tools, learning resources
 
 ### Tech Stack
 
@@ -94,15 +94,15 @@ Open [http://localhost:3000](http://localhost:3000) to view the application.
 
 ### Available Scripts
 
-| Script | Description |
-|--------|-------------|
-| `npm run dev` | Start development server |
-| `npm run build` | Build for production |
-| `npm run start` | Start production server |
-| `npm run lint` | Run ESLint |
-| `npm run typecheck` | Run TypeScript type checking |
-| `npm run test` | Run tests with Vitest |
-| `npm run test:watch` | Run tests in watch mode |
+| Script               | Description                  |
+| -------------------- | ---------------------------- |
+| `npm run dev`        | Start development server     |
+| `npm run build`      | Build for production         |
+| `npm run start`      | Start production server      |
+| `npm run lint`       | Run ESLint                   |
+| `npm run typecheck`  | Run TypeScript type checking |
+| `npm run test`       | Run tests with Vitest        |
+| `npm run test:watch` | Run tests in watch mode      |
 
 ### Testing
 

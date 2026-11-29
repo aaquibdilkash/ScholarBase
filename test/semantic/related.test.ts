@@ -98,23 +98,23 @@ describe("related content lookup", () => {
     db.findMany.mockImplementation(async (name: string) =>
       name === "user"
         ? [
-            {
-              id: "u3",
-              name: "Ada",
-              handle: "ada",
-              followersCount: 12,
-              followingCount: 3,
-              reputation: 20,
-            },
-            {
-              id: "u2",
-              name: "Grace",
-              handle: null,
-              followersCount: 0,
-              followingCount: 0,
-              reputation: 0,
-            },
-          ]
+          {
+            id: "u3",
+            name: "Ada",
+            handle: "ada",
+            followersCount: 12,
+            followingCount: 3,
+            reputation: 20,
+          },
+          {
+            id: "u2",
+            name: "Grace",
+            handle: null,
+            followersCount: 0,
+            followingCount: 0,
+            reputation: 0,
+          },
+        ]
         : [],
     );
 
@@ -156,7 +156,7 @@ describe("related content lookup", () => {
 
     const items = await getRelatedContent("ARTICLE", "a1");
 
-    expect(items[0]?.href).toBe("/blog/on-engines");
+    expect(items[0]?.href).toBe("/blogs/on-engines");
     expect(items[0]?.avatarUrl).toBeNull();
     expect(items[0]?.authorName).toBeUndefined();
   });
@@ -221,7 +221,7 @@ describe("related content lookup", () => {
   });
 
   it("returns an empty section instead of failing the page", async () => {
-    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const error = vi.spyOn(console, "error").mockImplementation(() => { });
 
     db.queryRaw.mockRejectedValue(new Error("pgvector unavailable"));
 

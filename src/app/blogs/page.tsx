@@ -12,7 +12,7 @@ import ListPageShell from "@/components/layout/ListPageShell";
 import { getTrendingArticles } from "@/lib/trending";
 import { TrendingList } from "@/components/feed/TrendingList";
 import { createClient } from "@/utils/supabase/server";
-import { ArticleList } from "@/components/blog/ArticleList";
+import { ArticleList } from "@/components/blogs/ArticleList";
 import { getArticles } from "@/app/actions/blog";
 import { AsyncListRegion } from "@/components/cards/AsyncListRegion";
 
@@ -30,12 +30,12 @@ export default async function BlogIndex({
     <ListPageShell
       title={LIST_PAGE_TEXT.blog.title}
       description={LIST_PAGE_TEXT.blog.description}
-      addHref="/blog/add"
+      addHref="/blogs/add"
       addLabel="+ New Blog"
       tab={tab}
       enableTrending={true}
-      allHref="/blog"
-      trendingHref="/blog?tab=trending"
+      allHref="/blogs"
+      trendingHref="/blogs?tab=trending"
       trending={
         <AsyncListRegion
           fetcher={async () => {

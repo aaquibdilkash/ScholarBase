@@ -5,7 +5,7 @@ import { SearchInput } from "@/components/ui/SearchInput";
 import { useListSearch } from "@/hooks/useListSearch";
 import { listEmptyMessage } from "@/lib/list-search";
 import type { ArticleWithAuthor } from "@/types/cards";
-import { ArticleCard } from "@/components/blog/ArticleCard";
+import { ArticleCard } from "@/components/blogs/ArticleCard";
 import { AppendMoreList } from "@/components/layout/AppendMoreList";
 import { getArticles } from "@/app/actions/blog";
 
@@ -18,8 +18,14 @@ export function ArticleList({
   currentUserId?: string;
   initialQuery?: string;
 }) {
-  const { query, setQuery, appliedQuery, isDebouncing, handleSearch, handleClear } =
-    useListSearch("/blog", initialQuery);
+  const {
+    query,
+    setQuery,
+    appliedQuery,
+    isDebouncing,
+    handleSearch,
+    handleClear,
+  } = useListSearch("/blogs", initialQuery);
   // `AppendMoreList` owns its own fetches (no React Query), so the first-page
   // request reports back here to drive the search bar's spinner.
   const [isLoadingResults, setIsLoadingResults] = useState(false);
@@ -61,7 +67,10 @@ export function ArticleList({
           />
         )}
         className="grid gap-6 md:grid-cols xl:grid-cols"
-        emptyMessage={listEmptyMessage(appliedQuery, "No blog posts published yet.")}
+        emptyMessage={listEmptyMessage(
+          appliedQuery,
+          "No blog posts published yet.",
+        )}
       />
     </div>
   );

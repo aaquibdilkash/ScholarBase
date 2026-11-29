@@ -351,7 +351,7 @@ export default function Sidebar({ user, defaultCollapsed }: SidebarProps) {
       { name: "Call for Papers", href: "/call-for-papers", icon: <Calendar className="h-6 w-6 shrink-0" /> },
       { name: "Exams & Results", href: RESULTS_BASE_PATH, icon: <BarChart2 className="h-6 w-6 shrink-0" /> },
       { name: "Research Grants", href: "/grants", icon: <HandCoins className="h-6 w-6 shrink-0" /> },
-      { name: "Research Blog", href: "/blog", icon: <FileText className="h-6 w-6 shrink-0" /> },
+      { name: "Research Blogs", href: "/blogs", icon: <FileText className="h-6 w-6 shrink-0" /> },
       { name: "Research Tools", href: "/research-tools", icon: <Search className="h-6 w-6 shrink-0" /> },
       { name: "Learning Zone", href: "/learn", icon: <BookMarked className="h-6 w-6 shrink-0" /> },
       // Hidden while the Contributions feature is behind the "Coming Soon" gate.

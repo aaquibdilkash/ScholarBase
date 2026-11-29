@@ -52,20 +52,22 @@ export default async function HomePage() {
   const features = [
     {
       title: "Scholar Shield",
-      description: "Check AI writing risk on-device and restructure flagged prose.",
+      description:
+        "Check AI writing risk on-device and restructure flagged prose.",
       href: "/shield",
       icon: <Shield className="h-8 w-8" />,
     },
     {
       title: "Feed",
-      description: "Share research updates, find co-authors, and connect with scholars.",
+      description:
+        "Share research updates, find co-authors, and connect with scholars.",
       href: "/feed",
       icon: <Newspaper className="h-8 w-8" />,
     },
     {
-      title: "Blog",
+      title: "Blogs",
       description: "Publish and read research articles and insights.",
-      href: "/blog",
+      href: "/blogs",
       icon: <FileText className="h-8 w-8" />,
     },
     {
@@ -89,8 +91,7 @@ export default async function HomePage() {
     },
     {
       title: "Supervisors",
-      description:
-        "Find supervisors, add profiles, and share experiences.",
+      description: "Find supervisors, add profiles, and share experiences.",
       href: "/supervisor",
       icon: <Star className="h-8 w-8" />,
     },
@@ -126,7 +127,8 @@ export default async function HomePage() {
     },
     {
       title: "Exams & Results",
-      description: "Exam notifications, results, and academic outcome announcements.",
+      description:
+        "Exam notifications, results, and academic outcome announcements.",
       href: RESULTS_BASE_PATH,
       icon: <BarChart className="h-8 w-8" />,
     },
@@ -187,11 +189,11 @@ export default async function HomePage() {
             </h2>
 
             <p className="sb-subtitle mt-5 sm:mt-6 max-w-2xl">
-              Post research updates, find co-authors, discover honest PhD supervisors, and track admissions
-              and conferences, and surface what the community actually finds
-              useful, all without ads, paywalls, or another inbox to babysit.
-              Check AI writing risk with Scholar Shield &mdash; detection runs
-              entirely on your device.
+              Post research updates, find co-authors, discover honest PhD
+              supervisors, and track admissions and conferences, and surface
+              what the community actually finds useful, all without ads,
+              paywalls, or another inbox to babysit. Check AI writing risk with
+              Scholar Shield &mdash; detection runs entirely on your device.
             </p>
 
             <div className="mt-5 flex flex-wrap items-center gap-2 text-xs sm:text-sm font-medium text-emerald-700 dark:text-emerald-300">
@@ -226,7 +228,7 @@ export default async function HomePage() {
                   </Link>
                   <Link
                     prefetch={false}
-                    href="/blog"
+                    href="/blogs"
                     className="sb-button-soft"
                   >
                     Read Research Blogs
@@ -342,9 +344,9 @@ export default async function HomePage() {
           <div className="mt-6 space-y-4 text-base md:text-lg leading-relaxed text-slate-600 dark:text-slate-400">
             <p>
               Every researcher knows the struggle. Admissions, journal calls,
-              conference deadlines, academic positions scattered across
-              dozens of websites, mailing lists, and screenshots that get lost
-              in the noise.
+              conference deadlines, academic positions scattered across dozens
+              of websites, mailing lists, and screenshots that get lost in the
+              noise.
             </p>
             <p>
               So we built one open place where the academic community itself

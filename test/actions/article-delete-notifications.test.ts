@@ -56,7 +56,7 @@ beforeEach(() => {
   });
   fakeDb.seed("article", {
     id: ARTICLE,
-    title: "Research blog",
+    title: "Research blogs",
     slug: "res-blog",
     authorId: AUTHOR,
     totalVotes: 3,
@@ -74,7 +74,7 @@ beforeEach(() => {
     targetType: "post",
     targetId: ARTICLE,
     title: "New Upvote",
-    body: "Research blog",
+    body: "Research blogs",
     count: 1,
     readAt: null,
   });
@@ -86,7 +86,7 @@ beforeEach(() => {
     targetType: "Article",
     targetId: ARTICLE,
     title: "Ada published a new blog",
-    body: "Research blog",
+    body: "Research blogs",
     count: 1,
     readAt: null,
   });

@@ -39,7 +39,7 @@ export const STATIC_PATHS = [
   "/academic-positions",
   "/call-for-papers",
   "/exams-and-results",
-  "/blog",
+  "/blogs",
   "/research-tools",
   "/research-tools/netnography-exporter",
   "/grants",

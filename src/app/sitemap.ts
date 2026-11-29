@@ -143,7 +143,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     type === "JOURNAL" ? "/sbj" : "/sbc";
 
   const dynamicRoutes: MetadataRoute.Sitemap = [
-    ...contentEntries(articles, (item) => `/blog/${item.slug}`),
+    ...contentEntries(articles, (item) => `/blogs/${item.slug}`),
     ...contentEntries(researchTools, (item) => `/research-tools/${item.id}`),
     ...contentEntries(researchGrants, (item) => `/grants/${item.id}`),
     ...contentEntries(courses, (item) => `/learn/${item.id}`),

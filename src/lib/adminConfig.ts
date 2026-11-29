@@ -17,7 +17,7 @@ export const ADMIN_SECTIONS: AdminSection[] = [
   { id: "appeals", title: "Appeals", href: "#" },
   { id: "reports", title: "Reports", href: "/admin/reports" },
   { id: "feed", title: "Feed", href: "/feed" },
-  { id: "blog", title: "Blog", href: "/blog" },
+  { id: "blog", title: "Blogs", href: "/blogs" },
   { id: "journals", title: "Journals", href: "/journals" },
   { id: "researchTools", title: "Research Tools", href: "/research-tools" },
   { id: "researchGrants", title: "Research Grants", href: "/grants" },
@@ -35,8 +35,8 @@ export const ADMIN_SECTIONS: AdminSection[] = [
 ];
 
 // Section id -> contentType key expected by toggleContentFreeze /
-// moderateContent (reports.ts). Do NOT derive these by stripping the
-// trailing "s" — feed/help/blog have no plural, so do not derive these by stripping the "s".
+// moderateContent (reports.ts). These are internal content-type keys; they
+// are intentionally independent from the public route names.
 export const SECTION_CONTENT_TYPES: Record<string, string> = {
   feed: "feed",
   blog: "blog",

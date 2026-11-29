@@ -114,11 +114,11 @@ export const SEO_PAGES = {
         ],
     },
     blog: {
-        title: "Research Blog | ScholarBase",
+        title: "Research Blogs | ScholarBase",
         description:
             "Read essays, research reflections, and academic insights from the ScholarBase community.",
-        path: "/blog",
-        section: "Blog",
+        path: "/blogs",
+        section: "Blogs",
     },
     careers: {
         title: "Careers | ScholarBase",
@@ -503,7 +503,7 @@ export const LIST_PAGE_TEXT = {
             "Exam notifications, admission results, vacancy outcomes, exam results, and other important updates.",
     },
     blog: {
-        title: "Research Blog",
+        title: "Research Blogs",
         description:
             "Essays, notes, and longer-form research reflections.",
     },

@@ -24,9 +24,13 @@ import {
   getProfileActivity,
   getProfileSection,
 } from "@/app/actions/profile";
-import { getProfilePublications, getProfilePublicationPage, getProfilePublicationCount } from "@/app/actions/publications";
+import {
+  getProfilePublications,
+  getProfilePublicationPage,
+  getProfilePublicationCount,
+} from "@/app/actions/publications";
 import { formatTimeAgo } from "@/utils/time-ago";
-import { ArticleCard } from "@/components/blog/ArticleCard";
+import { ArticleCard } from "@/components/blogs/ArticleCard";
 import { SocialPostCard } from "@/components/feed/SocialPostCard";
 import { AcademicPositionCard } from "@/components/academic-positions/AcademicPositionCard";
 import { AdmissionCard } from "@/components/admissions/AdmissionCard";
@@ -44,7 +48,10 @@ import { PublicationCard } from "@/components/publications/PublicationCard";
 import { SurveyCard } from "@/components/surveys/SurveyCard";
 import { ActivityItem } from "@/types/activity";
 import { ProfileData } from "@/types/profile";
-import type { PublicationWithAuthor, SocialPostWithAuthor } from "@/types/cards";
+import type {
+  PublicationWithAuthor,
+  SocialPostWithAuthor,
+} from "@/types/cards";
 import {
   SectionData,
   SectionKey,
@@ -144,7 +151,11 @@ const SECTIONS: SectionWithCount[] = [
     emptyMessage: "No academic positions posted yet.",
     renderItems: (items: AcademicPositionType[], currentUserId) =>
       items.map((v) => (
-        <AcademicPositionCard key={v.id} academicPosition={v} currentUserId={currentUserId} />
+        <AcademicPositionCard
+          key={v.id}
+          academicPosition={v}
+          currentUserId={currentUserId}
+        />
       )),
   },
   {
@@ -162,7 +173,11 @@ const SECTIONS: SectionWithCount[] = [
     emptyMessage: "No call for papers posted yet.",
     renderItems: (items: CallForPaperType[], currentUserId) =>
       items.map((e) => (
-        <CallForPaperCard key={e.id} callForPaper={e} currentUserId={currentUserId} />
+        <CallForPaperCard
+          key={e.id}
+          callForPaper={e}
+          currentUserId={currentUserId}
+        />
       )),
   },
   {
@@ -376,27 +391,35 @@ export default function ProfileTabs({
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const [activeTab, setActiveTab] = useState<"about" | "content" | "bookmarks" | "activity">(
+  const [activeTab, setActiveTab] = useState<
+    "about" | "content" | "bookmarks" | "activity"
+  >(
     searchParams.get("tab") === "content"
       ? "content"
       : searchParams.get("tab") === "bookmarks"
         ? "bookmarks"
-      : searchParams.get("tab") === "activity"
-        ? "activity"
-        : "about",
+        : searchParams.get("tab") === "activity"
+          ? "activity"
+          : "about",
   );
   const isOwnProfile = currentUserId === profileId;
   const queryClient = useQueryClient();
   const [loadingMore, setLoadingMore] = useState<string | null>(null);
-  const [bookmarkLoadingMore, setBookmarkLoadingMore] = useState<string | null>(null);
+  const [bookmarkLoadingMore, setBookmarkLoadingMore] = useState<string | null>(
+    null,
+  );
   const [sectionHasMore, setSectionHasMore] = useState<Record<string, boolean>>(
     {},
   );
-  const [bookmarkSectionHasMore, setBookmarkSectionHasMore] = useState<Record<string, boolean>>(
-    {},
+  const [bookmarkSectionHasMore, setBookmarkSectionHasMore] = useState<
+    Record<string, boolean>
+  >({});
+  const [publicationCount, setPublicationCount] = useState<number | undefined>(
+    undefined,
   );
-  const [publicationCount, setPublicationCount] = useState<number | undefined>(undefined);
-  const [publications, setPublications] = useState<Array<PublicationWithAuthor>>([]);
+  const [publications, setPublications] = useState<
+    Array<PublicationWithAuthor>
+  >([]);
 
   // The Content and Bookmarks tabs are owned by the React Query cache, exactly
   // like the list pages: a 5-minute `staleTime`, and a server cache beneath it
@@ -421,42 +444,35 @@ export default function ProfileTabs({
   // queryFns racing for one entry. `useIsFetching` reads that same cache to drive
   // the first-load spinner without owning anything.
   const isActivityFetching = useIsFetching({ queryKey: activityQueryKey }) > 0;
-  const hasActivity = (queryClient.getQueryData(activityQueryKey) as
-    | ActivityItem[]
-    | undefined)?.length;
+  const hasActivity = (
+    queryClient.getQueryData(activityQueryKey) as ActivityItem[] | undefined
+  )?.length;
 
-  const {
-    data: sections = null,
-    isPending: isContentPending,
-  } = useQuery({
+  const { data: sections = null, isPending: isContentPending } = useQuery({
     queryKey: contentQueryKey,
     queryFn: () => getProfileSections(profileId, 1),
     enabled: activeTab === "content",
     staleTime: LIST_REVALIDATE_MS,
   });
 
-  const {
-    data: bookmarkSections = null,
-    isPending: isBookmarksPending,
-  } = useQuery({
-    queryKey: bookmarkQueryKey,
-    // Viewer identity — and whose bookmarks these are — is resolved inside the
-    // action, so this tab cannot be pointed at another scholar.
-    queryFn: () => getProfileBookmarkSections(profileId, 1),
-    enabled: activeTab === "bookmarks" && isOwnProfile,
-    staleTime: LIST_REVALIDATE_MS,
-  });
+  const { data: bookmarkSections = null, isPending: isBookmarksPending } =
+    useQuery({
+      queryKey: bookmarkQueryKey,
+      // Viewer identity — and whose bookmarks these are — is resolved inside the
+      // action, so this tab cannot be pointed at another scholar.
+      queryFn: () => getProfileBookmarkSections(profileId, 1),
+      enabled: activeTab === "bookmarks" && isOwnProfile,
+      staleTime: LIST_REVALIDATE_MS,
+    });
 
   // Publications for the About tab — submitter-only, one at a time.
-  const {
-    data: profilePublications,
-    isPending: isPublicationsPending,
-  } = useQuery({
-    queryKey: ["profile-publications", profileId],
-    queryFn: () => getProfilePublications(profileId, 1),
-    enabled: activeTab === "about",
-    staleTime: LIST_REVALIDATE_MS,
-  });
+  const { data: profilePublications, isPending: isPublicationsPending } =
+    useQuery({
+      queryKey: ["profile-publications", profileId],
+      queryFn: () => getProfilePublications(profileId, 1),
+      enabled: activeTab === "about",
+      staleTime: LIST_REVALIDATE_MS,
+    });
 
   const { data: profilePublicationTotal } = useQuery({
     queryKey: ["profile-publication-count", profileId],
@@ -486,7 +502,11 @@ export default function ProfileTabs({
 
   // Publications load-more for the About tab — one item per click.
   const loadMorePublications = useCallback(async () => {
-    const page = await getProfilePublicationPage(profileId, publications.length, 1);
+    const page = await getProfilePublicationPage(
+      profileId,
+      publications.length,
+      1,
+    );
     setPublications((prev) => [...prev, ...page]);
   }, [profileId, publications.length]);
 
@@ -558,7 +578,10 @@ export default function ProfileTabs({
           bookmarkSections?.counts?.[sectionKey] ?? currentItems.length;
 
         if (currentItems.length >= totalCount) {
-          setBookmarkSectionHasMore((prev) => ({ ...prev, [sectionKey]: false }));
+          setBookmarkSectionHasMore((prev) => ({
+            ...prev,
+            [sectionKey]: false,
+          }));
           return;
         }
 
@@ -580,7 +603,10 @@ export default function ProfileTabs({
             };
           });
         } else {
-          setBookmarkSectionHasMore((prev) => ({ ...prev, [sectionKey]: false }));
+          setBookmarkSectionHasMore((prev) => ({
+            ...prev,
+            [sectionKey]: false,
+          }));
         }
       } catch (err) {
         console.error(`Failed to load more bookmarked ${sectionKey}:`, err);
@@ -588,7 +614,13 @@ export default function ProfileTabs({
         setBookmarkLoadingMore(null);
       }
     },
-    [bookmarkSections, profileId, bookmarkLoadingMore, queryClient, bookmarkQueryKey],
+    [
+      bookmarkSections,
+      profileId,
+      bookmarkLoadingMore,
+      queryClient,
+      bookmarkQueryKey,
+    ],
   );
 
   const handleContentTabClick = () => setTab("content");
@@ -598,21 +630,35 @@ export default function ProfileTabs({
   return (
     <div className="mt-8">
       {/* Tab Buttons */}
-      <div className={`mb-8 grid w-full gap-1 rounded-2xl border border-slate-200/70 bg-white/80 p-1.5 shadow-sm dark:border-slate-800 dark:bg-slate-950/80 sm:w-fit sm:min-w-[30rem] ${
-        isOwnProfile ? "grid-cols-4" : "grid-cols-3"
-      }`}>
-        <TabButton active={activeTab === "about"} onClick={() => setTab("about")}>
+      <div
+        className={`mb-8 grid w-full gap-1 rounded-2xl border border-slate-200/70 bg-white/80 p-1.5 shadow-sm dark:border-slate-800 dark:bg-slate-950/80 sm:w-fit sm:min-w-[30rem] ${
+          isOwnProfile ? "grid-cols-4" : "grid-cols-3"
+        }`}
+      >
+        <TabButton
+          active={activeTab === "about"}
+          onClick={() => setTab("about")}
+        >
           About
         </TabButton>
-        <TabButton active={activeTab === "content"} onClick={handleContentTabClick}>
+        <TabButton
+          active={activeTab === "content"}
+          onClick={handleContentTabClick}
+        >
           Content
         </TabButton>
         {isOwnProfile && (
-          <TabButton active={activeTab === "bookmarks"} onClick={handleBookmarksTabClick}>
+          <TabButton
+            active={activeTab === "bookmarks"}
+            onClick={handleBookmarksTabClick}
+          >
             Bookmarks
           </TabButton>
         )}
-        <TabButton active={activeTab === "activity"} onClick={handleActivityTabClick}>
+        <TabButton
+          active={activeTab === "activity"}
+          onClick={handleActivityTabClick}
+        >
           Activity
         </TabButton>
       </div>
@@ -710,7 +756,9 @@ export default function ProfileTabs({
             <div className="mb-3 flex items-center justify-between gap-2">
               <h2 className="text-lg font-semibold text-slate-950">
                 Publications
-                <span className="ml-2 text-sm text-slate-500">({publicationCount ?? 0})</span>
+                <span className="ml-2 text-sm text-slate-500">
+                  ({publicationCount ?? 0})
+                </span>
               </h2>
               {isOwnProfile && (
                 <Link
@@ -722,7 +770,10 @@ export default function ProfileTabs({
               )}
             </div>
             {publications.length > 0 ? (
-              <Carousel hasMore={hasMorePublications} onLoadMore={loadMorePublications}>
+              <Carousel
+                hasMore={hasMorePublications}
+                onLoadMore={loadMorePublications}
+              >
                 {publications.map((publication) => (
                   <PublicationCard
                     key={publication.id}
@@ -809,12 +860,17 @@ export default function ProfileTabs({
             chunkSize={10}
             fetchPage={(cursor) => getProfileActivity(profileId, 10, cursor)}
             renderItem={(item, index) => (
-              <ActivityItemCard key={`${item.id}-${item.action}-${index}`} item={item} />
+              <ActivityItemCard
+                key={`${item.id}-${item.action}-${index}`}
+                item={item}
+              />
             )}
             className="space-y-4"
             emptyState={
               <div className="rounded-3xl border border-dashed border-slate-200 bg-white/70 p-8 text-center">
-                <p className="text-sm font-medium text-slate-400">No activity to show yet.</p>
+                <p className="text-sm font-medium text-slate-400">
+                  No activity to show yet.
+                </p>
               </div>
             }
             loadingIndicator={
@@ -839,7 +895,7 @@ const ACTIVITY_META: Record<
   { label: string; href?: (entityId: string) => string | undefined }
 > = {
   SOCIAL_POST: { label: "feed post", href: (id) => `/feed/${id}` },
-  ARTICLE: { label: "blog", href: (id) => `/blog/${id}` },
+  ARTICLE: { label: "blog", href: (id) => `/blogs/${id}` },
   PUBLICATION: { label: "publication", href: (id) => `/publications/${id}` },
   JOURNAL: { label: "journal", href: (id) => `/journals/${id}` },
   // A review vote writes the nested `journalId/reviewId` id (see
@@ -857,8 +913,14 @@ const ACTIVITY_META: Record<
     href: (id) => `/research-tools/${id}`,
   },
   ADMISSION: { label: "Admission", href: (id) => `/admissions/${id}` },
-  CALL_FOR_PAPER: { label: "call for papers", href: (id) => `/call-for-papers/${id}` },
-  ACADEMIC_POSITION: { label: "academic position", href: (id) => `/academic-positions/${id}` },
+  CALL_FOR_PAPER: {
+    label: "call for papers",
+    href: (id) => `/call-for-papers/${id}`,
+  },
+  ACADEMIC_POSITION: {
+    label: "academic position",
+    href: (id) => `/academic-positions/${id}`,
+  },
   HELP_POST: { label: "help post", href: (id) => `/help/${id}` },
   RESULT: { label: "result", href: resultHref },
   CONTRIBUTION: { label: "contribution", href: (id) => `/contributions/${id}` },
@@ -867,9 +929,7 @@ const ACTIVITY_META: Record<
     label: "recommendation",
     href: (id) => {
       const [supervisorId] = id.split("/");
-      return supervisorId
-        ? `/supervisor/${supervisorId}`
-        : undefined;
+      return supervisorId ? `/supervisor/${supervisorId}` : undefined;
     },
   },
   RESEARCH_SURVEY: { label: "survey", href: (id) => `/surveys/${id}` },
@@ -906,7 +966,7 @@ const ACTIVITY_ACTION: Record<string, string> = {
 /** Route prefix used to build a clickable link from an activity row's module. */
 const MODULE_ROUTE: Record<string, string> = {
   SOCIAL_POST: "/feed",
-  ARTICLE: "/blog",
+  ARTICLE: "/blogs",
   PUBLICATION: "/publications",
   JOURNAL: "/journals",
   RESEARCH_TOOL: "/research-tools",
@@ -942,7 +1002,8 @@ export function ActivityItemCard({ item }: { item: ActivityItem }) {
   const DELIM = "|||";
   const parts = item.entityTitle.split(DELIM);
   const resultKind = item.moduleType === "RESULT" ? parts[1] : undefined;
-  const label = resultKind === "EXAM_NOTIFICATION" ? "exam notification" : meta.label;
+  const label =
+    resultKind === "EXAM_NOTIFICATION" ? "exam notification" : meta.label;
 
   // Comments/replies jump straight to the post's comment section. The base
   // href comes from ACTIVITY_META; we append the `#comments` anchor the post
@@ -968,13 +1029,14 @@ export function ActivityItemCard({ item }: { item: ActivityItem }) {
   // Structured entityTitle delimiter used by formatCommentActivityTitle
   // (transactions.ts) and the recommendation activity builder
   // (actions/recommendations.ts). Keep in sync with those.
-  const displayEntityTitle = item.moduleType === "RESULT" ? parts[0] : item.entityTitle;
+  const displayEntityTitle =
+    item.moduleType === "RESULT" ? parts[0] : item.entityTitle;
 
   // Publish + Recommendation is rendered as "recommended ..." instead of "published".
   const actionText =
     item.action === "PUBLISHED" && item.moduleType === "RECOMMENDATION"
       ? "recommended"
-      : ACTIVITY_ACTION[item.action] ?? "interacted with";
+      : (ACTIVITY_ACTION[item.action] ?? "interacted with");
 
   const linkCls =
     "break-words overflow-wrap-anywhere font-semibold text-blue-600 hover:underline dark:text-blue-400";
@@ -1002,7 +1064,9 @@ export function ActivityItemCard({ item }: { item: ActivityItem }) {
   // Comments/replies are plain text — strip any HTML so tags never leak.
   const renderSnippet = (text: string) => {
     const plain = stripHtmlTags(text ?? "");
-    return plain ? <span className={plainCls}>&ldquo;{plain}&rdquo;</span> : null;
+    return plain ? (
+      <span className={plainCls}>&ldquo;{plain}&rdquo;</span>
+    ) : null;
   };
 
   // Render rich-text HTML (recommendation feedback) with full formatting,
@@ -1035,14 +1099,12 @@ export function ActivityItemCard({ item }: { item: ActivityItem }) {
         // recommendation page behind the link).
         if (isRecommendation) {
           const plainTitle = stripHtmlTags(postTitle || item.entityTitle);
-          const excerpt = plainTitle
-            ? plainTitle.substring(0, 120)
-            : "";
+          const excerpt = plainTitle ? plainTitle.substring(0, 120) : "";
           return (
             <>
               {" "}
-              {renderSnippet(commentContent)}
-              {" "}on the <span className={boldCls}>{label}</span>{" "}
+              {renderSnippet(commentContent)} on the{" "}
+              <span className={boldCls}>{label}</span>{" "}
               {excerpt ? (
                 href ? (
                   <Link prefetch={false} href={href} className={linkCls}>
@@ -1058,8 +1120,8 @@ export function ActivityItemCard({ item }: { item: ActivityItem }) {
         return (
           <>
             {" "}
-            {renderSnippet(commentContent)}
-            {" "}on the <span className={boldCls}>{label}</span>{" "}
+            {renderSnippet(commentContent)} on the{" "}
+            <span className={boldCls}>{label}</span>{" "}
             {renderEntityTitle(postTitle || item.entityTitle)}
           </>
         );
@@ -1069,9 +1131,7 @@ export function ActivityItemCard({ item }: { item: ActivityItem }) {
         const [postTitle, replyContent, parentCommentContent] = parts;
         if (isRecommendation) {
           const plainTitle = stripHtmlTags(postTitle || item.entityTitle);
-          const excerpt = plainTitle
-            ? plainTitle.substring(0, 120)
-            : "";
+          const excerpt = plainTitle ? plainTitle.substring(0, 120) : "";
           const titleNode = excerpt ? (
             href ? (
               <Link prefetch={false} href={href} className={linkCls}>
@@ -1085,10 +1145,9 @@ export function ActivityItemCard({ item }: { item: ActivityItem }) {
             return (
               <>
                 {" "}
-                {renderSnippet(replyContent)}
-                {" "}on the comment {renderSnippet(parentCommentContent)}
-                {" "}for the <span className={boldCls}>{label}</span>{" "}
-                {titleNode}
+                {renderSnippet(replyContent)} on the comment{" "}
+                {renderSnippet(parentCommentContent)} for the{" "}
+                <span className={boldCls}>{label}</span> {titleNode}
               </>
             );
           }
@@ -1096,9 +1155,8 @@ export function ActivityItemCard({ item }: { item: ActivityItem }) {
           return (
             <>
               {" "}
-              {renderSnippet(replyContent)}
-              {" "}on the <span className={boldCls}>{label}</span>{" "}
-              {titleNode}
+              {renderSnippet(replyContent)} on the{" "}
+              <span className={boldCls}>{label}</span> {titleNode}
             </>
           );
         }
@@ -1106,9 +1164,9 @@ export function ActivityItemCard({ item }: { item: ActivityItem }) {
           return (
             <>
               {" "}
-              {renderSnippet(replyContent)}
-              {" "}on the comment {renderSnippet(parentCommentContent)}
-              {" "}for the <span className={boldCls}>{label}</span>{" "}
+              {renderSnippet(replyContent)} on the comment{" "}
+              {renderSnippet(parentCommentContent)} for the{" "}
+              <span className={boldCls}>{label}</span>{" "}
               {renderEntityTitle(postTitle || item.entityTitle)}
             </>
           );
@@ -1117,8 +1175,8 @@ export function ActivityItemCard({ item }: { item: ActivityItem }) {
         return (
           <>
             {" "}
-            {renderSnippet(replyContent)}
-            {" "}on the <span className={boldCls}>{label}</span>{" "}
+            {renderSnippet(replyContent)} on the{" "}
+            <span className={boldCls}>{label}</span>{" "}
             {renderEntityTitle(postTitle || item.entityTitle)}
           </>
         );
@@ -1130,7 +1188,8 @@ export function ActivityItemCard({ item }: { item: ActivityItem }) {
         if (item.moduleType === "RECOMMENDATION") {
           return (
             <>
-              {" "}the <span className={boldCls}>{label}</span>{" "}
+              {" "}
+              the <span className={boldCls}>{label}</span>{" "}
               {href ? (
                 <Link prefetch={false} href={href} className={linkCls}>
                   view recommendation
@@ -1143,7 +1202,8 @@ export function ActivityItemCard({ item }: { item: ActivityItem }) {
         }
         return (
           <>
-            {" "}the <span className={boldCls}>{label}</span>{" "}
+            {" "}
+            the <span className={boldCls}>{label}</span>{" "}
             {renderEntityTitle(displayEntityTitle)}
           </>
         );
@@ -1200,7 +1260,8 @@ export function ActivityItemCard({ item }: { item: ActivityItem }) {
               ) : null}
               {journalName ? (
                 <>
-                  {" "}in the journal{" "}
+                  {" "}
+                  in the journal{" "}
                   {journalId ? (
                     <Link
                       prefetch={false}
@@ -1210,7 +1271,9 @@ export function ActivityItemCard({ item }: { item: ActivityItem }) {
                       &ldquo;{journalName}&rdquo;
                     </Link>
                   ) : (
-                    <span className={plainCls}>&ldquo;{journalName}&rdquo;</span>
+                    <span className={plainCls}>
+                      &ldquo;{journalName}&rdquo;
+                    </span>
                   )}
                 </>
               ) : null}
@@ -1220,19 +1283,13 @@ export function ActivityItemCard({ item }: { item: ActivityItem }) {
         return (
           <>
             {" "}
-            <span className={boldCls}>{label}</span>
-            {" "}
+            <span className={boldCls}>{label}</span>{" "}
             {renderEntityTitle(displayEntityTitle)}
           </>
         );
       }
       default:
-        return (
-          <>
-            {" "}
-            {renderEntityTitle(displayEntityTitle)}
-          </>
-        );
+        return <> {renderEntityTitle(displayEntityTitle)}</>;
     }
   };
 

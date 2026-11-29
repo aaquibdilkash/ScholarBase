@@ -7,26 +7,26 @@ trigram + `tsvector` indexes, and no search query reads an embedding.
 
 ## What is embedded
 
-| Entity | Table | Text fields |
-| --- | --- | --- |
-| Scholar | `User` | `name`, `handle`, `bio`, `interests` |
-| Social post | `SocialPost` | `content` |
-| Publication | `Publication` | `title`, `authors`, `keywords`, `domain`, `journalOrConference`, `abstract` |
-| Article | `Article` | `title`, `excerpt`, `content` |
-| Help post | `HelpPost` | `title`, `subject`, `category`, `message` |
-| Contribution | `Contribution` | `title`, `message` |
-| Research tool | `ResearchTool` | `name`, `use`, `description` |
-| Research grant | `ResearchGrant` | `title`, `description` |
-| Course | `Course` | `title`, `provider`, `instructor`, `format`, `level`, `description` |
-| Journal | `Journal` | `title`, `publisher`, `about`, `subjectArea` |
-| Result | `ExamsAndResults` | `title`, `description`, `category`, `conductingBody`, `session` |
-| Survey | `ResearchSurvey` | `title`, `description` |
-| Call for papers | `CallForPaper` | `title`, `location`, `description` |
-| Admission | `Admission` | `university`, `department`, `level`, `description` |
+| Entity            | Table              | Text fields                                                                                                                       |
+| ----------------- | ------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
+| Scholar           | `User`             | `name`, `handle`, `bio`, `interests`                                                                                              |
+| Social post       | `SocialPost`       | `content`                                                                                                                         |
+| Publication       | `Publication`      | `title`, `authors`, `keywords`, `domain`, `journalOrConference`, `abstract`                                                       |
+| Article           | `Article`          | `title`, `excerpt`, `content`                                                                                                     |
+| Help post         | `HelpPost`         | `title`, `subject`, `category`, `message`                                                                                         |
+| Contribution      | `Contribution`     | `title`, `message`                                                                                                                |
+| Research tool     | `ResearchTool`     | `name`, `use`, `description`                                                                                                      |
+| Research grant    | `ResearchGrant`    | `title`, `description`                                                                                                            |
+| Course            | `Course`           | `title`, `provider`, `instructor`, `format`, `level`, `description`                                                               |
+| Journal           | `Journal`          | `title`, `publisher`, `about`, `subjectArea`                                                                                      |
+| Result            | `ExamsAndResults`  | `title`, `description`, `category`, `conductingBody`, `session`                                                                   |
+| Survey            | `ResearchSurvey`   | `title`, `description`                                                                                                            |
+| Call for papers   | `CallForPaper`     | `title`, `location`, `description`                                                                                                |
+| Admission         | `Admission`        | `university`, `department`, `level`, `description`                                                                                |
 | Academic position | `AcademicPosition` | `title`, `institution`, `department`, `subject`, `positionType`, `salaryOrStipend`, `contractDuration`, `location`, `description` |
-| Supervisor | `Supervisor` | `name`, `university`, `department`, `about` |
-| Recommendation | `Recommendation` | `feedback` + parent supervisor `name`, `university`, `department`, `about` |
-| Journal review | `JournalReview` | `feedback` + parent journal `title`, `publisher`, `subjectArea`, `about` |
+| Supervisor        | `Supervisor`       | `name`, `university`, `department`, `about`                                                                                       |
+| Recommendation    | `Recommendation`   | `feedback` + parent supervisor `name`, `university`, `department`, `about`                                                        |
+| Journal review    | `JournalReview`    | `feedback` + parent journal `title`, `publisher`, `subjectArea`, `about`                                                          |
 
 A publication is embedded from its metadata plus abstract; the full text is not
 stored or fetched. Rich-text bodies are stripped to plain text by
@@ -39,7 +39,6 @@ current parent text on the next worker run.
 The registry lives in `src/lib/semantic/text.ts` (`EMBEDDING_TABLES`,
 `EMBEDDING_TRIGGER_FIELDS`). `test/semantic/embedding-migration.test.ts` fails if
 a table, enum value, index, trigger, or watched column drifts from it.
-
 
 ## Model and runtime
 
@@ -59,10 +58,10 @@ a table, enum value, index, trigger, or watched column drifts from it.
 
 Environment:
 
-| Variable | Purpose |
-| --- | --- |
+| Variable              | Purpose                                                                                                                                                                                                       |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `EMBEDDING_CACHE_DIR` | Directory for downloaded model files. Defaults to a temp-dir directory, which is lost on redeploy. In Docker, mount a writable persistent volume and point this at it (for example `/app/.cache/embeddings`). |
-| `CRON_SECRET` | Required by the cron route, same as every other cron. |
+| `CRON_SECRET`         | Required by the cron route, same as every other cron.                                                                                                                                                         |
 
 No embedding-related secret is needed. The model files are public, and the
 worker talks to the Hugging Face CDN on first use.
@@ -151,7 +150,7 @@ Helpers live in `src/lib/semantic/matching.ts`:
 Same-type "related" lookups live in `src/lib/semantic/related.ts`:
 
 - `getRelatedContent(entityType, entityId, limit)` → `{ id, href, title,
-  subtitle, avatarUrl, imageUrl, authorName, authorHandle, stats, similarity }[]`
+subtitle, avatarUrl, imageUrl, authorName, authorHandle, stats, similarity }[]`
   for every one of the 18 entity types. `stats` is scholar-only
   (`followers`, `following`, `reputation`) and comes from the same hydration
   query, so the related-row counters add no extra round trip.
@@ -163,7 +162,6 @@ filters `isDeleted = false` and, for contributions, `status = 'APPROVED'`.
 Similarity is `1 - distance`, so 1 is identical and 0 is orthogonal.
 
 The core shape (`related.ts` substitutes the table from `EMBEDDING_TABLES`):
-
 
 ```sql
 SELECT scholar."id",
@@ -201,24 +199,24 @@ the caller owns that policy before exposing a match to a user.
 Every content detail page renders a same-type "Related ..." section below the
 card via `<RelatedContent>`:
 
-| Page | Entity type | Heading |
-| --- | --- | --- |
-| `/scholars/[id]` | `SCHOLAR` | Similar scholars |
-| `/feed/[id]` | `SOCIAL_POST` | Related posts |
-| `/publications/[id]` | `PUBLICATION` | Related publications |
-| `/blog/[slug]` | `ARTICLE` | Related articles |
-| `/help/[id]` | `HELP_POST` | Related help posts |
-| `/contributions/[id]` | `CONTRIBUTION` | Related contributions |
-| `/research-tools/[id]` | `RESEARCH_TOOL` | Related research tools |
-| `/grants/[id]` | `RESEARCH_GRANT` | Related grants |
-| `/learn/[id]` | `COURSE` | Related courses |
-| `/journals/[id]` | `JOURNAL` | Related journals |
-| `/results/[id]` | `RESULT` | Related results |
-| `/surveys/[id]` | `RESEARCH_SURVEY` | Related surveys |
-| `/call-for-papers/[id]` | `CALL_FOR_PAPER` | Related events |
-| `/admissions/[id]` | `ADMISSION` | Related admissions |
+| Page                       | Entity type         | Heading                    |
+| -------------------------- | ------------------- | -------------------------- |
+| `/scholars/[id]`           | `SCHOLAR`           | Similar scholars           |
+| `/feed/[id]`               | `SOCIAL_POST`       | Related posts              |
+| `/publications/[id]`       | `PUBLICATION`       | Related publications       |
+| `/blogs/[slug]`            | `ARTICLE`           | Related articles           |
+| `/help/[id]`               | `HELP_POST`         | Related help posts         |
+| `/contributions/[id]`      | `CONTRIBUTION`      | Related contributions      |
+| `/research-tools/[id]`     | `RESEARCH_TOOL`     | Related research tools     |
+| `/grants/[id]`             | `RESEARCH_GRANT`    | Related grants             |
+| `/learn/[id]`              | `COURSE`            | Related courses            |
+| `/journals/[id]`           | `JOURNAL`           | Related journals           |
+| `/results/[id]`            | `RESULT`            | Related results            |
+| `/surveys/[id]`            | `RESEARCH_SURVEY`   | Related surveys            |
+| `/call-for-papers/[id]`    | `CALL_FOR_PAPER`    | Related events             |
+| `/admissions/[id]`         | `ADMISSION`         | Related admissions         |
 | `/academic-positions/[id]` | `ACADEMIC_POSITION` | Related academic positions |
-| `/supervisor/[id]` | `SUPERVISOR` | Related supervisors |
+| `/supervisor/[id]`         | `SUPERVISOR`        | Related supervisors        |
 
 The section renders nothing when the source has no vector yet (fresh row, worker
 not run) or when fewer than one neighbour was hydrated, so a detail page is

@@ -26,7 +26,7 @@ const getRoutes = [
   "/careers",
   "/call-for-papers",
   "/results",
-  "/blog",
+  "/blogs",
   "/learn",
   "/academic-positions",
   "/login",

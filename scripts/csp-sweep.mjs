@@ -48,7 +48,7 @@ const ROUTES = [
   "/courses",
   "/results",
   "/help",
-  "/blog",
+  "/blogs",
   "/settings",
   "/request-institution",
 ];

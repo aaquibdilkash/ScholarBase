@@ -36,7 +36,7 @@ export async function generateMetadata({
   return buildMetadata({
     title: article.title,
     description: article.excerpt || article.title,
-    path: `/blog/${article.slug}`,
+    path: `/blogs/${article.slug}`,
     type: "article",
   });
 }
@@ -56,7 +56,7 @@ export default async function ArticlePage({
     if (!removed) notFound();
     return (
       <RemovedContentNotice
-        backHref="/blog"
+        backHref="/blogs"
         backLabel="Back to Blogs"
         entityId={removed.id}
         module="ARTICLE_PAGE"
@@ -79,7 +79,7 @@ export default async function ArticlePage({
     "use server";
     const res = await deleteArticle(a.id);
     if (res?.success === false) return res;
-    return { redirect: "/blog", invalidateQueries: [["articles"]] };
+    return { redirect: "/blogs", invalidateQueries: [["articles"]] };
   }
 
   return (
@@ -89,7 +89,7 @@ export default async function ArticlePage({
           data={[
             buildContentJsonLd({
               type: CONTENT_SCHEMA.article,
-              path: `/blog/${a.slug}`,
+              path: `/blogs/${a.slug}`,
               name: a.title,
               description: a.excerpt || a.content,
               author: {
@@ -101,8 +101,8 @@ export default async function ArticlePage({
               image: a.imageUrl,
             }),
             buildBreadcrumbList([
-              { name: "Blog", path: "/blog" },
-              { name: a.title, path: `/blog/${a.slug}` },
+              { name: "Blogs", path: "/blogs" },
+              { name: a.title, path: `/blogs/${a.slug}` },
             ]),
           ]}
         />
@@ -116,7 +116,7 @@ export default async function ArticlePage({
       frozenEntityType="POST"
       frozenOwnerId={a.author?.id ?? null}
       frozenHasActiveAppeal={a.hasActiveAppeal ?? false}
-      backHref="/blog"
+      backHref="/blogs"
       backLabel="Back to Blogs"
       authorHref={`/scholars/${a.author?.id}`}
       authorName={a.author?.name || "Scholar"}
@@ -126,7 +126,7 @@ export default async function ArticlePage({
       managementControls={
         user?.id === a.authorId ? (
           <OwnerActionsDropdown
-            editHref={`/blog/${a.slug}/edit`}
+            editHref={`/blogs/${a.slug}/edit`}
             onDelete={handleDelete}
             isOwner={true}
             editLabel="Edit Blog"
@@ -166,7 +166,7 @@ export default async function ArticlePage({
           }
         />
       }
-      footerCommentsHref={`/blog/${a.slug}#comments`}
+      footerCommentsHref={`/blogs/${a.slug}#comments`}
       footerCommentsCount={a.totalComments}
       footerReportMenu={
         <ReportMenu
@@ -208,11 +208,7 @@ export default async function ArticlePage({
 
       {isValidImageUrl(article.imageUrl) && (
         <div className="mb-8">
-          <FeedImage
-            src={article.imageUrl}
-            alt={article.title}
-            priority
-          />
+          <FeedImage src={article.imageUrl} alt={article.title} priority />
         </div>
       )}
 

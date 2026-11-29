@@ -26,7 +26,7 @@ const MODULE_ICONS: Record<string, string> = {
   Conversations: "💬",
   Publications: "📈",
   Feed: "💬",
-  Blog: "🎓",
+  Blogs: "🎓",
   Admissions: "🎓",
   "Learning Zone": "🎓",
   "Research Grants": "🎓",

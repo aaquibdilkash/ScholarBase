@@ -4,10 +4,7 @@ import { useMemo } from "react";
 import dynamic from "next/dynamic";
 import { RichContent } from "@/components/content/RichContent";
 import { SubmitBtnWithAuth } from "@/components/ui/SubmitBtnWithAuth";
-import {
-  createArticle,
-  updateArticle,
-} from "@/app/actions/blog";
+import { createArticle, updateArticle } from "@/app/actions/blog";
 import { uploadContentImageAction } from "@/app/actions/content-images";
 import { repairLegacyInlineImages } from "@/lib/article-content";
 import { ContentImageUploadField } from "@/components/upload/ContentImageUploadField";
@@ -77,7 +74,9 @@ export function ArticleComposer({
   const router = useRouter();
   const { toast } = useToast();
 
-  const handleImageUpload = async (formData: FormData): Promise<string | null> => {
+  const handleImageUpload = async (
+    formData: FormData,
+  ): Promise<string | null> => {
     const data = await uploadContentImageAction(formData, "article-inline");
     if ("success" in data) {
       toast(data.message, "error");
@@ -96,7 +95,10 @@ export function ArticleComposer({
     },
     onSuccess: (response) => {
       if (!response.success || !response.data) {
-        toast(actionErrorMessage(response, "Failed to publish article."), "error");
+        toast(
+          actionErrorMessage(response, "Failed to publish article."),
+          "error",
+        );
         return;
       }
       const newArticle = response.data as Article;
@@ -108,7 +110,7 @@ export function ArticleComposer({
       );
       resetDraft();
       toast("Article published successfully!", "success");
-      router.push(`/blog/${newArticle.slug}`);
+      router.push(`/blogs/${newArticle.slug}`);
     },
     onError: (error) => {
       toast(friendlyActionError(error, "Failed to publish article."), "error");
@@ -116,7 +118,13 @@ export function ArticleComposer({
   });
 
   const updateMutation = useMutation({
-    mutationFn: async ({ formData, id }: { formData: FormData; id: string }) => {
+    mutationFn: async ({
+      formData,
+      id,
+    }: {
+      formData: FormData;
+      id: string;
+    }) => {
       if (draftFields.coverImageUrl) {
         formData.append("coverImageUrl", draftFields.coverImageUrl);
       }
@@ -124,7 +132,10 @@ export function ArticleComposer({
     },
     onSuccess: (response) => {
       if (!response.success || !response.data) {
-        toast(actionErrorMessage(response, "Failed to update article."), "error");
+        toast(
+          actionErrorMessage(response, "Failed to update article."),
+          "error",
+        );
         return;
       }
       const updatedArticle = response.data as Article;
@@ -142,7 +153,7 @@ export function ArticleComposer({
         updatedArticle,
       );
       toast("Blog updated successfully!", "success");
-      router.push(`/blog/${updatedArticle.slug}`);
+      router.push(`/blogs/${updatedArticle.slug}`);
     },
     onError: (error) => {
       toast(friendlyActionError(error, "Failed to update article."), "error");
@@ -194,7 +205,9 @@ export function ArticleComposer({
             <input
               name="title"
               value={draftFields.title}
-              onChange={(event) => updateDraftField("title", event.target.value)}
+              onChange={(event) =>
+                updateDraftField("title", event.target.value)
+              }
               placeholder="e.g., The Ultimate PhD Survival Guide"
               className="sb-input"
               required
@@ -282,7 +295,8 @@ export function ArticleComposer({
 
           <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-6">
             <p className="break-words text-sm leading-relaxed text-slate-600 dark:text-slate-400">
-              {draftFields.excerpt || "Your short description will appear here."}
+              {draftFields.excerpt ||
+                "Your short description will appear here."}
             </p>
 
             <div className="prose prose-slate dark:prose-invert max-w-none prose-headings:text-slate-950 dark:prose-headings:text-slate-100 prose-a:text-blue-700 dark:prose-a:text-blue-400 hover:prose-a:text-blue-600 hover:dark:prose-a:text-blue-300">

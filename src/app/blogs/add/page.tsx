@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { ArticleComposer } from "@/components/blog/ArticleComposer";
+import { ArticleComposer } from "@/components/blogs/ArticleComposer";
 import CreateOrEditPageShell from "@/components/layout/CreateOrEditPageShell";
 import { SEO_CREATE_PAGES, CREATE_PAGE_TEXT } from "@/constants/seo";
 
@@ -14,8 +14,8 @@ export default function NewBlogPage() {
     <CreateOrEditPageShell
       title={CREATE_PAGE_TEXT.blog.title}
       description={CREATE_PAGE_TEXT.blog.description}
-      backHref="/blog"
-      backLabel="Back to Blog"
+      backHref="/blogs"
+      backLabel="Back to Blogs"
       maxWidth="lg"
     >
       <ArticleComposer mode="create" slug={undefined} />

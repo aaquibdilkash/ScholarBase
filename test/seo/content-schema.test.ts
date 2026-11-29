@@ -32,12 +32,12 @@ describe("buildContentJsonLd", () => {
   it("emits absolute URLs and links back to the site entity graph", () => {
     const node = buildContentJsonLd({
       type: CONTENT_SCHEMA.article,
-      path: "/blog/hello",
+      path: "/blogs/hello",
       name: "Hello",
     });
 
-    expect(node.url).toBe(`${SITE_URL}/blog/hello`);
-    expect(node["@id"]).toBe(`${SITE_URL}/blog/hello#main`);
+    expect(node.url).toBe(`${SITE_URL}/blogs/hello`);
+    expect(node["@id"]).toBe(`${SITE_URL}/blogs/hello#main`);
     expect(node.isPartOf).toEqual({ "@id": `${SITE_URL}/#website` });
     expect(node.publisher).toEqual({ "@id": `${SITE_URL}/#organization` });
   });
@@ -59,7 +59,7 @@ describe("buildContentJsonLd", () => {
   it("adds headline for article-like types only", () => {
     const article = buildContentJsonLd({
       type: CONTENT_SCHEMA.article,
-      path: "/blog/hello",
+      path: "/blogs/hello",
       name: "Hello",
     });
     const person = buildContentJsonLd({
@@ -87,7 +87,7 @@ describe("buildContentJsonLd", () => {
   it("clamps a long description instead of emitting a wall of text", () => {
     const node = buildContentJsonLd({
       type: CONTENT_SCHEMA.article,
-      path: "/blog/hello",
+      path: "/blogs/hello",
       name: "Hello",
       description: "x".repeat(5000),
     });
@@ -99,7 +99,7 @@ describe("buildContentJsonLd", () => {
   it("omits empty optional fields rather than emitting undefined", () => {
     const node = buildContentJsonLd({
       type: CONTENT_SCHEMA.article,
-      path: "/blog/hello",
+      path: "/blogs/hello",
       name: "Hello",
       description: "   ",
       image: "  ",
@@ -116,7 +116,7 @@ describe("buildContentJsonLd", () => {
   it("serialises dates to ISO and ignores an unparseable one", () => {
     const node = buildContentJsonLd({
       type: CONTENT_SCHEMA.article,
-      path: "/blog/hello",
+      path: "/blogs/hello",
       name: "Hello",
       datePublished: new Date("2026-01-02T03:04:05.000Z"),
       dateModified: "not-a-date",

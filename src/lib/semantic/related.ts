@@ -260,7 +260,7 @@ async function hydrateItems(
       });
 
       for (const row of rows) {
-        setItem(items, row.id, `/blog/${row.slug}`, row.title, {
+        setItem(items, row.id, `/blogs/${row.slug}`, row.title, {
           avatarUrl: row.author?.avatarUrl ?? null,
           authorName: row.author?.name ?? undefined,
           authorHandle: row.author?.handle ?? undefined,

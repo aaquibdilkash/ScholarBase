@@ -26,8 +26,11 @@ export function ArticleCard({
   const isOwner = currentUserId === article.authorId;
   const isFollowing = (article.author?.followers?.length ?? 0) > 0;
 
-  const initialUserVote = article.votes && article.votes.length > 0 ? article.votes[0].voteType : null;
-  // Share payload: mirror blog/[slug]/page.tsx generateMetadata().
+  const initialUserVote =
+    article.votes && article.votes.length > 0
+      ? article.votes[0].voteType
+      : null;
+  // Share payload: mirror blogs/[slug]/page.tsx generateMetadata().
   const shareTitle = article.title;
   const shareText = article.excerpt || article.title;
 
@@ -39,20 +42,21 @@ export function ArticleCard({
       isFollowing={isFollowing}
       currentUserId={currentUserId}
       authorHandle={article.author?.handle || undefined}
-      authorAvatarUrl={article.author?.avatarUrl || undefined} authorVerified={!!(article.author?.institutionVerifiedAt)}
+      authorAvatarUrl={article.author?.avatarUrl || undefined}
+      authorVerified={!!article.author?.institutionVerifiedAt}
       isFrozen={article.isFrozen ?? false}
       frozenEntityId={article.id}
       frozenModule="ARTICLE_PAGE"
       frozenEntityType="POST"
       frozenOwnerId={article.author?.id ?? null}
       frozenHasActiveAppeal={article.hasActiveAppeal ?? false}
-      detailPageHref={`/blog/${article.slug}`}
+      detailPageHref={`/blogs/${article.slug}`}
       shareTitle={shareTitle}
       shareText={shareText}
       managementControls={
         isOwner && (
           <OwnerActionsDropdown
-            editHref={`/blog/${article.slug}/edit`}
+            editHref={`/blogs/${article.slug}/edit`}
             isOwner={true}
             editLabel="Edit"
             deleteLabel="Delete"
@@ -60,7 +64,14 @@ export function ArticleCard({
               try {
                 const response = await deleteArticle(article.id);
                 if (!response?.success || !response.data) {
-                  toast({ title: "Error", description: actionErrorMessage(response, "Failed to delete article."), variant: "destructive" });
+                  toast({
+                    title: "Error",
+                    description: actionErrorMessage(
+                      response,
+                      "Failed to delete article.",
+                    ),
+                    variant: "destructive",
+                  });
                   return { refresh: false };
                 }
                 removeFromList<ArticleWithAuthor>(
@@ -68,11 +79,18 @@ export function ArticleCard({
                   ["articles"],
                   response.data.deletedId,
                 );
-                toast({ title: "Success", description: "Blog deleted successfully." });
+                toast({
+                  title: "Success",
+                  description: "Blog deleted successfully.",
+                });
                 return { refresh: false };
               } catch (error) {
                 const message = friendlyActionError(error, "Unknown error");
-                toast({ title: "Error", description: message, variant: "destructive" });
+                toast({
+                  title: "Error",
+                  description: message,
+                  variant: "destructive",
+                });
                 return { refresh: false };
               }
             }}
@@ -95,10 +113,12 @@ export function ArticleCard({
           targetId={article.id}
           module="ARTICLE"
           initialTotalBookmarks={article.totalBookmarks ?? 0}
-          initialIsBookmarked={Array.isArray(article.bookmarks) && article.bookmarks.length > 0}
+          initialIsBookmarked={
+            Array.isArray(article.bookmarks) && article.bookmarks.length > 0
+          }
         />
       }
-      footerCommentsHref={`/blog/${article.slug}`}
+      footerCommentsHref={`/blogs/${article.slug}`}
       footerCommentsCount={article.totalComments}
       footerReportMenu={
         <ReportMenu
@@ -113,13 +133,15 @@ export function ArticleCard({
       }
       createdDate={article.createdAt}
       editedDate={
-        article.editedAt && article.editedAt > article.createdAt ? article.editedAt : undefined
+        article.editedAt && article.editedAt > article.createdAt
+          ? article.editedAt
+          : undefined
       }
       noBodyLink={true}
       constrainBody={false}
     >
       <CollapsibleMediaBody
-        href={`/blog/${article.slug}`}
+        href={`/blogs/${article.slug}`}
         imageUrl={article.imageUrl}
         priority={priority}
         header={

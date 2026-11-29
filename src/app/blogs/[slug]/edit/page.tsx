@@ -8,7 +8,7 @@ import prisma from "@/lib/db";
 import { notFound } from "next/navigation";
 import { requireCurrentUser } from "@/lib/auth";
 import { repairLegacyInlineImages } from "@/lib/article-content";
-import { ArticleComposer } from "@/components/blog/ArticleComposer";
+import { ArticleComposer } from "@/components/blogs/ArticleComposer";
 import CreateOrEditPageShell from "@/components/layout/CreateOrEditPageShell";
 import { EDIT_PAGE_TEXT } from "@/constants/seo";
 
@@ -46,8 +46,8 @@ export default async function EditArticlePage({
   return (
     <CreateOrEditPageShell
       title={EDIT_PAGE_TEXT.blog.title}
-      backHref={`/blog/${article.slug}`}
-      backLabel="Cancel and Back to Blog"
+      backHref={`/blogs/${article.slug}`}
+      backLabel="Cancel and Back to Blogs"
       maxWidth="lg"
     >
       {/* Reusing the same composer with mode="edit" */}

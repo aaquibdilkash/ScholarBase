@@ -1,5 +1,5 @@
 /**
- * Blog image upload / delete / promote.
+ * Blogs image upload / delete / promote.
  *
  * These are the write paths behind the Research Blog composer:
  *
@@ -63,7 +63,7 @@ const uploadContentImage = vi.fn(
   }),
 );
 
-const deleteContentImagePaths = vi.fn(async (_paths: string[]) => {});
+const deleteContentImagePaths = vi.fn(async (_paths: string[]) => { });
 const publishContentImage = vi.fn(
   async ({ userId, draftPath, kind }: { userId: string; draftPath: string; kind: string }) =>
     `${SUPABASE_URL}/storage/v1/object/public/content-images/users/${userId}/published/${kind}/${draftPath.split("/").slice(-2).join("/")}`,
@@ -433,7 +433,7 @@ describe("promoteContentImages", () => {
         "Failed to publish image: new row violates row-level security policy",
       ),
     );
-    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => { });
 
     const result = await promoteContentImages({
       coverKind: "article-cover",
@@ -452,7 +452,7 @@ describe("promoteContentImages", () => {
     // The cover URL is client supplied. RLS would reject the copy anyway, but
     // the ownership rule belongs in the code, like the inline-image branch.
     const foreignCover = `${SUPABASE_URL}/storage/v1/object/public/content-images/users/${OTHER}/drafts/cover/uuid/photo.png`;
-    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => { });
 
     const result = await promoteContentImages({
       coverKind: "article-cover",
