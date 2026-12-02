@@ -17,6 +17,7 @@ import { ActionResultMessage } from "@/components/workspace/ActionResultMessage"
 import { InfoTooltip } from "@/components/ui/InfoTooltip";
 import { Select } from "@/components/ui/Select";
 import { ContentImageUploadField } from "@/components/upload/ContentImageUploadField";
+import { SetupProgress, type SetupProgressStep } from "@/components/workspace/SetupProgress";
 import { useToast } from "@/components/ui/Toast";
 import {
   MAX_VENUE_NAME,
@@ -80,7 +81,7 @@ function SubmitButton({
 
 function Counter({ value, max }: { value: number; max: number }) {
   return (
-    <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+    <div className="sb-counter mt-1">
       {value}/{max} characters
     </div>
   );
@@ -94,6 +95,8 @@ function CreateVenueCard() {
   const [type, setType] = useState<"JOURNAL" | "CONFERENCE">("JOURNAL");
   const [coverImageUrl, setCoverImageUrl] = useState("");
   const [slugTouched, setSlugTouched] = useState(false);
+  const [step, setStep] = useState<"identity" | "appearance" | "review">("identity");
+  const [localError, setLocalError] = useState("");
 
   // A venue slug is a permanent public URL (`/sbj/<slug>`), so it is derived
   // from the name until the admin edits it deliberately.
@@ -108,6 +111,8 @@ function CreateVenueCard() {
     setType("JOURNAL");
     setCoverImageUrl("");
     setSlugTouched(false);
+    setStep("identity");
+    setLocalError("");
   }, [state]);
 
   useEffect(() => {
@@ -119,83 +124,75 @@ function CreateVenueCard() {
     });
   }, [state, toast]);
 
+  const steps: SetupProgressStep[] = [
+    { id: "identity", label: "Identity", description: "Name and public URL", complete: Boolean(name.trim() && slug.trim()) },
+    { id: "appearance", label: "Appearance", description: "Optional cover image", complete: Boolean(coverImageUrl) },
+    { id: "review", label: "Review", description: "Confirm before creating", complete: false },
+  ];
+
+  function continueFromIdentity() {
+    setLocalError("");
+    if (!name.trim()) return setLocalError("Add a venue name before continuing.");
+    if (!slug.trim()) return setLocalError("Add a public URL slug before continuing.");
+    setStep("appearance");
+  }
+
   return (
-    <section className="sb-card">
-      <h2 className="sb-heading text-lg">Create a venue</h2>
-      <p className="sb-subtitle mt-1 text-sm">
-        A venue is one journal or one conference. It stays unpublished — and out of
-        the sitemap — until it has an editor, aims, and a board.
-      </p>
+    <section className="space-y-5">
+      <div>
+        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-blue-700 dark:text-blue-300">Publishing administration</p>
+        <h2 className="mt-1 sb-heading text-2xl">Create a venue</h2>
+        <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600 dark:text-slate-400">Set up the public identity first. Editorial settings, board members, policies, and publication records come next in the venue setup workspace.</p>
+      </div>
+      <SetupProgress steps={steps} current={step} onSelect={(id) => setStep(id as typeof step)} />
 
-      <form action={formAction} className="mt-5 space-y-4">
-        <div>
-          <label htmlFor="venue-name" className="sb-label inline-flex items-center gap-1.5">
-            Name
-            <InfoTooltip message="The title readers will see, and the title that must match your ISSN application." />
-          </label>
-          <input
-            id="venue-name"
-            name="name"
-            type="text"
-            required
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            maxLength={MAX_VENUE_NAME}
-            className="sb-input"
-            placeholder="Indian Journal of Optics"
-          />
-          <Counter value={name.length} max={MAX_VENUE_NAME} />
-        </div>
+      <form action={formAction} className="sb-card space-y-6">
+        <input type="hidden" name="name" value={name} />
+        <input type="hidden" name="slug" value={slug} />
+        <input type="hidden" name="type" value={type} />
+        <input type="hidden" name="coverImageUrl" value={coverImageUrl} />
 
-        <div><label className="sb-label inline-flex items-center gap-1.5">Venue cover image <InfoTooltip message="Optional cover image for the public journal or conference landing page." /></label><ContentImageUploadField kind="venue-cover" value={coverImageUrl} onChange={setCoverImageUrl} buttonLabel="Upload venue cover" /><input type="hidden" name="coverImageUrl" value={coverImageUrl} /></div>
-
-        <div>
-          <label htmlFor="venue-type" className="sb-label inline-flex items-center gap-1.5">
-            Type
-            <InfoTooltip message="Journals accept journal submissions; conferences can accept papers to proceedings and transfer them to a journal." />
-          </label>
-          <Select
-            id="venue-type"
-            name="type"
-            className="sb-select"
-            value={type}
-            onChange={(event) => setType(event.target.value as "JOURNAL" | "CONFERENCE")}
-          >
-            <option value="JOURNAL">Journal</option>
-            <option value="CONFERENCE">Conference</option>
-          </Select>
-        </div>
-
-        <div>
-          <label htmlFor="venue-slug" className="sb-label inline-flex items-center gap-1.5">
-            Slug
-            <InfoTooltip message="Permanent URL segment. Changing it after launch breaks citations and requires notifying the ISSN centre." />
-          </label>
-          <div className="flex items-center gap-2">
-            <span className="shrink-0 text-xs text-slate-500 dark:text-slate-400">
-              {type === "JOURNAL" ? "/sbj/" : "/sbc/"}
-            </span>
-            <input
-              id="venue-slug"
-              name="slug"
-              type="text"
-              required
-              value={slug}
-              onChange={(event) => {
-                setSlugTouched(true);
-                setSlug(normalizeVenueSlug(event.target.value));
-              }}
-              maxLength={MAX_VENUE_SLUG}
-              className="sb-input"
-              placeholder="indian-journal-of-optics"
-            />
+        {step === "identity" ? <section className="space-y-5">
+          <header><h3 className="text-lg font-semibold text-slate-950 dark:text-slate-50">Give it a clear identity</h3><p className="mt-1 text-sm leading-6 text-slate-600 dark:text-slate-400">Readers will see this name and URL on every article, issue, and citation.</p></header>
+          <div className="grid gap-5 sm:grid-cols-2">
+            <div className="sm:col-span-2">
+              <label htmlFor="venue-name" className="sb-label">Name <InfoTooltip message="The title readers will see and the title that should match your ISSN application." /></label>
+              <input id="venue-name" type="text" value={name} onChange={(event) => setName(event.target.value)} maxLength={MAX_VENUE_NAME} className="sb-input" placeholder="Indian Journal of Optics" autoFocus />
+              <Counter value={name.length} max={MAX_VENUE_NAME} />
+            </div>
+            <div>
+              <label htmlFor="venue-type" className="sb-label">Type <InfoTooltip message="Choose Journal for serial articles or Conference for event proceedings." /></label>
+              <Select id="venue-type" className="sb-select" value={type} onChange={(event) => setType(event.target.value as "JOURNAL" | "CONFERENCE")}>
+                <option value="JOURNAL">Journal</option><option value="CONFERENCE">Conference</option>
+              </Select>
+            </div>
+            <div>
+              <label htmlFor="venue-slug" className="sb-label">Public URL <InfoTooltip message="Permanent URL segment. Keep it short and stable because it becomes part of citations." /></label>
+              <div className="flex items-center gap-2"><span className="shrink-0 text-xs text-slate-500 dark:text-slate-400">{type === "JOURNAL" ? "/sbj/" : "/sbc/"}</span><input id="venue-slug" type="text" value={slug} onChange={(event) => { setSlugTouched(true); setSlug(normalizeVenueSlug(event.target.value)); }} maxLength={MAX_VENUE_SLUG} className="sb-input" placeholder="indian-journal-of-optics" /></div>
+              <Counter value={slug.length} max={MAX_VENUE_SLUG} />
+            </div>
           </div>
-          <Counter value={slug.length} max={MAX_VENUE_SLUG} />
-        </div>
+        </section> : null}
 
+        {step === "appearance" ? <section className="space-y-5">
+          <header><h3 className="text-lg font-semibold text-slate-950 dark:text-slate-50">Add a recognizable cover</h3><p className="mt-1 text-sm leading-6 text-slate-600 dark:text-slate-400">This image appears on the public venue page. You can skip it and add one later.</p></header>
+          <div className="rounded-xl border border-dashed border-[var(--card-border)] p-5"><label className="sb-label inline-flex items-center gap-1.5">Venue cover image <InfoTooltip message="Optional cover image for the public journal or conference landing page." /></label><ContentImageUploadField kind="venue-cover" value={coverImageUrl} onChange={setCoverImageUrl} buttonLabel="Upload cover image" /></div>
+        </section> : null}
+
+        {step === "review" ? <section className="space-y-5">
+          <header><h3 className="text-lg font-semibold text-slate-950 dark:text-slate-50">Review venue identity</h3><p className="mt-1 text-sm leading-6 text-slate-600 dark:text-slate-400">The venue starts as an unpublished draft. You will complete the editorial profile before publishing it.</p></header>
+          <dl className="divide-y divide-[var(--card-border)] rounded-xl border border-[var(--card-border)]"><div className="flex items-center justify-between gap-4 p-4"><dt className="text-sm text-slate-500 dark:text-slate-400">Name</dt><dd className="text-right text-sm font-semibold text-slate-950 dark:text-slate-50">{name || "Not provided"}</dd></div><div className="flex items-center justify-between gap-4 p-4"><dt className="text-sm text-slate-500 dark:text-slate-400">Type</dt><dd className="text-right text-sm font-semibold text-slate-950 dark:text-slate-50">{type === "JOURNAL" ? "Journal" : "Conference"}</dd></div><div className="flex items-center justify-between gap-4 p-4"><dt className="text-sm text-slate-500 dark:text-slate-400">Public URL</dt><dd className="text-right text-sm font-semibold text-slate-950 dark:text-slate-50">{type === "JOURNAL" ? "/sbj/" : "/sbc/"}{slug || "…"}</dd></div><div className="flex items-center justify-between gap-4 p-4"><dt className="text-sm text-slate-500 dark:text-slate-400">Cover image</dt><dd className="text-right text-sm font-semibold text-slate-950 dark:text-slate-50">{coverImageUrl ? "Added" : "Skipped"}</dd></div></dl>
+        </section> : null}
+
+        {localError ? <p role="alert" className="rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-700 dark:border-red-500/30 dark:bg-red-900/20 dark:text-red-300">{localError}</p> : null}
         <ActionResultMessage state={state} />
-
-        <SubmitButton>Create venue</SubmitButton>
+        <div className="flex flex-wrap items-center justify-between gap-4 border-t border-[var(--card-border)] pt-4">
+          <p className="text-xs text-slate-500 dark:text-slate-400">You can complete the profile and publishing setup after creation.</p>
+          <div className="flex items-center gap-3">
+            {step !== "identity" ? <button type="button" onClick={() => setStep(step === "review" ? "appearance" : "identity")} className="sb-button-soft">Back</button> : null}
+            {step === "identity" ? <button type="button" onClick={continueFromIdentity} className="sb-button-primary">Continue</button> : step === "appearance" ? <button type="button" onClick={() => setStep("review")} className="sb-button-primary">Review venue</button> : <SubmitButton pendingLabel="Creating…">Create venue</SubmitButton>}
+          </div>
+        </div>
       </form>
     </section>
   );

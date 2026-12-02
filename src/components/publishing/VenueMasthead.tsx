@@ -87,9 +87,19 @@ export function VenueMasthead({
         <p className="text-xs font-semibold uppercase tracking-[0.14em] text-blue-700 dark:text-blue-300">
           {venueLabel(venue.type)}
         </p>
-        <h1 className="mt-2 text-3xl font-semibold tracking-tight text-slate-950 dark:text-slate-50 sm:text-4xl">
-          {venue.name}
-        </h1>
+        <div className="mt-2 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <h1 className="text-3xl font-semibold tracking-tight text-slate-950 dark:text-slate-50 sm:text-4xl">
+            {venue.name}
+          </h1>
+          {venue.isPublished && !venue.isDemo ? (
+            <Link
+              href={`/workspace/submissions/new?venue=${venue.slug}`}
+              className="sb-button-primary inline-flex shrink-0 items-center justify-center text-sm"
+            >
+              {venue.type === "JOURNAL" ? "Submit a manuscript" : "Submit a paper"}
+            </Link>
+          ) : null}
+        </div>
         {venue.coverImageUrl ? <Image src={venue.coverImageUrl} alt="" width={960} height={240} unoptimized className="mt-5 h-40 w-full rounded-2xl object-cover sm:h-52" /> : null}
         <p className="mt-3 text-sm leading-6 text-slate-600 dark:text-slate-400">
           {identity.join(" · ")}
@@ -106,7 +116,7 @@ export function VenueMasthead({
         ) : null}
       </div>
 
-      <nav aria-label="Venue sections" className="mt-4 flex flex-wrap gap-1">
+      <nav aria-label="Venue sections" className="mt-4 flex flex-wrap gap-1 rounded-2xl border border-[var(--card-border)] bg-[var(--surface)] p-1.5 shadow-sm">
         {(["overview", "guidelines", "archive"] as const).map((tab) => {
           const href =
             tab === "overview" ? `${base}/${venue.slug}` : `${base}/${venue.slug}/${tab}`;

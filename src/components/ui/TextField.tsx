@@ -20,7 +20,7 @@ type InputProps = SharedProps & Omit<InputHTMLAttributes<HTMLInputElement>, "id"
 type TextareaProps = SharedProps & Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, "id" | "name" | "value" | "defaultValue" | "maxLength" | "onChange"> & { as: "textarea" };
 
 export function TextField(props: InputProps | TextareaProps) {
-  const { label, tip, maxLength, id, name, defaultValue = "", value, onValueChange, as = "input", ...fieldProps } = props;
+  const { label, tip, maxLength, id, name, defaultValue = "", value, onValueChange, as = "input", className = "", ...fieldProps } = props;
   const [uncontrolledValue, setUncontrolledValue] = useState(defaultValue);
   const currentValue = value ?? uncontrolledValue;
   const handleChange = (nextValue: string) => {
@@ -30,7 +30,7 @@ export function TextField(props: InputProps | TextareaProps) {
 
   return (
     <div>
-      <label htmlFor={id} className="sb-label inline-flex items-center gap-1.5">
+      <label htmlFor={id} className="sb-label">
         {label}
         <InfoTooltip message={tip} />
       </label>
@@ -39,6 +39,7 @@ export function TextField(props: InputProps | TextareaProps) {
           {...(fieldProps as Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, "id" | "name" | "value" | "defaultValue" | "maxLength" | "onChange">)}
           id={id}
           name={name}
+          className={["sb-textarea", className].filter(Boolean).join(" ")}
           value={value}
           defaultValue={value === undefined ? defaultValue : undefined}
           maxLength={maxLength}
@@ -49,13 +50,14 @@ export function TextField(props: InputProps | TextareaProps) {
           {...(fieldProps as Omit<InputHTMLAttributes<HTMLInputElement>, "id" | "name" | "value" | "defaultValue" | "maxLength" | "onChange">)}
           id={id}
           name={name}
+          className={["sb-input", className].filter(Boolean).join(" ")}
           value={value}
           defaultValue={value === undefined ? defaultValue : undefined}
           maxLength={maxLength}
           onChange={(event) => handleChange(event.target.value)}
         />
       )}
-      <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+      <div className="sb-counter mt-1">
         {currentValue.length}/{maxLength} characters
       </div>
     </div>

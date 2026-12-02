@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Download, FileText } from "lucide-react";
 
 import { RichContent } from "@/components/content/RichContent";
 import {
@@ -50,7 +51,7 @@ export function VenueGuidelinesPage({ venue, preview }: { venue: PublicVenue; pr
         trail="Author guidelines"
       />
 
-      <div className="mt-8 grid gap-6 lg:grid-cols-[minmax(0,1fr)_17rem]">
+      <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_18rem]">
         <div className="space-y-6">
           {venue.authorGuidelines ? (
             <VenueSection title="Author guidelines">
@@ -230,6 +231,25 @@ export function VenueGuidelinesPage({ venue, preview }: { venue: PublicVenue; pr
             title="Submitting a manuscript"
             description="Submissions are handled inside the ScholarBase workspace."
           >
+            <div className="mb-5 flex flex-col gap-3 rounded-xl border border-blue-200 bg-blue-50/70 p-4 dark:border-blue-500/30 dark:bg-blue-950/20 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-start gap-3">
+                <FileText className="mt-0.5 h-5 w-5 shrink-0 text-blue-700 dark:text-blue-300" aria-hidden="true" />
+                <div>
+                  <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">Prepare your manuscript</p>
+                  <p className="mt-1 text-xs leading-5 text-slate-600 dark:text-slate-400">
+                    Download the ScholarBase template for the recommended structure and submission declarations.
+                  </p>
+                </div>
+              </div>
+              <a
+                href="/publishing-templates/ScholarBaseArticleTemplate.docx"
+                className="sb-button-soft inline-flex shrink-0 items-center justify-center gap-2 text-sm"
+                download
+              >
+                <Download className="h-4 w-4" aria-hidden="true" />
+                Download Word template (.docx)
+              </a>
+            </div>
             <p className="text-sm leading-6 text-slate-600 dark:text-slate-400">
               Sign in, open this venue&apos;s page, and choose{" "}
               {`“${venue.type === "JOURNAL" ? "Submit a manuscript" : "Submit a paper"}”`}.
@@ -260,7 +280,7 @@ export function VenueGuidelinesPage({ venue, preview }: { venue: PublicVenue; pr
           </VenueSection>
         </div>
 
-        <aside className="space-y-6">
+        <aside className="space-y-6 lg:sticky lg:top-6 lg:self-start">
           <section className="sb-card">
             <h2 className="text-base font-semibold text-slate-950 dark:text-slate-50">
               At a glance

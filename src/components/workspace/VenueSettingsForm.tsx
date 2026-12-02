@@ -32,6 +32,7 @@ import { ConferenceEditionStatusForm } from "@/components/workspace/ConferenceEd
 import { ConferenceProgramForm } from "@/components/workspace/ConferenceProgramForm";
 import { JournalIssueForm, JournalIssueStatusForm } from "@/components/workspace/JournalIssueForm";
 import { ContentImageUploadField } from "@/components/upload/ContentImageUploadField";
+import { SetupProgress, type SetupProgressStep } from "@/components/workspace/SetupProgress";
 
 type BoardRow = { name: string; roleTitle: string; affiliation: string; orcid: string };
 type VenueDraft = {
@@ -122,7 +123,7 @@ function FieldHeader({
 }) {
   return (
     <div className="flex items-center justify-between gap-3">
-      <label className="sb-label inline-flex items-center gap-1.5">
+      <label className="sb-label">
         {label}
         <InfoTooltip message={tip} />
       </label>
@@ -139,7 +140,7 @@ function FieldHeader({
   );
 }
 
-export function VenueSettingsForm({ venue, section = "general" }: { venue: VenueSettingsValues; section?: "general" | "policies" }) {
+export function VenueSettingsForm({ venue, section = "general", onContinue, continueLabel }: { venue: VenueSettingsValues; section?: "general" | "policies"; onContinue?: () => void; continueLabel?: string }) {
   const [state, formAction] = useActionState(updateVenueSettingsAction, EMPTY);
   const { toast } = useToast();
   const draftKey = `draft_venue_settings_${venue.id}`;
@@ -199,7 +200,7 @@ export function VenueSettingsForm({ venue, section = "general" }: { venue: Venue
           <TextField id={`${venue.id}-frequency`} name="frequency" label="Publication frequency" value={draft.frequency} onValueChange={(value) => updateDraftField("frequency", value)} maxLength={MAX_VENUE_FREQUENCY} tip="For example, quarterly, biannual, or annual." />
           <TextField id={`${venue.id}-contact`} name="contactEmail" label="Contact email" value={draft.contactEmail} onValueChange={(value) => updateDraftField("contactEmail", value)} maxLength={MAX_VENUE_CONTACT_EMAIL} type="email" tip="Public editorial contact address." />
         </div>
-        <div><label className="sb-label inline-flex items-center gap-1.5">Venue cover image <InfoTooltip message="Optional cover image used on the public journal or conference landing page." /></label><ContentImageUploadField kind="venue-cover" value={draft.coverImageUrl} onChange={(value) => updateDraftField("coverImageUrl", value)} buttonLabel="Upload venue cover" /><input type="hidden" name="coverImageUrl" value={draft.coverImageUrl} /></div>
+        <div><label className="sb-label">Venue cover image <InfoTooltip message="Optional cover image used on the public journal or conference landing page." /></label><ContentImageUploadField kind="venue-cover" value={draft.coverImageUrl} onChange={(value) => updateDraftField("coverImageUrl", value)} buttonLabel="Upload venue cover" /><input type="hidden" name="coverImageUrl" value={draft.coverImageUrl} /></div>
       </section>}
 
       {section === "general" && <>
@@ -247,7 +248,15 @@ export function VenueSettingsForm({ venue, section = "general" }: { venue: Venue
 
       {state.message && <p role={state.success ? "status" : "alert"} className={state.success ? "rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-900/20 dark:text-emerald-200" : "rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-700 dark:border-red-500/30 dark:bg-red-900/20 dark:text-red-300"}>{state.message}</p>}
       {!isRestored && <p className="text-xs text-slate-500 dark:text-slate-400">Restoring your draft…</p>}
-      <SubmitButton label={section === "policies" ? "Save policies" : "Save general settings"} />
+      <div className="flex flex-wrap items-center justify-between gap-4 border-t border-[var(--card-border)] pt-4">
+        <p className="text-xs text-slate-500 dark:text-slate-400">
+          Changes are saved only when you choose Save. You can move between sections without losing this draft.
+        </p>
+        <div className="flex flex-wrap items-center gap-3">
+          <SubmitButton label={section === "policies" ? "Save policies" : "Save profile & board"} />
+          {onContinue ? <button type="button" onClick={onContinue} className="sb-button-soft">{continueLabel ?? "Continue"}</button> : null}
+        </div>
+      </div>
     </form>
   );
 }
@@ -269,18 +278,40 @@ export function VenueSettingsPanel({
 
   if (!selected) return null;
 
+  const setupSteps: SetupProgressStep[] = [
+    {
+      id: "general",
+      label: "Profile & board",
+      description: "Identity and editors",
+      complete: Boolean(selected.editorName.trim()) && selected.board.length > 0,
+    },
+    {
+      id: "policies",
+      label: "Policies",
+      description: "Scope and guidance",
+      complete: Boolean(selected.aimsAndScope.trim() && selected.authorGuidelines.trim()),
+    },
+    {
+      id: "publishing",
+      label: selected.type === "JOURNAL" ? "Issues" : "Editions",
+      description: selected.type === "JOURNAL" ? "Publication record" : "Event record",
+      complete: selected.type === "JOURNAL" ? Boolean(selected.journalIssues?.length) : Boolean(selected.editions?.length),
+    },
+  ];
+
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       {venues.length > 1 && (
-        <div className="sb-card">
-          <label htmlFor="venue-settings-select" className="sb-label">
-            Venue
-          </label>
+        <div className="sb-card flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-blue-700 dark:text-blue-300">Editing venue</p>
+            <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">Choose a venue to continue its setup.</p>
+          </div>
           <Select
             id="venue-settings-select"
             value={selected.id}
             onChange={(event) => setSelectedId(event.target.value)}
-            className="sb-select"
+            className="sb-select sm:max-w-sm"
           >
             {venues.map((venue) => (
               <option key={venue.id} value={venue.id}>
@@ -290,12 +321,13 @@ export function VenueSettingsPanel({
           </Select>
         </div>
       )}
-      <nav aria-label="Venue settings sections" role="tablist" className="flex w-full flex-wrap gap-2 rounded-2xl border border-[var(--card-border)] bg-[var(--surface)] p-1.5 shadow-sm sm:inline-flex sm:w-auto">
-        {([ ["general", "General"], ["policies", "Policies"], ["publishing", selected.type === "JOURNAL" ? "Issues" : "Editions"] ] as const).map(([id, label]) => (
-          <button key={id} type="button" role="tab" onClick={() => setActiveTab(id)} aria-selected={activeTab === id} className={activeTab === id ? "rounded-xl bg-slate-950 px-4 py-2 text-sm font-medium text-white dark:bg-slate-100 dark:text-slate-950" : "rounded-xl px-4 py-2 text-sm font-medium text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-900 dark:hover:text-slate-50"}>{label}</button>
-        ))}
-      </nav>
-      {activeTab === "general" ? <VenueSettingsForm key={`${selected.id}-general`} venue={selected} section="general" /> : activeTab === "policies" ? <VenueSettingsForm key={`${selected.id}-policies`} venue={selected} section="policies" /> : <VenuePublishingRecords venue={selected} />}
+      <div className="rounded-2xl border border-blue-200 bg-blue-50/70 p-4 dark:border-blue-500/20 dark:bg-blue-950/20">
+        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-blue-700 dark:text-blue-300">Venue setup</p>
+        <h2 className="mt-1 text-lg font-semibold text-slate-950 dark:text-slate-50">{selected.name}</h2>
+        <p className="mt-1 max-w-2xl text-sm leading-6 text-slate-600 dark:text-slate-400">Complete the three sections below in any order. The green checks show what is ready for review.</p>
+      </div>
+      <SetupProgress steps={setupSteps} current={activeTab} onSelect={(id) => setActiveTab(id as typeof activeTab)} />
+      {activeTab === "general" ? <VenueSettingsForm key={`${selected.id}-general`} venue={selected} section="general" onContinue={() => setActiveTab("policies")} continueLabel="Continue to policies" /> : activeTab === "policies" ? <VenueSettingsForm key={`${selected.id}-policies`} venue={selected} section="policies" onContinue={() => setActiveTab("publishing")} continueLabel={selected.type === "JOURNAL" ? "Continue to issues" : "Continue to editions"} /> : <VenuePublishingRecords venue={selected} />}
     </div>
   );
 }

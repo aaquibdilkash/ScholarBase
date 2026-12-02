@@ -109,6 +109,14 @@ const STAGE_LABELS: Record<Exclude<UploadStage, "idle">, string> = {
   submitting: "Recording your submission…",
 };
 
+const SUBMISSION_STEPS = [
+  ["Details", "Title and abstract"],
+  ["Declarations", "Research integrity"],
+  ["Contributors", "Authors and affiliations"],
+  ["Upload", "Your manuscript PDF"],
+  ["Review", "Check before submitting"],
+] as const;
+
 type CoAuthorRow = {
   key: string;
   name: string;
@@ -273,7 +281,7 @@ export function ManuscriptSubmissionForm(props: ManuscriptSubmissionProps) {
   const venueType = isInvitation ? "JOURNAL" : props.venueType;
   const noun = venueType === "JOURNAL" ? "article" : "paper";
 
-  const [draftFields, updateDraftField, resetDraft] = useFormDraft<ManuscriptDraft>(
+  const [draftFields, updateDraftField, resetDraft, isRestored] = useFormDraft<ManuscriptDraft>(
     `draft_manuscript_submission_${isInvitation ? props.invitationId : props.venueSlug}`,
     {
       title: isInvitation ? props.initialTitle.slice(0, MAX_MANUSCRIPT_TITLE) : "",
@@ -311,6 +319,7 @@ export function ManuscriptSubmissionForm(props: ManuscriptSubmissionProps) {
   const [dragging, setDragging] = useState(false);
   const [stage, setStage] = useState<UploadStage>("idle");
   const [error, setError] = useState("");
+  const [step, setStep] = useState(1);
 
   const busy = stage !== "idle";
   const stageLabel = stage === "idle" ? "" : STAGE_LABELS[stage];
@@ -348,6 +357,32 @@ export function ManuscriptSubmissionForm(props: ManuscriptSubmissionProps) {
     setCoAuthors((current) =>
       current.map((row) => (row.key === key ? { ...row, ...patch } : row)),
     );
+  }
+
+  function goNext() {
+    setError("");
+    if (step === 1) {
+      if (!title.trim()) return setError("Add a title before continuing.");
+      if (!abstractText.trim()) return setError("Add an abstract before continuing.");
+      if (overLimit) return setError("Shorten the fields marked over their limit.");
+    }
+    if (step === 2 && declarationsOverLimit) {
+      return setError("Shorten the declarations marked over their limit.");
+    }
+    if (step === 3) {
+      const filledRows = coAuthors.filter(
+        (row) => row.name.trim() || row.affiliation.trim() || row.orcid.trim() || row.email.trim(),
+      );
+      if (filledRows.some((row) => !row.name.trim())) {
+        return setError("Every co-author row needs a name, or remove the row.");
+      }
+    }
+    if (step < SUBMISSION_STEPS.length) setStep((current) => current + 1);
+  }
+
+  function goBack() {
+    setError("");
+    setStep((current) => Math.max(1, current - 1));
   }
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -483,7 +518,39 @@ export function ManuscriptSubmissionForm(props: ManuscriptSubmissionProps) {
         )}
       </div>
 
-      <section className="sb-card space-y-5">
+      <nav aria-label="Submission progress" className="sb-card overflow-x-auto p-3">
+        <ol className="flex min-w-[42rem] items-center gap-2 sm:min-w-0 sm:justify-between">
+          {SUBMISSION_STEPS.map(([label, description], index) => {
+            const number = index + 1;
+            const active = step === number;
+            const complete = step > number;
+            return (
+              <li key={label} className="flex flex-1 items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => number <= step && setStep(number)}
+                  disabled={number > step || busy}
+                  className="flex items-center gap-2 text-left disabled:cursor-default"
+                  aria-current={active ? "step" : undefined}
+                >
+                  <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${active || complete ? "bg-blue-700 text-white dark:bg-blue-400 dark:text-slate-950" : "border border-[var(--card-border)] text-slate-500 dark:text-slate-400"}`}>
+                    {complete ? "✓" : number}
+                  </span>
+                  <span className="hidden sm:block">
+                    <span className={`block text-xs font-semibold ${active ? "text-slate-950 dark:text-slate-50" : "text-slate-500 dark:text-slate-400"}`}>{label}</span>
+                    <span className="block text-[11px] text-slate-500 dark:text-slate-500">{description}</span>
+                  </span>
+                </button>
+                {number < SUBMISSION_STEPS.length ? <span className="h-px flex-1 bg-[var(--card-border)]" aria-hidden="true" /> : null}
+              </li>
+            );
+          })}
+        </ol>
+      </nav>
+
+      {!isRestored ? <p className="text-xs text-slate-500 dark:text-slate-400">Restoring your saved draft…</p> : <p className="text-xs text-slate-500 dark:text-slate-400">Your text progress is saved on this device. Select the PDF again if you return later.</p>}
+
+      {step === 1 ? <section className="sb-card space-y-5">
         <header>
           <h2 className="text-base font-semibold text-slate-950 dark:text-slate-50">
             Manuscript
@@ -569,9 +636,9 @@ export function ManuscriptSubmissionForm(props: ManuscriptSubmissionProps) {
             placeholder="M12, O33"
           />
         </Field>
-      </section>
+      </section> : null}
 
-      <section className="sb-card space-y-5">
+      {step === 2 ? <section className="sb-card space-y-5">
         <header>
           <h2 className="text-base font-semibold text-slate-950 dark:text-slate-50">
             Research integrity declarations
@@ -595,9 +662,9 @@ export function ManuscriptSubmissionForm(props: ManuscriptSubmissionProps) {
         <Field id="ai-use-statement" label="AI use" tooltip="Disclose generative AI or automated tools used in research, analysis, writing, editing, or image creation, or state that none were used." counter={<Counter value={declarations.aiUseStatement.length} max={MAX_MANUSCRIPT_DECLARATION} />}>
           <textarea id="ai-use-statement" className="sb-textarea min-h-20" maxLength={MAX_MANUSCRIPT_DECLARATION} value={declarations.aiUseStatement} onChange={(event) => setDeclarations((current) => ({ ...current, aiUseStatement: event.target.value }))} placeholder="Example: No generative AI tools were used in preparing this manuscript." />
         </Field>
-      </section>
+      </section> : null}
 
-      <section className="sb-card">
+      {step === 3 ? <section className="sb-card">
         <header className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 className="text-base font-semibold text-slate-950 dark:text-slate-50">
@@ -767,9 +834,9 @@ export function ManuscriptSubmissionForm(props: ManuscriptSubmissionProps) {
             ))}
           </ol>
         )}
-      </section>
+      </section> : null}
 
-      <section className="sb-card">
+      {step === 4 ? <section className="sb-card">
         <header>
           <h2 className="text-base font-semibold text-slate-950 dark:text-slate-50">
             Version of record
@@ -829,7 +896,28 @@ export function ManuscriptSubmissionForm(props: ManuscriptSubmissionProps) {
             </>
           )}
         </label>
-      </section>
+      </section> : null}
+
+      {step === 5 ? <section className="sb-card space-y-5">
+        <header>
+          <h2 className="text-base font-semibold text-slate-950 dark:text-slate-50">Review and submit</h2>
+          <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">Check the summary below. You can edit any section before sending it to the editorial team.</p>
+        </header>
+        <div className="divide-y divide-[var(--card-border)] rounded-xl border border-[var(--card-border)]">
+          {[
+            ["Details", title || "Not provided", 1],
+            ["Abstract", abstractText ? `${abstractText.slice(0, 180)}${abstractText.length > 180 ? "…" : ""}` : "Not provided", 1],
+            ["Contributors", `${coAuthors.length + 1} author${coAuthors.length === 0 ? "" : "s"}`, 3],
+            ["Declarations", "Funding, data, ethics, competing interests, and AI use", 2],
+            ["Manuscript file", file ? `${file.name} · ${formatFileSize(file.size)}` : "Not uploaded", 4],
+          ].map(([label, value, target]) => (
+            <div key={String(label)} className="flex flex-wrap items-center justify-between gap-3 p-4">
+              <div className="min-w-0"><p className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">{label}</p><p className="mt-1 break-words text-sm text-slate-900 dark:text-slate-100">{value}</p></div>
+              <button type="button" onClick={() => setStep(Number(target))} className="text-sm font-medium text-blue-700 underline-offset-2 hover:underline dark:text-blue-300">Edit</button>
+            </div>
+          ))}
+        </div>
+      </section> : null}
 
       <p
         role={error ? "alert" : undefined}
@@ -842,31 +930,13 @@ export function ManuscriptSubmissionForm(props: ManuscriptSubmissionProps) {
         {error}
       </p>
 
-      <div className="flex flex-wrap items-center gap-3">
-        <button
-          type="submit"
-          disabled={busy || overLimit}
-          className="sb-button-primary"
-        >
-          {busy ? (
-            <span className="inline-flex items-center gap-2">
-              <Loader2 className="h-4 w-4 animate-spin" />
-              {stageLabel}
-            </span>
-          ) : (
-            `Submit to ${venueName}`
-          )}
-        </button>
-        <Link
-          href="/workspace/submissions"
-          className="sb-button-soft"
-          aria-disabled={busy}
-        >
-          Cancel
-        </Link>
-        <span className="text-xs text-slate-500 dark:text-slate-400">
-          You can withdraw before a decision is made.
-        </span>
+      <div className="flex flex-wrap items-center justify-between gap-4 border-t border-[var(--card-border)] pt-4">
+        <span className="min-w-0 flex-1 text-xs text-slate-500 dark:text-slate-400">You can return later; your text progress is saved on this device.</span>
+        <div className="flex shrink-0 flex-wrap items-center justify-end gap-3">
+          {step > 1 ? <button type="button" onClick={goBack} disabled={busy} className="sb-button-soft">Back</button> : null}
+          <Link href="/workspace/submissions" className="sb-button-soft" aria-disabled={busy}>Cancel</Link>
+          {step < SUBMISSION_STEPS.length ? <button type="button" onClick={goNext} disabled={busy} className="sb-button-primary">Continue</button> : <button type="submit" disabled={busy || overLimit || declarationsOverLimit} className="sb-button-primary">{busy ? <span className="inline-flex items-center gap-2"><Loader2 className="h-4 w-4 animate-spin" />{stageLabel}</span> : `Submit to ${venueName}`}</button>}
+        </div>
       </div>
     </form>
   );

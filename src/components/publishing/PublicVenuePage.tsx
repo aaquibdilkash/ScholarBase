@@ -356,7 +356,7 @@ export async function PublicVenuePage({
       <JsonLd data={structuredData} />
       <VenueMasthead venue={venue} preview={preview} activeTab="overview" />
 
-      <div className="mt-8 grid gap-6 lg:grid-cols-[minmax(0,1fr)_17rem]">
+      <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_18rem]">
         <div className="space-y-6">
           {venue.aimsAndScope ? (
             <VenueSection
@@ -380,7 +380,7 @@ export async function PublicVenuePage({
           </VenueSection>
         </div>
 
-        <aside className="space-y-6">
+        <aside className="space-y-6 lg:sticky lg:top-6 lg:self-start">
           <section className="sb-card">
             <h2 className="text-base font-semibold text-slate-950 dark:text-slate-50">
               {isJournal ? "Journal information" : "Conference information"}
@@ -403,12 +403,9 @@ export async function PublicVenuePage({
               </Link>
             </div>
             {venue.isPublished && !venue.isDemo ? (
-              <Link
-                className="sb-button-primary mt-4 flex w-full items-center justify-center"
-                href={`/workspace/submissions/new?venue=${venue.slug}`}
-              >
-                {isJournal ? "Submit a manuscript" : "Submit a paper"}
-              </Link>
+              <p className="mt-4 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs leading-5 text-blue-900 dark:border-blue-500/30 dark:bg-blue-950/20 dark:text-blue-200">
+                Use the submission button above to start. Your progress is saved while you complete the form.
+              </p>
             ) : (
               <p className="mt-4 rounded-lg border border-dashed border-[var(--card-border)] px-3 py-2 text-xs text-slate-500 dark:text-slate-400">
                 This venue is not accepting submissions yet.

@@ -24,6 +24,9 @@
   --card-bg: rgba(255, 255, 255, 0.86);
   --card-border: rgba(56, 89, 122, 0.18);
   --input-bg: rgba(255, 255, 255, 0.88);
+  --input-text: #0f172a;
+  --input-placeholder: #64748b;
+  --counter-text: #64748b;
 
   /* ---- Dynamic gradient theme system -------------------------------------
      Single source of truth for every surface gradient in the app. Change
@@ -55,6 +58,11 @@ html[data-theme="dark"] {
   --surface: rgba(17, 24, 39, 0.74);
   --surface-strong: rgba(15, 23, 42, 0.92);
   --border: rgba(148, 163, 184, 0.12);
+  --card-border: rgba(148, 163, 184, 0.24);
+  --input-bg: rgba(15, 23, 42, 0.9);
+  --input-text: #f8fafc;
+  --input-placeholder: #94a3b8;
+  --counter-text: #cbd5e1;
   /* Dark re-tint of the gradient system: same tokens, different stops. */
   --surface-stop-1: #1e293b;
   --surface-stop-2: #0f172a;
@@ -326,18 +334,30 @@ html[data-theme="dark"] {
 
   .sb-label {
     @apply mb-2 block text-xs sm:text-sm font-semibold tracking-wide text-slate-700;
+    display: flex !important;
+    align-items: center;
+    gap: 0.375rem;
+  }
+
+  .sb-counter {
+    color: var(--counter-text);
+    font-size: 0.75rem;
+    line-height: 1rem;
+    font-variant-numeric: tabular-nums;
   }
 
   .sb-input {
-    @apply w-full rounded-xl border px-3 py-2.5 text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-blue-400 focus:ring-4 focus:ring-blue-500/10 sm:px-4 sm:py-3;
+    @apply block w-full rounded-xl border px-3 py-2.5 outline-none transition placeholder:text-slate-400 focus:border-blue-400 focus:ring-4 focus:ring-blue-500/10 sm:px-4 sm:py-3;
     background-color: var(--input-bg);
     border-color: var(--card-border);
+    color: var(--input-text);
   }
 
   .sb-textarea {
-    @apply w-full rounded-xl border px-3 py-2.5 text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-blue-400 focus:ring-4 focus:ring-blue-500/10 sm:px-4 sm:py-3;
+    @apply block w-full rounded-xl border px-3 py-2.5 outline-none transition placeholder:text-slate-400 focus:border-blue-400 focus:ring-4 focus:ring-blue-500/10 sm:px-4 sm:py-3;
     background-color: var(--input-bg);
     border-color: var(--card-border);
+    color: var(--input-text);
   }
 
   /* Native single-value selects all use the same breathing room for the
@@ -353,9 +373,10 @@ html[data-theme="dark"] {
   }
 
   .sb-select {
-    @apply w-full rounded-xl border px-3 py-2.5 text-slate-900 outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 sm:px-4 sm:py-3;
+    @apply block w-full rounded-xl border px-3 py-2.5 outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 sm:px-4 sm:py-3;
     background-color: var(--input-bg);
     border-color: var(--card-border);
+    color: var(--input-text);
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3E%3Cpath stroke='%23475569' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.8' d='m6 8 4 4 4-4'/%3E%3C/svg%3E"), var(--surface-grad);
     background-position: right 1rem center, center;
     background-repeat: no-repeat, no-repeat;
@@ -364,7 +385,7 @@ html[data-theme="dark"] {
   }
 
   .sb-select:hover { border-color: var(--border-strong); }
-  .sb-select option { background-color: var(--input-bg); color: #0f172a; }
+  .sb-select option { background-color: var(--input-bg); color: var(--input-text); }
 
   .sb-select-trigger {
     @apply flex w-full items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-left text-slate-900 outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 sm:px-4 sm:py-3;

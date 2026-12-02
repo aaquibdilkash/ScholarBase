@@ -4,10 +4,10 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { BookOpenCheck, Plus } from "lucide-react";
 
-const LINKS = [
-  { href: "/workspace/submissions", label: "Submissions" },
-  { href: "/workspace/editorial", label: "Editorial" },
-  { href: "/workspace/editorial/board", label: "Board" },
+const AUTHOR_LINKS = [{ href: "/workspace/submissions", label: "My submissions" }] as const;
+const EDITOR_LINKS = [
+  { href: "/workspace/editorial", label: "Editorial desk" },
+  { href: "/workspace/editorial/board", label: "Decision board" },
   { href: "/workspace/editorial/settings", label: "Venue settings" },
 ] as const;
 
@@ -22,27 +22,36 @@ const LINKS = [
  * "Publishing workspace" is a non-clickable brand element for now; nav pills
  * remain as the navigation.
  */
-export function WorkspaceNav({ isAdmin }: { isAdmin: boolean }) {
+export function WorkspaceNav({ isAdmin, hasEditorialAccess }: { isAdmin: boolean; hasEditorialAccess: boolean }) {
   const pathname = usePathname();
 
-  const links = isAdmin
-    ? [...LINKS, { href: "/workspace/admin", label: "Administration" } as const]
-    : LINKS;
+  const links = [
+    ...AUTHOR_LINKS,
+    ...(hasEditorialAccess ? EDITOR_LINKS : []),
+    ...(isAdmin ? [{ href: "/workspace/admin", label: "Administration" } as const] : []),
+  ];
   const activeHref = [...links]
     .sort((a, b) => b.href.length - a.href.length)
     .find((link) => pathname === link.href || pathname.startsWith(`${link.href}/`))?.href;
 
   return (
     <nav aria-label="Workspace" className="border-b border-slate-200/80 pb-4 dark:border-slate-800">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-2">
-          <BookOpenCheck
-            className="h-8 w-8 text-slate-900 dark:text-slate-100 sm:h-9 sm:w-9"
-            aria-hidden="true"
-          />
-          <span className="text-base font-semibold text-slate-950 dark:text-slate-50">
-            Publishing workspace
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-950 text-white shadow-sm dark:bg-slate-100 dark:text-slate-950">
+            <BookOpenCheck
+              className="h-5 w-5"
+              aria-hidden="true"
+            />
           </span>
+          <div>
+            <span className="block text-base font-semibold text-slate-950 dark:text-slate-50">
+              Publishing workspace
+            </span>
+            <span className="block text-xs text-slate-500 dark:text-slate-400">
+              Submit research, follow decisions, and manage your editorial work.
+            </span>
+          </div>
         </div>
         <Link
           href="/workspace/submissions/new"
@@ -53,8 +62,8 @@ export function WorkspaceNav({ isAdmin }: { isAdmin: boolean }) {
         </Link>
       </div>
 
-      <div className="mt-3 overflow-x-auto">
-        <ul className="flex w-max min-w-full gap-2 rounded-2xl border border-slate-200/80 bg-white/80 p-1.5 shadow-sm dark:border-slate-800 dark:bg-slate-950/80 sm:w-fit">
+      <div className="mt-4 overflow-x-auto">
+        <ul className="flex w-max min-w-full gap-1.5 rounded-2xl border border-slate-200/80 bg-white/80 p-1.5 shadow-sm dark:border-slate-800 dark:bg-slate-950/80 sm:min-w-0">
           {links.map((link) => {
             const active = activeHref === link.href;
 
@@ -64,7 +73,7 @@ export function WorkspaceNav({ isAdmin }: { isAdmin: boolean }) {
                   href={link.href}
                   aria-current={active ? "page" : undefined}
                   className={[
-                    "block whitespace-nowrap rounded-xl px-4 py-2 text-sm font-medium transition",
+                    "block whitespace-nowrap rounded-xl px-3.5 py-2 text-sm font-medium transition",
                     active
                       ? "bg-slate-950 text-white dark:bg-slate-100 dark:text-slate-950"
                       : "text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-900 dark:hover:text-slate-50",
