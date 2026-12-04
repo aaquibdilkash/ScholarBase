@@ -183,6 +183,25 @@ describe("supervisor anonymity", () => {
 });
 
 describe("journal anonymity", () => {
+  it("allows the ScholarBase catalog account to edit its imported journal", async () => {
+    fakeDb.seed("journal", {
+      id: "j-openalex",
+      authorId: AUTHOR,
+      title: "Original title",
+      dataSource: "OPENALEX",
+      isAnonymous: false,
+    });
+
+    const result = await updateJournal(
+      form({ title: "ScholarBase-edited title" }),
+      "j-openalex",
+    );
+
+    expect(result.success).toBe(true);
+    expect(fakeDb.rows("journal")[0].title).toBe("ScholarBase-edited title");
+    expect(fakeDb.rows("journal")[0].dataSource).toBe("OPENALEX");
+  });
+
   it("a new anonymous journal skips the counter, activity log and follower notification", async () => {
     const result = await createJournal(form(journalFields, true));
 

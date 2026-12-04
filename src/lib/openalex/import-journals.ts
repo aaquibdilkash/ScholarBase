@@ -4,7 +4,6 @@ import { Redis } from "@upstash/redis";
 import type { Prisma } from "@prisma/client";
 
 import prisma from "@/lib/db";
-import { stripHtmlTags } from "@/lib/html";
 import { revalidateContent } from "@/lib/tri-split/modules/registry";
 import { validateExternalUrl } from "@/lib/external-url";
 
@@ -15,9 +14,6 @@ const LOCK_TTL_MS = 5 * 60 * 1_000;
 const RESCAN_INTERVAL_MS = 24 * 60 * 60 * 1_000;
 const DEFAULT_LIMIT = 25;
 const MAX_LIMIT = 100;
-const MIN_WORKS = 50;
-const ABOUT_MAX_LENGTH = 2_048;
-const ENRICHMENT_TIMEOUT_MS = 8_000;
 
 type OpenAlexTopic = {
   display_name?: string;
@@ -34,7 +30,6 @@ type OpenAlexSource = {
   host_organization_name?: string | null;
   works_count?: number | null;
   cited_by_count?: number | null;
-  is_oa?: boolean | null;
   is_in_doaj?: boolean | null;
   is_core?: boolean | null;
   first_publication_year?: number | null;
@@ -66,8 +61,6 @@ export type JournalImportResult = {
 
 type RedisLike = Pick<Redis, "get" | "set" | "del">;
 
-type IndexStatus = "UNKNOWN" | "VERIFIED" | "NOT_FOUND" | "UNAVAILABLE" | "STALE";
-
 export function clampImportLimit(value: number | undefined): number {
   if (!value || !Number.isFinite(value)) return DEFAULT_LIMIT;
   return Math.min(MAX_LIMIT, Math.max(1, Math.floor(value)));
@@ -89,18 +82,10 @@ export function normalizeIssn(value: string | null | undefined): string | null {
   return clean[7] === expected ? clean : null;
 }
 
-function minPublicationYear(): number {
-  const configured = Number(process.env.OPENALEX_MIN_LAST_PUBLICATION_YEAR);
-  if (Number.isInteger(configured) && configured >= 1900) return configured;
-  return new Date().getUTCFullYear() - 2;
-}
-
 export function acceptedSource(source: OpenAlexSource): boolean {
   return Boolean(
     source.type === "journal" &&
       normalizeIssn(source.issn_l) &&
-      (source.works_count ?? 0) >= MIN_WORKS &&
-      (source.last_publication_year ?? 0) >= minPublicationYear() &&
       source.display_name?.trim(),
   );
 }
@@ -111,166 +96,31 @@ function safeDate(value: string | null | undefined): Date | undefined {
   return Number.isNaN(date.getTime()) ? undefined : date;
 }
 
-function topicNames(topics: OpenAlexTopic[] | null | undefined): string[] {
-  return (topics ?? [])
-    .map((topic) => topic.display_name?.trim())
-    .filter((name): name is string => Boolean(name))
-    .slice(0, 10);
-}
-
-function buildAbout(source: OpenAlexSource, topics: string[]): string | null {
-  const parts = [];
-  if (topics.length > 0) parts.push(`Topics: ${topics.join(", ")}.`);
-  if (source.host_organization_name?.trim()) {
-    parts.push(`Publisher: ${source.host_organization_name.trim()}.`);
-  }
-  return parts.length > 0
-    ? `${parts.join(" ")} Imported from OpenAlex source metadata.`
-    : null;
-}
-
-function safeFetchUrl(value: string | null | undefined): string | null {
+function safeHomepageUrl(value: string | null | undefined): string | null {
   if (!value) return null;
   try {
-    const url = new URL(validateExternalUrl(value, "External source URL") ?? "");
-    const hostname = url.hostname.toLowerCase();
-    if (
-      url.username ||
-      url.password ||
-      hostname === "localhost" ||
-      hostname === "127.0.0.1" ||
-      hostname === "::1" ||
-      hostname.endsWith(".internal") ||
-      /^10\.|^192\.168\.|^169\.254\./.test(hostname) ||
-      /^172\.(1[6-9]|2\d|3[0-1])\./.test(hostname)
-    ) {
-      return null;
-    }
-    return url.toString();
+    return validateExternalUrl(value, "OpenAlex homepage");
   } catch {
     return null;
   }
-}
-
-async function fetchWithTimeout(url: string): Promise<Response | null> {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), ENRICHMENT_TIMEOUT_MS);
-  try {
-    return await fetch(url, {
-      signal: controller.signal,
-      redirect: "follow",
-      headers: { Accept: "text/html,application/xhtml+json,application/json" },
-    });
-  } catch {
-    return null;
-  } finally {
-    clearTimeout(timeout);
-  }
-}
-
-function extractAbout(html: string): string | null {
-  const description = html.match(
-    /<meta\s+[^>]*name=["']description["'][^>]*content=["']([^"']+)["'][^>]*>/i,
-  )?.[1];
-  const aimsScope = html.match(
-    /(?:aims?\s*(?:and|&)\s*scope|scope\s*and\s*aims?)[\s\S]{0,8_000}/i,
-  )?.[0];
-  const title = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1];
-  const text = stripHtmlTags(description || aimsScope || title || "")
-    .replace(/\s+/g, " ")
-    .trim();
-  return text ? text.slice(0, ABOUT_MAX_LENGTH) : null;
-}
-
-async function fetchAbout(
-  homepage: string | null,
-  fallback: string | null,
-): Promise<{ about: string | null; sourceUrl: string | null; fetchedAt: Date | null }> {
-  const safeHomepage = safeFetchUrl(homepage);
-  if (!safeHomepage) {
-    return { about: fallback, sourceUrl: null, fetchedAt: null };
-  }
-
-  const response = await fetchWithTimeout(safeHomepage);
-  if (!response?.ok) {
-    return { about: fallback, sourceUrl: safeHomepage, fetchedAt: null };
-  }
-
-  const contentType = response.headers.get("content-type") ?? "";
-  if (!/html|json/i.test(contentType)) {
-    return { about: fallback, sourceUrl: safeHomepage, fetchedAt: null };
-  }
-
-  const body = (await response.text()).slice(0, 100_000);
-  return {
-    about: extractAbout(body) ?? fallback,
-    sourceUrl: safeHomepage,
-    fetchedAt: new Date(),
-  };
-}
-
-function indexUrl(kind: "SCOPUS" | "ABDC" | "WOS", issn: string): string | null {
-  const template = process.env[`${kind}_ISSN_LOOKUP_URL_TEMPLATE`];
-  return template?.replaceAll("{issn}", encodeURIComponent(issn)) ?? null;
-}
-
-async function verifyIndex(
-  kind: "SCOPUS" | "ABDC" | "WOS",
-  issn: string,
-): Promise<{ status: IndexStatus; checkedAt: Date | null; sourceUrl: string | null }> {
-  const sourceUrl = safeFetchUrl(indexUrl(kind, issn));
-  if (!sourceUrl) {
-    return { status: "UNAVAILABLE", checkedAt: null, sourceUrl: null };
-  }
-
-  const response = await fetchWithTimeout(sourceUrl);
-  const checkedAt = new Date();
-  if (!response) return { status: "UNAVAILABLE", checkedAt, sourceUrl };
-  if (response.status === 404) return { status: "NOT_FOUND", checkedAt, sourceUrl };
-  if (!response.ok) return { status: "UNAVAILABLE", checkedAt, sourceUrl };
-
-  try {
-    const body = await response.json() as { indexed?: boolean; found?: boolean };
-    if (body.indexed === true || body.found === true) {
-      return { status: "VERIFIED", checkedAt, sourceUrl };
-    }
-    if (body.indexed === false || body.found === false) {
-      return { status: "NOT_FOUND", checkedAt, sourceUrl };
-    }
-  } catch {
-    // A configured endpoint that does not expose an explicit boolean cannot
-    // prove indexation; do not turn a successful HTTP response into VERIFIED.
-  }
-  return { status: "UNKNOWN", checkedAt, sourceUrl };
 }
 
 function jsonValue(value: unknown): Prisma.InputJsonValue | undefined {
   return value === undefined ? undefined : (value as Prisma.InputJsonValue);
 }
 
-async function journalData(source: OpenAlexSource, authorId: string) {
+function openAlexFields(source: OpenAlexSource) {
   const issn = normalizeIssn(source.issn_l);
   if (!issn || !source.display_name?.trim()) {
     throw new Error("OpenAlex source failed normalization");
   }
 
-  const topics = topicNames(source.topics);
-  const homepage = safeFetchUrl(source.homepage_url);
-  const fallbackAbout = buildAbout(source, topics);
-  const about = await fetchAbout(homepage, fallbackAbout);
-  const [scopus, abdc, wos] = await Promise.all([
-    verifyIndex("SCOPUS", issn),
-    verifyIndex("ABDC", issn),
-    verifyIndex("WOS", issn),
-  ]);
-
+  const homepage = safeHomepageUrl(source.homepage_url);
   return {
-    authorId,
     title: source.display_name.trim().slice(0, 128),
     issn,
     publisher: source.host_organization_name?.trim().slice(0, 64) || null,
     website: homepage,
-    about: about.about,
     subjectArea:
       source.topics?.[0]?.field?.display_name?.trim().slice(0, 64) || null,
     dataSource: "OPENALEX" as const,
@@ -287,23 +137,48 @@ async function journalData(source: OpenAlexSource, authorId: string) {
     openAlexDoajListed: source.is_in_doaj ?? null,
     openAlexTopics: jsonValue(source.topics),
     openAlexListedIn: jsonValue(source.listed_in),
-    aboutSourceUrl: about.sourceUrl,
-    aboutFetchedAt: about.fetchedAt,
-    scopusIndexStatus: scopus.status,
-    scopusCheckedAt: scopus.checkedAt,
-    scopusSourceUrl: scopus.sourceUrl,
-    abdcIndexStatus: abdc.status,
-    abdcCheckedAt: abdc.checkedAt,
-    abdcSourceUrl: abdc.sourceUrl,
-    wosIndexStatus: wos.status,
-    wosCheckedAt: wos.checkedAt,
-    wosSourceUrl: wos.sourceUrl,
+  };
+}
+
+export function openAlexRefreshData(source: OpenAlexSource) {
+  const fields = openAlexFields(source);
+  return {
+    title: fields.title,
+    issn: fields.issn,
+    publisher: fields.publisher,
+    website: fields.website,
+    subjectArea: fields.subjectArea,
+    dataSource: fields.dataSource,
+    openAlexId: fields.openAlexId,
+    openAlexUpdatedAt: fields.openAlexUpdatedAt,
+    openAlexFirstPublicationYear: fields.openAlexFirstPublicationYear,
+    openAlexLastPublicationYear: fields.openAlexLastPublicationYear,
+    openAlexWorksCount: fields.openAlexWorksCount,
+    openAlexCitedByCount: fields.openAlexCitedByCount,
+    openAlexHIndex: fields.openAlexHIndex,
+    openAlexTwoYearMeanCitedness: fields.openAlexTwoYearMeanCitedness,
+    openAlexIsCore: fields.openAlexIsCore,
+    openAlexDoajListed: fields.openAlexDoajListed,
+    openAlexTopics: fields.openAlexTopics,
+    openAlexListedIn: fields.openAlexListedIn,
+  };
+}
+
+function journalData(source: OpenAlexSource, authorId: string) {
+  const fields = openAlexFields(source);
+
+  return {
+    ...fields,
+    authorId,
     isFrozen: false,
     isAnonymous: false,
   };
 }
 
-async function releaseLock(redis: RedisLike, token: string): Promise<void> {
+async function releaseLock(
+  redis: RedisLike,
+  token: string,
+): Promise<void> {
   try {
     if ((await redis.get(LOCK_KEY)) === token) await redis.del(LOCK_KEY);
   } catch (error) {
@@ -326,7 +201,6 @@ async function fetchPage(cursor: string, limit: number): Promise<OpenAlexPage> {
       "host_organization_name",
       "works_count",
       "cited_by_count",
-      "is_oa",
       "is_in_doaj",
       "is_core",
       "first_publication_year",
@@ -416,52 +290,44 @@ export async function runOpenAlexJournalImport(options?: {
         continue;
       }
 
-      const data = await journalData(source, authorId);
+      const refreshData = openAlexRefreshData(source);
       const existing = await prisma.journal.findUnique({
         where: { openAlexId: source.id },
         select: { id: true },
       });
 
-      if (!existing) {
-        const sameIssn = await prisma.journal.findFirst({
-          where: {
-            issn: data.issn,
-            OR: [{ openAlexId: null }, { openAlexId: { not: source.id } }],
-          },
-          select: { id: true },
+      if (existing) {
+        await prisma.journal.update({
+          where: { openAlexId: source.id },
+          data: refreshData,
         });
-        if (sameIssn) {
-          skipped += 1;
-          continue;
-        }
+        updated += 1;
+        continue;
       }
 
-      await prisma.$transaction(async (tx) => {
-        const saved = await tx.journal.upsert({
-          where: { openAlexId: source.id },
-          create: data,
-          update: data,
-        });
+      const sameIssn = await prisma.journal.findFirst({
+        where: {
+          issn: refreshData.issn,
+          OR: [{ openAlexId: null }, { openAlexId: { not: source.id } }],
+        },
+        select: { id: true },
+      });
+      if (sameIssn) {
+        skipped += 1;
+        continue;
+      }
 
-        if (!existing) {
-          await tx.user.update({
-            where: { id: authorId },
-            data: { journalCount: { increment: 1 } },
-          });
-          await tx.userActivity.create({
-            data: {
-              userId: authorId,
-              action: "PUBLISHED",
-              moduleType: "JOURNAL",
-              entityId: saved.id,
-              entityTitle: saved.title,
-            },
-          });
-        }
+      const data = journalData(source, authorId);
+      await prisma.$transaction(async (tx) => {
+        await tx.journal.create({ data });
+
+        await tx.user.update({
+          where: { id: authorId },
+          data: { journalCount: { increment: 1 } },
+        });
       });
 
-      if (existing) updated += 1;
-      else imported += 1;
+      imported += 1;
     }
 
     const nextCursor = page.meta?.next_cursor ?? null;
@@ -472,7 +338,7 @@ export async function runOpenAlexJournalImport(options?: {
       await redis.set(CURSOR_KEY, "done");
       await redis.set(DONE_AT_KEY, String(Date.now()));
     }
-    if (sources.length > 0) revalidateContent("JOURNAL");
+    if (sources.length > 0) revalidateContent("JOURNAL", authorId);
 
     return {
       success: true,

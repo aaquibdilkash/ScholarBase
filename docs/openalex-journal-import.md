@@ -1,6 +1,6 @@
 # OpenAlex journal importer
 
-The staging importer is a bounded, resumable Coolify cron route:
+The importer is a bounded, resumable Coolify cron route:
 
 ```text
 GET /api/cron/import-openalex-journals?limit=25
@@ -15,91 +15,123 @@ fresh cursor scan for newly added or changed sources.
 
 Imported rows are marked `dataSource=OPENALEX` and are posted by the configured
 ScholarBase catalog user. They are deliberately normal visible journal posts:
-`isFrozen=false`, `isAnonymous=false`, the catalog user's `journalCount` is
-incremented for each new row, and each new row gets a real `PUBLISHED` activity
-entry. A batch does not fan out follower notifications. The existing embedding
-worker processes their semantic vectors separately.
+`isFrozen=false` and `isAnonymous=false`, and the catalog user's `journalCount`
+is incremented for each new row. Imported rows do not create user activity or
+follower notifications. The existing embedding worker processes their semantic
+vectors separately.
+When a batch contains source records, the importer also invalidates the
+catalog user's profile caches so the journal carousel and count refresh. This
+does not create or update any user activity entries.
 
-## Staging environment
+## App environment (set separately per deployment)
 
-Set these in the staging application and Coolify task:
+Set these in the staging and production application environments, using
+environment-specific values:
 
 ```env
-OPENALEX_IMPORT_AUTHOR_ID=<id of the staging ScholarBase catalog User row>
-OPENALEX_IMPORT_AUTHOR_EMAIL=<alternative; resolved against the staging User table>
+OPENALEX_IMPORT_AUTHOR_ID=<catalog account id in this environment>
+OPENALEX_IMPORT_AUTHOR_EMAIL=<alternative; resolved against this environment's User table>
 OPENALEX_API_KEY=<optional OpenAlex key>
-OPENALEX_MIN_LAST_PUBLICATION_YEAR=2024
-SCOPUS_ISSN_LOOKUP_URL_TEMPLATE=<approved endpoint containing {issn}>
-ABDC_ISSN_LOOKUP_URL_TEMPLATE=<approved endpoint containing {issn}>
-WOS_ISSN_LOOKUP_URL_TEMPLATE=<approved endpoint containing {issn}>
-CRON_SECRET=<same secret used by the app>
+CRON_SECRET=<this app's own cron secret>
 ```
 
-Use either the user ID or email, not a password. The ID is the database primary
-key of the existing staging user account; it is not a new database. The
-importer uses the app's existing `DATABASE_URL`, Upstash, and TLS configuration.
-Never point this task at production while piloting it.
+Use either the user ID or email, not a password. The catalog account must
+already exist in that environment's `User` table. Each target app uses its
+own configured `DATABASE_URL`, Upstash, and TLS settings when the route runs.
 
-The staging user should be a dedicated catalog identity such as
-`journals@scholarbase.app`. It must already exist in the staging `User` table.
-The importer does not sign in, store a password, or create that account. If the
-email form is used, the server resolves the email to its user ID before writing.
+Use a dedicated catalog identity such as `journals@scholarbase.app` in each
+environment. The importer does not sign in, store a password, or create that
+account. If the email form is used, the server resolves the email to its user ID
+before writing.
 
 ## Coolify task
 
-Start with every five minutes:
+For the first pilot, create a Coolify task using the command below and run it
+once. Pause or remove the task after the successful response so the pilot does
+not continue importing pages before the first batch is reviewed:
 
 ```bash
+set -eu
+: "${OPENALEX_IMPORT_APP_URL:?Set this to this task's app URL}"
+: "${CRON_SECRET:?Set this to this task's app CRON_SECRET}"
 curl --fail --silent --show-error \
-  -H "Authorization: Bearer $CRON_SECRET" \
-  "https://staging.example.com/api/cron/import-openalex-journals?limit=25"
+  -H "Authorization: Bearer ${CRON_SECRET}" \
+  "${OPENALEX_IMPORT_APP_URL%/}/api/cron/import-openalex-journals?limit=${OPENALEX_IMPORT_LIMIT:-5}"
 ```
 
-Keep `/api/cron/embed-content?limit=10` scheduled separately. The importer
-does not load the embedding model or block on vector generation.
+Set these as Coolify scheduled-task environment variables:
+
+| Variable | Staging task | Production task |
+|---|---|---|
+| `OPENALEX_IMPORT_APP_URL` | `http://scholarbase-staging-app:3000` | `http://scholarbase-production-app:3000` |
+| `CRON_SECRET` | The staging app's exact `CRON_SECRET` | The production app's exact `CRON_SECRET` |
+| `OPENALEX_IMPORT_LIMIT` | `5` for pilot | `5` for pilot |
+
+Use the **same command** in both task definitions; the environment variables
+choose the target and secret. Do not put secret values directly in the command.
+The internal URL must be reachable from the task container on Coolify's network.
+One invocation reads at most five source records with the pilot setting.
+
+The screenshots show the staging task disabled after repeated failures and the
+production task enabled. The enabled production task will write to production
+on its schedule. Disable production until the staging pilot succeeds. Use
+Coolify's **Execute Now** for a one-time pilot, then keep the recurring task
+disabled until you inspect the imported rows.
+
+Five minutes is not a technical requirement. The importer fetches one page per
+invocation and supports `limit=1` through `limit=100` (default 25). At one
+run/minute, that is at most 1,440 page requests/day: limit 5 can fetch up to
+7,200 sources/day; limit 25 up to 36,000/day; and limit 100 up to 144,000/day.
+OpenAlex currently reports approximately 183,000 journal sources with ISSNs,
+so idealized one-minute scan times are about 25 days at limit 5, 5 days at
+limit 25, or 1.3 days at limit 100. Actual import can take longer due to
+duplicates, invalid records, database writes, and failed requests. Keep the
+current five-minute cadence for the first pilot, then consider one minute
+after checking execution durations and OpenAlex responses (`* * * * *` in
+Coolify's cron field). A one-minute schedule is suitable only if each run
+normally completes within a minute; the Redis lock prevents overlapping runs
+while held, and a run that sees an active lock does not advance the cursor. Keep
+`/api/cron/embed-content?limit=10` scheduled separately. The importer does not
+load the embedding model or block on vector generation.
 
 ## Pilot checklist
 
 1. Deploy the migration to staging.
 2. Confirm the catalog user exists and configure either its ID or email.
-3. Run the route once with `limit=5` and inspect the JSON result.
+3. Configure the Coolify task environment and run the command once with
+   `limit=5`; inspect the JSON result before resuming any recurring schedule.
 4. Verify the rows have OpenAlex provenance, the catalog user as `authorId`,
-   `isFrozen=false`, `isAnonymous=false`, and visible journal activity.
-5. Confirm the embedding queue receives the rows and the embedding cron drains
-   it, so abstract matching can use the imported `about` text and vector.
-6. Increase to `limit=25` only after the pilot is clean.
+   `isFrozen=false`, `isAnonymous=false`, the incremented journal count, and
+   no user activity row.
+5. Sign in as the catalog user, edit an imported journal, then confirm the
+   scheduled refresh preserves its `about` text and index assessments.
+6. Confirm the embedding queue receives the rows and the embedding cron drains
+   it. Increase `OPENALEX_IMPORT_LIMIT` to `25` only after the pilot is clean.
+7. Only after staging is verified, use production's separate catalog account,
+   app URL, and secret for a small production pilot.
+
+If a run fails, open the task's **Executions** tab and inspect the HTTP status
+and response body. `401` means the task's `CRON_SECRET` does not match the
+target app. `503` indicates the importer lock/Redis is unavailable. `500` can
+mean the app's catalog account is not configured or an OpenAlex request failed.
+Do not repeatedly enable a failing five-minute task; correct the failing
+environment value first.
 
 ## What is written to `Journal`
 
-The importer keeps the complete catalog record in the existing `Journal` table;
-it does not add a second journal database. It writes the normalized title,
-ISSN-L, publisher, homepage, subject area, and an `about` description. The
-description is fetched from the journal homepage when possible, using the
-page's meta description, aims-and-scope text, or title. If that fetch is not
-usable, a bounded fallback is built from OpenAlex topics and publisher. The
-source URL and fetch time are stored in `aboutSourceUrl` and `aboutFetchedAt`.
+The importer keeps the catalog record in the existing `Journal` table; it does
+not add a second journal database. It writes the normalized title, ISSN-L,
+publisher, homepage URL, subject area, OpenAlex topics, publication years,
+works/citation counts, h-index, and OpenAlex listing flags. OpenAlex is the
+only external service requested by this job. It stores the homepage URL but
+does not visit that website. New rows leave `about` empty for later editing.
 
 OpenAlex provenance and metrics include the source ID, update date, publication
 years, works count, cited-by count, h-index, two-year mean citedness, core and
 DOAJ flags, topics, and listing labels. These fields are available for the
 journal list and for future ranking/filtering.
 
-The existing index fields are also populated in the same row:
-
-| Field | Meaning |
-|---|---|
-| `scopusIndexStatus` | Result of the configured Scopus ISSN lookup |
-| `abdcIndexStatus` | Result of the configured ABDC ISSN lookup |
-| `wosIndexStatus` | Result of the configured Web of Science ISSN lookup |
-| `*CheckedAt` | Time that the lookup was attempted |
-| `*SourceUrl` | Endpoint used for the lookup |
-
-Without a configured approved endpoint the status is `UNAVAILABLE`. A response
-is marked `VERIFIED` or `NOT_FOUND` only when it explicitly returns
-`{"indexed":true|false}` or `{"found":true|false}`. A successful HTTP response
-without that explicit boolean remains `UNKNOWN`; OpenAlex's `is_core`, DOAJ,
-or `listed_in` values are never treated as Scopus, ABDC, or Web of Science
-proof.
+The schema has manual index-status fields, but this importer does not look them up or change them. New rows keep their default status, and existing curated statuses are preserved. OpenAlex flags such as `is_core`, DOAJ, and `listed_in` do not verify Scopus, Web of Science, or ABDC indexing.
 
 ## Batch and safety behavior
 
@@ -109,14 +141,17 @@ proof.
   lock, preventing overlapping scheduled runs.
 - OpenAlex source IDs are unique and the ISSN check avoids duplicate journals.
 - New rows are imported; existing OpenAlex rows are refreshed on later scans.
-- Homepage and index lookups have timeouts and SSRF-safe URL validation.
-- After a full scan, the importer waits 24 hours before rescanning for changes.
+- On refresh, only OpenAlex-owned fields are changed: title, ISSN-L, publisher,
+  homepage, subject area, and OpenAlex metadata/metrics. The catalog account,
+  visibility, `about` text, manual journal metrics, and index assessments are
+  preserved so ScholarBase can curate records between source scans.
+- The source-authoritative fields above can replace edits to those same fields
+  on refresh; keep editorial scope copy and manual rankings in the preserved
+  fields instead.
+- No journal-homepage or third-party index lookups are performed.
+- After a full scan, the importer waits 24 hours before starting another
+  complete cursor scan; it does not currently request only changed sources.
 - Journal embeddings remain a separate background job and are not generated in
   the import request.
 
-OpenAlex metadata is source metadata, not a quality or indexing guarantee.
-`openAlexListedIn`, `openAlexIsCore`, and `openAlexDoajListed` must not be
-treated as Scopus, Web of Science, or ABDC accreditation. Each external
-endpoint must return an explicit JSON `{ "indexed": true|false }` or
-`{ "found": true|false }`; otherwise the corresponding status remains
-`UNKNOWN` or `UNAVAILABLE`.
+OpenAlex metadata is source metadata, not a quality or indexing guarantee. `openAlexListedIn`, `openAlexIsCore`, and `openAlexDoajListed` must not be treated as Scopus, Web of Science, or ABDC accreditation.

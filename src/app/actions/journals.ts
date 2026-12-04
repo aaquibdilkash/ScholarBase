@@ -224,14 +224,11 @@ export async function updateJournal(formData: FormData, journalId: string) {
 
   const journal = await prisma.journal.findUnique({
     where: { id: journalId },
-    select: { authorId: true, isAnonymous: true, dataSource: true },
+    select: { authorId: true, isAnonymous: true },
   });
 
   if (!journal) {
     throw new Error("Journal not found.");
-  }
-  if (journal.dataSource === "OPENALEX") {
-    throw new Error("OpenAlex journals are maintained by the catalog importer.");
   }
   if (!(await isAuthorizedOrAdmin(journal.authorId, user.id))) {
     throw new Error("Not authorized to edit this journal.");
