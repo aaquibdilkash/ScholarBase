@@ -131,7 +131,28 @@ describe("OpenAlex journal import helpers", () => {
       del: async (key: string) => Number(values.delete(key)),
     };
 
-    const result = await runOpenAlexJournalImport({ limit: 5, redis });
+    const result = await runOpenAlexJournalImport({
+      limit: 5,
+      redis,
+      sourceIndex: new Map([
+        [
+          "20493630",
+          {
+            doajListed: true,
+            aimsScopeUrl: "https://journal.example/aims",
+            scopusStatus: "VERIFIED",
+            scopusSourceUrl: "https://www.scopus.com/sourceid/123",
+            scopusDataVersion: "Oct 2026",
+            abdcRanking: "A_STAR",
+            abdcYear: 2025,
+            sjrScore: 2.4,
+            sjrQuartile: "Q1",
+            sjrYear: 2025,
+            sjrSourceUrl: "https://www.scimagojr.com/journalsearch.php?q=123&tip=sid",
+          },
+        ],
+      ]),
+    });
 
     expect(result).toMatchObject({ success: true, fetched: 1, imported: 1 });
     expect(fetchMock).toHaveBeenCalledTimes(1);
@@ -140,11 +161,23 @@ describe("OpenAlex journal import helpers", () => {
       title: "A Journal",
       website: "https://journal.example/",
       authorId: "catalog-user",
+      openAlexDoajListed: true,
+      aboutSourceUrl: "https://journal.example/aims",
+      scopusIndexStatus: "VERIFIED",
+      scopusDataVersion: "Oct 2026",
+      abdcRanking: "A_STAR",
+      abdcYear: 2025,
+      sjrScore: 2.4,
+      sjrQuartile: "Q1",
+      sjrYear: 2025,
     });
     expect(fakeDb.rows("user")[0].journalCount).toBe(1);
     expect(fakeDb.rows("userActivity")).toHaveLength(0);
     expect(fakeDb.rows("journal")[0]).not.toHaveProperty("about");
-    expect(fakeDb.rows("journal")[0]).not.toHaveProperty("aboutSourceUrl");
+    expect(fakeDb.rows("journal")[0]).toHaveProperty(
+      "aboutSourceUrl",
+      "https://journal.example/aims",
+    );
     expect(revalidateContent).toHaveBeenCalledWith("JOURNAL", "catalog-user");
   });
 });

@@ -10,8 +10,9 @@ Authorization: Bearer $CRON_SECRET
 Each run reads one OpenAlex cursor page, imports at most 100 accepted sources,
 and stores the next cursor in Upstash Redis. Re-running a page is safe because
 the OpenAlex source ID is unique. A Redis lock prevents overlapping Coolify
-tasks. After reaching the end, the importer waits 24 hours before starting a
-fresh cursor scan for newly added or changed sources.
+tasks. Existing OpenAlex rows are also enriched in batches of up to 100 from
+the bundled ISSN crosswalk. After reaching the end, the importer waits 24 hours
+before starting a fresh cursor scan.
 
 Imported rows are marked `dataSource=OPENALEX` and are posted by the configured
 ScholarBase catalog user. They are deliberately normal visible journal posts:
@@ -32,6 +33,7 @@ environment-specific values:
 OPENALEX_IMPORT_AUTHOR_ID=<catalog account id in this environment>
 OPENALEX_IMPORT_AUTHOR_EMAIL=<alternative; resolved against this environment's User table>
 OPENALEX_API_KEY=<optional OpenAlex key>
+GEMINI_API_KEY=<server-side key for the separate About summary task>
 CRON_SECRET=<this app's own cron secret>
 ```
 
@@ -43,6 +45,23 @@ Use a dedicated catalog identity such as `journals@scholarbase.app` in each
 environment. The importer does not sign in, store a password, or create that
 account. If the email form is used, the server resolves the email to its user ID
 before writing.
+
+The four downloaded data files must be committed under `data/` before building
+the Docker image. Next.js includes them in the standalone image for the
+OpenAlex import route. The current expected file patterns are:
+
+```text
+data/ABDC-JQL-*.xlsx
+data/doaj_journalcsv_*.csv
+data/ext_list_*.xlsx
+data/scimagojr*.csv
+```
+
+The importer streams the large Scopus workbook and builds an ISSN-keyed index
+once per Node process. It does not reparse the spreadsheets on every cron call.
+Replacing a source file requires a new deployment so each app process reloads
+the crosswalk. The source editions in the current data directory are ABDC 2025,
+DOAJ export dated 2026-11-04, Scopus October 2026, and SCImago 2025.
 
 ## Coolify task
 
@@ -123,15 +142,70 @@ The importer keeps the catalog record in the existing `Journal` table; it does
 not add a second journal database. It writes the normalized title, ISSN-L,
 publisher, homepage URL, subject area, OpenAlex topics, publication years,
 works/citation counts, h-index, and OpenAlex listing flags. OpenAlex is the
-only external service requested by this job. It stores the homepage URL but
-does not visit that website. New rows leave `about` empty for later editing.
+only network service called by this importer. It stores the homepage URL but
+does not visit that website.
 
 OpenAlex provenance and metrics include the source ID, update date, publication
 years, works count, cited-by count, h-index, two-year mean citedness, core and
-DOAJ flags, topics, and listing labels. These fields are available for the
-journal list and for future ranking/filtering.
+DOAJ flags, topics, and listing labels. These are distinct from proprietary
+Impact Factor and CiteScore values.
 
-The schema has manual index-status fields, but this importer does not look them up or change them. New rows keep their default status, and existing curated statuses are preserved. OpenAlex flags such as `is_core`, DOAJ, and `listed_in` do not verify Scopus, Web of Science, or ABDC indexing.
+The bundled source files are matched by normalized linking, print, and
+electronic ISSNs—not title alone:
+
+- DOAJ membership and its aims/scope URL are imported. DOAJ subjects fill an
+  otherwise empty subject area. The URL is retained as provenance; its page is
+  not fetched by the importer.
+- Active Scopus journal records set Scopus coverage to `VERIFIED`; inactive
+  records set it to `STALE` (formerly covered). The monthly source-list version
+  and record URL are retained. The workbook has no CiteScore or Scopus quartile
+  values, so those fields remain unset.
+- ABDC ratings map to the existing A*/A/B/C field and retain the list year.
+- SCImago SJR score and best quartile map to the SJR fields and retain the
+  reporting year and record URL.
+- No WoS Master Journal List or JCR data file is currently part of this import.
+  Web of Science status, Impact Factor, and CiteScore remain unset.
+
+External metadata fills empty/default fields on new or previously imported
+OpenAlex records; it does not overwrite existing curated metrics, scope text,
+or index assessments. The source-data marker lets the regular importer advance
+through existing rows in bounded batches without rescanning the files or
+reapplying overrides. Metric years and source URLs are stored alongside the
+values.
+
+## Gemini About summaries
+
+The separate protected route
+`GET /api/cron/generate-journal-about?limit=5` uses Gemini with Google Search
+grounding to draft a short scope summary for OpenAlex journals that do not yet
+have About text. It searches for an official journal or publisher page,
+requires the selected source URL to appear in Gemini's grounding citations, and
+skips the record if no suitable cited source is returned.
+
+Each eligible journal can trigger a paid or quota-limited Gemini request.
+The worker processes at most 10 per call (default 5), sequentially, and has its
+own Redis lock. Do not schedule it until staging confirms the summaries,
+citations, API quota, and cost are acceptable. A schedule of one call per
+minute at `limit=5` could request up to 7,200 summaries per day. Generated text
+is labeled AI-generated in the journal UI and stores the source URL, model, and
+generation timestamp. A catalog account can edit it later.
+
+To run a small one-time staging pilot, use the app URL and the staging app's
+`CRON_SECRET` as Coolify task environment variables, then call:
+
+```bash
+set -eu
+: "${OPENALEX_IMPORT_APP_URL:?Set this to the staging app URL}"
+: "${CRON_SECRET:?Set this to the staging app's CRON_SECRET}"
+curl --fail --silent --show-error \
+  -H "Authorization: Bearer ${CRON_SECRET}" \
+  "${OPENALEX_IMPORT_APP_URL%/}/api/cron/generate-journal-about?limit=5"
+```
+
+Inspect the result and generated journal pages before setting a recurring
+schedule. This worker has its own cursor-free selection and skips records once
+they have been generated or marked unavailable; a later run continues with the
+next eligible journals.
 
 ## Batch and safety behavior
 
@@ -145,10 +219,9 @@ The schema has manual index-status fields, but this importer does not look them 
   homepage, subject area, and OpenAlex metadata/metrics. The catalog account,
   visibility, `about` text, manual journal metrics, and index assessments are
   preserved so ScholarBase can curate records between source scans.
-- The source-authoritative fields above can replace edits to those same fields
-  on refresh; keep editorial scope copy and manual rankings in the preserved
-  fields instead.
-- No journal-homepage or third-party index lookups are performed.
+- The source-authoritative fields above only fill empty/default fields on
+  refresh; manually curated values remain untouched.
+- The OpenAlex import makes no journal-homepage or index-service requests.
 - After a full scan, the importer waits 24 hours before starting another
   complete cursor scan; it does not currently request only changed sources.
 - Journal embeddings remain a separate background job and are not generated in

@@ -1946,14 +1946,21 @@ model Journal {
   openAlexDoajListed           Boolean?
   openAlexTopics               Json?
   openAlexListedIn             Json?
+  sourceDataCheckedAt          DateTime?
   aboutSourceUrl               String?
   aboutFetchedAt               DateTime?
+  aboutGeneratedAt             DateTime?
+  aboutGenerationModel         String?
   scopusIndexStatus            JournalIndexStatus @default(UNKNOWN)
   scopusCheckedAt              DateTime?
   scopusSourceUrl              String?
+  scopusDataVersion            String?
   abdcIndexStatus              JournalIndexStatus @default(UNKNOWN)
   abdcCheckedAt                DateTime?
   abdcSourceUrl                String?
+  abdcYear                     Int?
+  sjrYear                      Int?
+  sjrSourceUrl                 String?
   wosIndexStatus               JournalIndexStatus @default(UNKNOWN)
   wosCheckedAt                 DateTime?
   wosSourceUrl                 String?
@@ -1989,6 +1996,7 @@ model Journal {
   @@index([createdAt(sort: Desc)])
   @@index([authorId, createdAt(sort: Desc)])
   @@index([trendingScore(sort: Desc)])
+  @@index([dataSource, isDeleted, sourceDataCheckedAt, createdAt(sort: Asc)])
 }
 
 model JournalVote {

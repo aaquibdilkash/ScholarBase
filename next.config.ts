@@ -49,6 +49,7 @@ const nextConfig: NextConfig = {
       "./node_modules/onnxruntime-common/**/*",
       `./node_modules/onnxruntime-node/bin/napi-v6/${onnxRuntimePlatform}/**/*`,
     ],
+    "/api/cron/import-openalex-journals": ["./data/**/*"],
   },
   // Model files are downloaded at runtime into EMBEDDING_CACHE_DIR. A local
   // developer cache under node_modules must not leak into the image or make

@@ -204,6 +204,11 @@ export function JournalCard({
               ISSN: {journal.issn}
             </span>
           )}
+          {journal.openAlexDoajListed && (
+            <span className="rounded-full bg-teal-50 px-2.5 py-1 text-xs font-medium text-teal-700 dark:bg-teal-500/10 dark:text-teal-300">
+              DOAJ listed
+            </span>
+          )}
           {journal.impactFactor && (
             <span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-700 dark:bg-amber-500/10 dark:text-amber-300">
               IF: {journal.impactFactor}
@@ -214,9 +219,20 @@ export function JournalCard({
               Scopus: {journal.scopusQuartile}
             </span>
           )}
+          {journal.scopusIndexStatus === "VERIFIED" && (
+            <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300">
+              Scopus indexed
+            </span>
+          )}
+          {journal.scopusIndexStatus === "STALE" && (
+            <span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-700 dark:bg-amber-500/10 dark:text-amber-300">
+              Formerly covered by Scopus
+            </span>
+          )}
           {journal.abdcRanking && journal.abdcRanking !== "NONE" && (
             <span className="rounded-full bg-purple-50 px-2.5 py-1 text-xs font-medium text-purple-700 dark:bg-purple-500/10 dark:text-purple-300">
               ABDC: {journal.abdcRanking.replace("_STAR", "*")}
+              {journal.abdcYear ? ` (${journal.abdcYear})` : ""}
             </span>
           )}
           {journal.wosIndex && journal.wosIndex !== "NONE" && (
@@ -232,11 +248,13 @@ export function JournalCard({
           {journal.sjrQuartile && journal.sjrQuartile !== "NONE" && (
             <span className="rounded-full bg-orange-50 px-2.5 py-1 text-xs font-medium text-orange-700">
               SJR Q: {journal.sjrQuartile}
+              {journal.sjrYear ? ` (${journal.sjrYear})` : ""}
             </span>
           )}
           {journal.sjrScore != null && (
             <span className="rounded-full bg-orange-50 px-2.5 py-1 text-xs font-medium text-orange-700">
               SJR: {journal.sjrScore}
+              {journal.sjrYear ? ` (${journal.sjrYear})` : ""}
             </span>
           )}
           {journal.citeScore != null && (
@@ -250,6 +268,11 @@ export function JournalCard({
           content={journal.about}
           className="text-sm leading-relaxed text-slate-600 dark:text-slate-300"
         />
+        {journal.aboutGeneratedAt && (
+          <p className="mt-1 text-xs text-slate-500">
+            AI-generated summary; verify with the source
+          </p>
+        )}
 
         {ratingSummary ?? (
           <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 p-3 text-center text-sm text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400">

@@ -295,6 +295,16 @@ const JournalDetailPage = async ({
             <p className="mt-1 break-words text-sm font-semibold text-rose-800 [overflow-wrap:anywhere]">{j.issn}</p>
           </div>
         )}
+        {j.openAlexDoajListed && (
+          <div className="metric-card bg-teal-50">
+            <p className="text-xs font-medium uppercase tracking-wider text-teal-500">
+              DOAJ
+            </p>
+            <p className="mt-1 text-sm font-semibold text-teal-800">
+              Listed
+            </p>
+          </div>
+        )}
         {j.impactFactor && (
           <div className="metric-card bg-amber-50">
             <p className="text-xs text-amber-500 font-medium uppercase tracking-wider">
@@ -315,6 +325,21 @@ const JournalDetailPage = async ({
             </p>
           </div>
         )}
+        {j.scopusIndexStatus !== "UNKNOWN" && (
+          <div className="metric-card bg-emerald-50">
+            <p className="text-xs font-medium uppercase tracking-wider text-emerald-500">
+              Scopus Coverage
+            </p>
+            <p className="mt-1 text-sm font-semibold text-emerald-800">
+              {j.scopusIndexStatus === "VERIFIED"
+                ? "Active"
+                : j.scopusIndexStatus === "STALE"
+                  ? "Discontinued"
+                  : j.scopusIndexStatus}
+              {j.scopusDataVersion ? ` (${j.scopusDataVersion})` : ""}
+            </p>
+          </div>
+        )}
         {j.abdcRanking && j.abdcRanking !== "NONE" && (
           <div className="metric-card bg-purple-50">
             <p className="text-xs text-purple-500 font-medium uppercase tracking-wider">
@@ -322,6 +347,7 @@ const JournalDetailPage = async ({
             </p>
             <p className="text-sm font-semibold text-purple-800 mt-1">
               {j.abdcRanking.replace("_STAR", "*")}
+              {j.abdcYear ? ` (${j.abdcYear})` : ""}
             </p>
           </div>
         )}
@@ -352,6 +378,7 @@ const JournalDetailPage = async ({
             </p>
             <p className="text-sm font-semibold text-orange-800 mt-1">
               {j.sjrQuartile}
+              {j.sjrYear ? ` (${j.sjrYear})` : ""}
             </p>
           </div>
         )}
@@ -362,6 +389,7 @@ const JournalDetailPage = async ({
             </p>
             <p className="text-sm font-semibold text-orange-800 mt-1">
               {j.sjrScore}
+              {j.sjrYear ? ` (${j.sjrYear})` : ""}
             </p>
           </div>
         )}
@@ -379,10 +407,25 @@ const JournalDetailPage = async ({
 
       {j.about && (
         <div className="mt-4 sm:mt-6">
-          <h3 className="text-base sm:text-lg font-semibold text-slate-950 mb-1.5 sm:mb-2">
-            About
-          </h3>
+          <div className="mb-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 sm:mb-2">
+            <h3 className="text-base font-semibold text-slate-950 sm:text-lg">
+              About
+            </h3>
+            {j.aboutGeneratedAt && (
+              <span className="text-xs text-slate-500">
+                AI-generated summary; verify with the source
+              </span>
+            )}
+          </div>
           <RichContent content={j.about} />
+          {j.aboutGeneratedAt && j.aboutSourceUrl && (
+            <SafeExternalLink
+              url={j.aboutSourceUrl}
+              className="mt-2 inline-flex text-xs font-medium text-blue-600 underline dark:text-blue-400"
+            >
+              Summary source
+            </SafeExternalLink>
+          )}
         </div>
       )}
 

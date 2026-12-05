@@ -4,8 +4,17 @@ import { Redis } from "@upstash/redis";
 import type { Prisma } from "@prisma/client";
 
 import prisma from "@/lib/db";
+import { normalizeIssn } from "@/lib/journal-identifiers";
+import { journalSourceFieldPatch } from "@/lib/openalex/journal-enrichment";
+import {
+  findJournalSourceData,
+  getJournalSourceIndex,
+  type JournalSourceIndex,
+} from "@/lib/openalex/journal-source-data";
 import { revalidateContent } from "@/lib/tri-split/modules/registry";
 import { validateExternalUrl } from "@/lib/external-url";
+
+export { normalizeIssn } from "@/lib/journal-identifiers";
 
 const CURSOR_KEY = "openalex:journals:cursor";
 const DONE_AT_KEY = "openalex:journals:done-at";
@@ -26,6 +35,7 @@ type OpenAlexSource = {
   id: string;
   display_name?: string | null;
   issn_l?: string | null;
+  issn?: string[] | null;
   homepage_url?: string | null;
   host_organization_name?: string | null;
   works_count?: number | null;
@@ -55,6 +65,7 @@ export type JournalImportResult = {
   imported: number;
   updated: number;
   skipped: number;
+  sourceEnriched: number;
   nextCursor: string | null;
   complete: boolean;
 };
@@ -64,22 +75,6 @@ type RedisLike = Pick<Redis, "get" | "set" | "del">;
 export function clampImportLimit(value: number | undefined): number {
   if (!value || !Number.isFinite(value)) return DEFAULT_LIMIT;
   return Math.min(MAX_LIMIT, Math.max(1, Math.floor(value)));
-}
-
-export function normalizeIssn(value: string | null | undefined): string | null {
-  const clean = (value ?? "").replace(/[^0-9X]/gi, "").toUpperCase();
-  if (clean.length !== 8) return null;
-
-  let sum = 0;
-  for (let index = 0; index < 7; index += 1) {
-    const digit = Number(clean[index]);
-    if (!Number.isInteger(digit)) return null;
-    sum += digit * (8 - index);
-  }
-
-  const remainder = (11 - (sum % 11)) % 11;
-  const expected = remainder === 10 ? "X" : String(remainder);
-  return clean[7] === expected ? clean : null;
 }
 
 export function acceptedSource(source: OpenAlexSource): boolean {
@@ -164,14 +159,88 @@ export function openAlexRefreshData(source: OpenAlexSource) {
   };
 }
 
-function journalData(source: OpenAlexSource, authorId: string) {
+function journalData(
+  source: OpenAlexSource,
+  authorId: string,
+  sourceIndex: JournalSourceIndex,
+) {
   const fields = openAlexFields(source);
+  const sourceData = findJournalSourceData(sourceIndex, [
+    source.issn_l,
+    ...(source.issn ?? []),
+  ]);
+  const sourcePatch = journalSourceFieldPatch(sourceData, {
+    openAlexDoajListed: fields.openAlexDoajListed,
+    aboutSourceUrl: null,
+    subjectArea: fields.subjectArea,
+    scopusIndexStatus: "UNKNOWN",
+    abdcIndexStatus: "UNKNOWN",
+    sjrScore: null,
+    sjrQuartile: "NONE",
+  });
 
   return {
     ...fields,
+    ...sourcePatch,
+    sourceDataCheckedAt: new Date(),
     authorId,
     isFrozen: false,
     isAnonymous: false,
+  };
+}
+
+async function enrichExistingJournals(sourceIndex: JournalSourceIndex): Promise<{
+  count: number;
+  authorIds: string[];
+}> {
+  const journals = await prisma.journal.findMany({
+    where: {
+      dataSource: "OPENALEX",
+      isDeleted: false,
+      sourceDataCheckedAt: null,
+    },
+    select: {
+      id: true,
+      issn: true,
+      authorId: true,
+      openAlexDoajListed: true,
+      aboutSourceUrl: true,
+      subjectArea: true,
+      scopusIndexStatus: true,
+      abdcIndexStatus: true,
+      sjrScore: true,
+      sjrQuartile: true,
+    },
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    take: 100,
+  });
+
+  const checkedAt = new Date();
+  const authorIds = new Set<string>();
+  let count = 0;
+  for (const journal of journals) {
+    const sourceData = findJournalSourceData(sourceIndex, [journal.issn]);
+    const sourcePatch = journalSourceFieldPatch(
+      sourceData,
+      journal,
+      checkedAt,
+    );
+    await prisma.journal.update({
+      where: { id: journal.id },
+      data: {
+        ...sourcePatch,
+        sourceDataCheckedAt: checkedAt,
+      },
+    });
+    if (Object.keys(sourcePatch).length > 0) {
+      count += 1;
+      authorIds.add(journal.authorId);
+    }
+  }
+
+  return {
+    count,
+    authorIds: [...authorIds],
   };
 }
 
@@ -197,6 +266,7 @@ async function fetchPage(cursor: string, limit: number): Promise<OpenAlexPage> {
       "id",
       "display_name",
       "issn_l",
+      "issn",
       "homepage_url",
       "host_organization_name",
       "works_count",
@@ -228,6 +298,7 @@ async function fetchPage(cursor: string, limit: number): Promise<OpenAlexPage> {
 export async function runOpenAlexJournalImport(options?: {
   limit?: number;
   redis?: RedisLike;
+  sourceIndex?: JournalSourceIndex;
 }): Promise<JournalImportResult | { success: false; reason: "locked" | "redis_unavailable" }> {
   let redis: RedisLike;
   try {
@@ -261,15 +332,17 @@ export async function runOpenAlexJournalImport(options?: {
           imported: 0,
           updated: 0,
           skipped: 0,
+          sourceEnriched: 0,
           nextCursor: null,
           complete: true,
         };
       }
       await redis.set(CURSOR_KEY, "*");
     }
-
     const page = await fetchPage(cursor, limit);
     const sources = page.results ?? [];
+    const sourceIndex =
+      options?.sourceIndex ?? (await getJournalSourceIndex());
     let authorId = process.env.OPENALEX_IMPORT_AUTHOR_ID;
     if (!authorId && process.env.OPENALEX_IMPORT_AUTHOR_EMAIL) {
       const author = await prisma.user.findUnique({
@@ -280,6 +353,7 @@ export async function runOpenAlexJournalImport(options?: {
     }
     if (!authorId) throw new Error("OPENALEX_IMPORT_AUTHOR_ID is not configured");
 
+    const sourceBackfill = await enrichExistingJournals(sourceIndex);
     let imported = 0;
     let updated = 0;
     let skipped = 0;
@@ -291,15 +365,34 @@ export async function runOpenAlexJournalImport(options?: {
       }
 
       const refreshData = openAlexRefreshData(source);
+      const sourceData = findJournalSourceData(sourceIndex, [
+        source.issn_l,
+        ...(source.issn ?? []),
+      ]);
       const existing = await prisma.journal.findUnique({
         where: { openAlexId: source.id },
-        select: { id: true },
+        select: {
+          id: true,
+          openAlexDoajListed: true,
+          aboutSourceUrl: true,
+          subjectArea: true,
+          scopusIndexStatus: true,
+          scopusCheckedAt: true,
+          abdcIndexStatus: true,
+          abdcCheckedAt: true,
+          sjrScore: true,
+          sjrQuartile: true,
+        },
       });
 
       if (existing) {
         await prisma.journal.update({
           where: { openAlexId: source.id },
-          data: refreshData,
+          data: {
+            ...refreshData,
+            ...journalSourceFieldPatch(sourceData, existing),
+            sourceDataCheckedAt: new Date(),
+          },
         });
         updated += 1;
         continue;
@@ -317,7 +410,7 @@ export async function runOpenAlexJournalImport(options?: {
         continue;
       }
 
-      const data = journalData(source, authorId);
+      const data = journalData(source, authorId, sourceIndex);
       await prisma.$transaction(async (tx) => {
         await tx.journal.create({ data });
 
@@ -338,7 +431,13 @@ export async function runOpenAlexJournalImport(options?: {
       await redis.set(CURSOR_KEY, "done");
       await redis.set(DONE_AT_KEY, String(Date.now()));
     }
-    if (sources.length > 0) revalidateContent("JOURNAL", authorId);
+    if (sources.length > 0 || sourceBackfill.count > 0) {
+      revalidateContent(
+        "JOURNAL",
+        authorId,
+        ...sourceBackfill.authorIds,
+      );
+    }
 
     return {
       success: true,
@@ -346,6 +445,7 @@ export async function runOpenAlexJournalImport(options?: {
       imported,
       updated,
       skipped,
+      sourceEnriched: sourceBackfill.count,
       nextCursor,
       complete: !nextCursor,
     };
