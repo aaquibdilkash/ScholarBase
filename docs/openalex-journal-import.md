@@ -188,6 +188,10 @@ grounding to draft a short scope summary for OpenAlex journals that do not yet
 have About text. It searches for an official journal or publisher page,
 requires the selected source URL to appear in Gemini's grounding citations, and
 skips the record if no suitable cited source is returned.
+The worker currently calls `gemini-3.5-flash-lite` through the Gemini
+`generateContent` API. Google lists Search grounding for this model, but
+grounded Search requests require an eligible paid API tier; check the Gemini
+API project's billing and quota before scheduling repeated runs.
 
 Each eligible journal can trigger a paid or quota-limited Gemini request.
 The worker processes at most 2 per call (default 1), sequentially, and has its

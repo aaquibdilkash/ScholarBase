@@ -148,7 +148,7 @@ async function* readDelimitedRows(
 }
 
 function numberValue(value: string): number | undefined {
-  const parsed = Number(value.replace(/,/g, "").trim());
+  const parsed = Number(value.trim().replace(",", "."));
   return Number.isFinite(parsed) ? parsed : undefined;
 }
 

@@ -12,6 +12,7 @@ describe("journal source enrichment", () => {
     const index = await getJournalSourceIndex();
     expect(index.size).toBeGreaterThan(20_000);
     expect([...index.values()].some((record) => record.scopusStatus)).toBe(true);
+    expect(index.get("28129709")?.sjrScore).toBe(0.437);
   }, 120_000);
 
   it("matches external records by normalized ISSN and prefers active Scopus status", () => {
@@ -79,6 +80,7 @@ describe("journal source enrichment", () => {
         abdcIndexStatus: "VERIFIED",
         sjrScore: 8.1,
         sjrQuartile: "Q2",
+        sjrSourceUrl: null,
       }),
     ).not.toMatchObject({
       aboutSourceUrl: "https://journal.example/aims",
@@ -87,6 +89,23 @@ describe("journal source enrichment", () => {
       abdcRanking: "A_STAR",
       sjrScore: 2.4,
       sjrQuartile: "Q1",
+    });
+
+    expect(
+      journalSourceFieldPatch(sourceData, {
+        openAlexDoajListed: true,
+        aboutSourceUrl: null,
+        subjectArea: "Health Sciences",
+        scopusIndexStatus: "VERIFIED",
+        abdcIndexStatus: "VERIFIED",
+        sjrScore: 1301,
+        sjrQuartile: "Q1",
+        sjrSourceUrl:
+          "https://www.scimagojr.com/journalsearch.php?q=20250&tip=sid",
+      }),
+    ).toMatchObject({
+      sjrScore: 2.4,
+      sjrYear: 2025,
     });
   });
 });

@@ -179,6 +179,7 @@ function journalData(
     abdcIndexStatus: "UNKNOWN",
     sjrScore: null,
     sjrQuartile: "NONE",
+    sjrSourceUrl: null,
   });
 
   return {
@@ -195,11 +196,15 @@ async function enrichExistingJournals(sourceIndex: JournalSourceIndex): Promise<
   count: number;
   authorIds: string[];
 }> {
-  const journals = await prisma.journal.findMany({
+  const baseWhere = {
+    dataSource: "OPENALEX" as const,
+    isDeleted: false,
+  };
+  const repairCandidates = await prisma.journal.findMany({
     where: {
-      dataSource: "OPENALEX",
-      isDeleted: false,
-      sourceDataCheckedAt: null,
+      ...baseWhere,
+      sjrScore: { gt: 100 },
+      sjrSourceUrl: { startsWith: "https://www.scimagojr.com/" },
     },
     select: {
       id: true,
@@ -212,10 +217,40 @@ async function enrichExistingJournals(sourceIndex: JournalSourceIndex): Promise<
       abdcIndexStatus: true,
       sjrScore: true,
       sjrQuartile: true,
+      sjrSourceUrl: true,
     },
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],
     take: SOURCE_BACKFILL_LIMIT,
   });
+  const pendingLimit = SOURCE_BACKFILL_LIMIT - repairCandidates.length;
+  const pendingJournals =
+    pendingLimit > 0
+      ? await prisma.journal.findMany({
+          where: {
+            ...baseWhere,
+            sourceDataCheckedAt: null,
+            ...(repairCandidates.length > 0
+              ? { id: { notIn: repairCandidates.map((journal) => journal.id) } }
+              : {}),
+          },
+          select: {
+            id: true,
+            issn: true,
+            authorId: true,
+            openAlexDoajListed: true,
+            aboutSourceUrl: true,
+            subjectArea: true,
+            scopusIndexStatus: true,
+            abdcIndexStatus: true,
+            sjrScore: true,
+            sjrQuartile: true,
+            sjrSourceUrl: true,
+          },
+          orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+          take: pendingLimit,
+        })
+      : [];
+  const journals = [...repairCandidates, ...pendingJournals];
 
   const checkedAt = new Date();
   const authorIds = new Set<string>();
@@ -395,6 +430,7 @@ export async function runOpenAlexJournalImport(options?: {
           abdcCheckedAt: true,
           sjrScore: true,
           sjrQuartile: true,
+          sjrSourceUrl: true,
         },
       });
 

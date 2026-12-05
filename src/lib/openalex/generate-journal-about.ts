@@ -6,7 +6,7 @@ import { MAX_JOURNAL_DESCRIPTION } from "@/lib/constants";
 import prisma from "@/lib/db";
 import { revalidateContent } from "@/lib/tri-split/modules/registry";
 
-const GEMINI_MODEL = "gemini-2.5-flash";
+const GEMINI_MODEL = "gemini-3.5-flash-lite";
 const LOCK_KEY = "openalex:journals:about-lock";
 const LOCK_TTL_MS = 10 * 60 * 1_000;
 const DEFAULT_LIMIT = 1;

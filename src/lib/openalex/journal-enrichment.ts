@@ -10,6 +10,7 @@ export type ExistingJournalSourceFields = {
   abdcIndexStatus: string;
   sjrScore: number | null;
   sjrQuartile: string;
+  sjrSourceUrl: string | null;
 };
 
 type JournalSourcePatch = Pick<
@@ -73,6 +74,16 @@ export function journalSourceFieldPatch(
     patch.abdcYear = sourceData.abdcYear;
   }
   if (sourceData.sjrScore !== undefined && existing?.sjrScore == null) {
+    patch.sjrScore = sourceData.sjrScore;
+    patch.sjrYear = sourceData.sjrYear;
+    patch.sjrSourceUrl = sourceData.sjrSourceUrl;
+  } else if (
+    sourceData.sjrScore !== undefined &&
+    existing?.sjrScore !== null &&
+    existing?.sjrScore !== undefined &&
+    existing.sjrScore > 100 &&
+    existing.sjrSourceUrl?.startsWith("https://www.scimagojr.com/")
+  ) {
     patch.sjrScore = sourceData.sjrScore;
     patch.sjrYear = sourceData.sjrYear;
     patch.sjrSourceUrl = sourceData.sjrSourceUrl;
