@@ -1997,6 +1997,7 @@ model Journal {
   @@index([authorId, createdAt(sort: Desc)])
   @@index([trendingScore(sort: Desc)])
   @@index([dataSource, isDeleted, sourceDataCheckedAt, createdAt(sort: Asc)])
+  // Partial index for the bounded Gemini worker; SQL is in its migration.
 }
 
 model JournalVote {

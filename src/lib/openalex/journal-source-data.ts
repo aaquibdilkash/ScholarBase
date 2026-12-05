@@ -65,6 +65,88 @@ function column(
   return headers.get(label);
 }
 
+function headerColumnsFromValues(values: string[]): Map<string, number> {
+  const headers = new Map<string, number>();
+  values.forEach((value, index) => {
+    const label = value.replace(/^\uFEFF/, "").trim();
+    if (label) headers.set(label, index + 1);
+  });
+  return headers;
+}
+
+function rowText(row: string[], columnNumber: number): string {
+  return (row[columnNumber - 1] ?? "").trim();
+}
+
+async function* readDelimitedRows(
+  filePath: string,
+  delimiter: string,
+): AsyncGenerator<string[]> {
+  const stream = createReadStream(filePath, { encoding: "utf8" });
+  let field = "";
+  let row: string[] = [];
+  let inQuotes = false;
+  let carry = "";
+  let skipNextLineFeed = false;
+
+  for await (const chunk of stream) {
+    const input = carry + chunk;
+    carry = "";
+
+    for (let index = 0; index < input.length; index += 1) {
+      const character = input[index];
+      if (skipNextLineFeed) {
+        skipNextLineFeed = false;
+        if (character === "\n") continue;
+      }
+
+      if (inQuotes && character === '"') {
+        const next = input[index + 1];
+        if (next === undefined) {
+          carry = character;
+          break;
+        }
+        if (next === '"') {
+          field += '"';
+          index += 1;
+        } else if (
+          next === delimiter ||
+          next === "\n" ||
+          next === "\r"
+        ) {
+          inQuotes = false;
+        } else {
+          // Some downloaded lists contain unescaped quotes inside quoted cells.
+          field += character;
+        }
+        continue;
+      }
+
+      if (!inQuotes && character === '"' && field.trim() === "") {
+        inQuotes = true;
+      } else if (!inQuotes && character === delimiter) {
+        row.push(field);
+        field = "";
+      } else if (!inQuotes && (character === "\n" || character === "\r")) {
+        row.push(field);
+        yield row;
+        row = [];
+        field = "";
+        if (character === "\r") skipNextLineFeed = true;
+      } else {
+        field += character;
+      }
+    }
+  }
+
+  if (carry && inQuotes) inQuotes = false;
+  if (inQuotes) throw new Error(`Unterminated quoted field in ${filePath}`);
+  if (field.length > 0 || row.length > 0) {
+    row.push(field);
+    yield row;
+  }
+}
+
 function numberValue(value: string): number | undefined {
   const parsed = Number(value.replace(/,/g, "").trim());
   return Number.isFinite(parsed) ? parsed : undefined;
@@ -226,9 +308,10 @@ async function loadDoaj(
   filePath: string,
   index: JournalSourceIndex,
 ): Promise<void> {
-  const workbook = new ExcelJS.Workbook();
-  const worksheet = await workbook.csv.read(createReadStream(filePath));
-  const headers = headerColumns(worksheet.getRow(1));
+  const rows = readDelimitedRows(filePath, ",");
+  const header = await rows.next();
+  if (header.done) throw new Error("DOAJ CSV is empty");
+  const headers = headerColumnsFromValues(header.value);
   const titleColumn = column(headers, "Journal title");
   const printIssnColumn = column(headers, "Journal ISSN (print version)");
   const onlineIssnColumn = column(headers, "Journal EISSN (online version)");
@@ -244,27 +327,40 @@ async function loadDoaj(
     throw new Error("DOAJ CSV has an unexpected column layout");
   }
 
-  for (let rowNumber = 2; rowNumber <= worksheet.rowCount; rowNumber += 1) {
-    const row = worksheet.getRow(rowNumber);
-    if (!cellText(row, titleColumn)) continue;
-    const subjects = cellText(row, subjectsColumn)
+  let invalidAimsScopeUrls = 0;
+  for await (const row of rows) {
+    if (!rowText(row, titleColumn)) continue;
+    const subjects = rowText(row, subjectsColumn)
       .split(/[;|]/)
       .map((subject) => subject.trim())
       .find(Boolean);
-    const aimsScopeUrl = validateExternalUrl(
-      cellText(row, aimsScopeColumn),
-      "DOAJ aims and scope URL",
-      2048,
-    );
+    const rawAimsScopeUrl = rowText(row, aimsScopeColumn);
+    let aimsScopeUrl: string | null = null;
+    if (rawAimsScopeUrl) {
+      try {
+        aimsScopeUrl = validateExternalUrl(
+          rawAimsScopeUrl,
+          "DOAJ aims and scope URL",
+          2048,
+        );
+      } catch {
+        invalidAimsScopeUrls += 1;
+      }
+    }
     addRecord(
       index,
-      [cellText(row, printIssnColumn), cellText(row, onlineIssnColumn)],
+      [rowText(row, printIssnColumn), rowText(row, onlineIssnColumn)],
       {
         doajListed: true,
         ...(subjects ? { doajSubjects: subjects.slice(0, 64) } : {}),
         ...(aimsScopeUrl ? { aimsScopeUrl } : {}),
       },
     );
+  }
+  if (invalidAimsScopeUrls > 0) {
+    console.warn("[journal-source-data] skipped invalid DOAJ scope URLs", {
+      count: invalidAimsScopeUrls,
+    });
   }
 }
 
@@ -276,11 +372,10 @@ async function loadScimago(
   const year = yearInFilename(filename);
   if (!year) throw new Error("SCImago filename must include its reporting year");
 
-  const workbook = new ExcelJS.Workbook();
-  const worksheet = await workbook.csv.read(createReadStream(filePath), {
-    parserOptions: { delimiter: ";" },
-  });
-  const headers = headerColumns(worksheet.getRow(1));
+  const rows = readDelimitedRows(filePath, ";");
+  const header = await rows.next();
+  if (header.done) throw new Error("SCImago CSV is empty");
+  const headers = headerColumnsFromValues(header.value);
   const titleColumn = column(headers, "Title");
   const typeColumn = column(headers, "Type");
   const issnColumn = column(headers, "Issn");
@@ -298,15 +393,14 @@ async function loadScimago(
     throw new Error("SCImago CSV has an unexpected column layout");
   }
 
-  for (let rowNumber = 2; rowNumber <= worksheet.rowCount; rowNumber += 1) {
-    const row = worksheet.getRow(rowNumber);
-    if (cellText(row, typeColumn).toLowerCase() !== "journal") continue;
-    const title = cellText(row, titleColumn);
-    const sourceId = cellText(row, sourceIdColumn);
+  for await (const row of rows) {
+    if (rowText(row, typeColumn).toLowerCase() !== "journal") continue;
+    const title = rowText(row, titleColumn);
+    const sourceId = rowText(row, sourceIdColumn);
     if (!title || !sourceId) continue;
 
-    const score = numberValue(cellText(row, scoreColumn));
-    const quartileText = cellText(row, quartileColumn).toUpperCase();
+    const score = numberValue(rowText(row, scoreColumn));
+    const quartileText = rowText(row, quartileColumn).toUpperCase();
     const quartile =
       quartileText === "Q1" ||
       quartileText === "Q2" ||
@@ -314,7 +408,7 @@ async function loadScimago(
       quartileText === "Q4"
         ? quartileText
         : undefined;
-    const identifiers = cellText(row, issnColumn).split(/[;,]/);
+    const identifiers = rowText(row, issnColumn).split(/[;,]/);
     addRecord(index, identifiers, {
       ...(score !== undefined ? { sjrScore: score } : {}),
       ...(quartile ? { sjrQuartile: quartile } : {}),
@@ -332,7 +426,8 @@ let cachedIndex: Promise<JournalSourceIndex> | undefined;
 
 export function getJournalSourceIndex(): Promise<JournalSourceIndex> {
   if (!cachedIndex) {
-    cachedIndex = (async () => {
+    const loadIndex = async () => {
+      const startedAt = performance.now();
       const dataDirectory = join(process.cwd(), "data");
       const files = await readdir(dataDirectory);
       const abdc = findSingleFile(files, DATA_FILE_PATTERNS.abdc, "ABDC");
@@ -347,6 +442,7 @@ export function getJournalSourceIndex(): Promise<JournalSourceIndex> {
       await loadScopus(join(dataDirectory, scopus), scopus, index);
 
       console.info("[journal-source-data] loaded ISSN records", {
+        durationMs: Math.round(performance.now() - startedAt),
         issnCount: index.size,
         abdc,
         doaj,
@@ -354,7 +450,11 @@ export function getJournalSourceIndex(): Promise<JournalSourceIndex> {
         scimago,
       });
       return index;
-    })();
+    };
+    cachedIndex = loadIndex().catch((error: unknown) => {
+      cachedIndex = undefined;
+      throw error;
+    });
   }
   return cachedIndex;
 }

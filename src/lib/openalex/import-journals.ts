@@ -21,6 +21,8 @@ const DONE_AT_KEY = "openalex:journals:done-at";
 const LOCK_KEY = "openalex:journals:lock";
 const LOCK_TTL_MS = 5 * 60 * 1_000;
 const RESCAN_INTERVAL_MS = 24 * 60 * 60 * 1_000;
+const SOURCE_BACKFILL_LIMIT = 100;
+const OPENALEX_REQUEST_TIMEOUT_MS = 30_000;
 const DEFAULT_LIMIT = 25;
 const MAX_LIMIT = 100;
 
@@ -212,31 +214,32 @@ async function enrichExistingJournals(sourceIndex: JournalSourceIndex): Promise<
       sjrQuartile: true,
     },
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-    take: 100,
+    take: SOURCE_BACKFILL_LIMIT,
   });
 
   const checkedAt = new Date();
   const authorIds = new Set<string>();
   let count = 0;
-  for (const journal of journals) {
+  const updates = journals.map((journal) => {
     const sourceData = findJournalSourceData(sourceIndex, [journal.issn]);
     const sourcePatch = journalSourceFieldPatch(
       sourceData,
       journal,
       checkedAt,
     );
-    await prisma.journal.update({
+    if (Object.keys(sourcePatch).length > 0) {
+      count += 1;
+      authorIds.add(journal.authorId);
+    }
+    return prisma.journal.update({
       where: { id: journal.id },
       data: {
         ...sourcePatch,
         sourceDataCheckedAt: checkedAt,
       },
     });
-    if (Object.keys(sourcePatch).length > 0) {
-      count += 1;
-      authorIds.add(journal.authorId);
-    }
-  }
+  });
+  if (updates.length > 0) await prisma.$transaction(updates);
 
   return {
     count,
@@ -288,7 +291,10 @@ async function fetchPage(cursor: string, limit: number): Promise<OpenAlexPage> {
     headers.set("Authorization", `Bearer ${process.env.OPENALEX_API_KEY}`);
   }
 
-  const response = await fetch(url, { headers });
+  const response = await fetch(url, {
+    headers,
+    signal: AbortSignal.timeout(OPENALEX_REQUEST_TIMEOUT_MS),
+  });
   if (!response.ok) {
     throw new Error(`OpenAlex returned HTTP ${response.status}`);
   }
@@ -320,6 +326,8 @@ export async function runOpenAlexJournalImport(options?: {
 
   if (acquired !== "OK") return { success: false, reason: "locked" };
 
+  const startedAt = performance.now();
+  let stage = "reading cursor";
   try {
     const limit = clampImportLimit(options?.limit);
     const cursor = (await redis.get<string>(CURSOR_KEY)) ?? "*";
@@ -339,10 +347,13 @@ export async function runOpenAlexJournalImport(options?: {
       }
       await redis.set(CURSOR_KEY, "*");
     }
+    stage = "fetching OpenAlex page";
     const page = await fetchPage(cursor, limit);
     const sources = page.results ?? [];
+    stage = "loading local journal datasets";
     const sourceIndex =
       options?.sourceIndex ?? (await getJournalSourceIndex());
+    stage = "resolving catalog account";
     let authorId = process.env.OPENALEX_IMPORT_AUTHOR_ID;
     if (!authorId && process.env.OPENALEX_IMPORT_AUTHOR_EMAIL) {
       const author = await prisma.user.findUnique({
@@ -353,11 +364,13 @@ export async function runOpenAlexJournalImport(options?: {
     }
     if (!authorId) throw new Error("OPENALEX_IMPORT_AUTHOR_ID is not configured");
 
+    stage = "backfilling existing journals";
     const sourceBackfill = await enrichExistingJournals(sourceIndex);
     let imported = 0;
     let updated = 0;
     let skipped = 0;
 
+    stage = "importing OpenAlex page";
     for (const source of sources) {
       if (!acceptedSource(source)) {
         skipped += 1;
@@ -423,6 +436,7 @@ export async function runOpenAlexJournalImport(options?: {
       imported += 1;
     }
 
+    stage = "saving OpenAlex cursor";
     const nextCursor = page.meta?.next_cursor ?? null;
     if (nextCursor) {
       await redis.set(CURSOR_KEY, nextCursor);
@@ -439,6 +453,14 @@ export async function runOpenAlexJournalImport(options?: {
       );
     }
 
+    console.info("[openalex-import] completed", {
+      durationMs: Math.round(performance.now() - startedAt),
+      fetched: sources.length,
+      imported,
+      updated,
+      skipped,
+      sourceEnriched: sourceBackfill.count,
+    });
     return {
       success: true,
       fetched: sources.length,
@@ -449,6 +471,13 @@ export async function runOpenAlexJournalImport(options?: {
       nextCursor,
       complete: !nextCursor,
     };
+  } catch (error) {
+    console.error("[openalex-import] failed", {
+      stage,
+      durationMs: Math.round(performance.now() - startedAt),
+      error,
+    });
+    throw error;
   } finally {
     await releaseLock(redis, token);
   }

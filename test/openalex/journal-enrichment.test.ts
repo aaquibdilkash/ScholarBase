@@ -3,10 +3,17 @@ import { describe, expect, it } from "vitest";
 import { journalSourceFieldPatch } from "@/lib/openalex/journal-enrichment";
 import {
   findJournalSourceData,
+  getJournalSourceIndex,
   type JournalSourceIndex,
 } from "@/lib/openalex/journal-source-data";
 
 describe("journal source enrichment", () => {
+  it("loads the bundled source datasets into an ISSN index", async () => {
+    const index = await getJournalSourceIndex();
+    expect(index.size).toBeGreaterThan(20_000);
+    expect([...index.values()].some((record) => record.scopusStatus)).toBe(true);
+  }, 120_000);
+
   it("matches external records by normalized ISSN and prefers active Scopus status", () => {
     const index: JournalSourceIndex = new Map([
       [

@@ -1,7 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import { verifyCronSecret } from "@/lib/cron";
-import { runJournalAboutGeneration } from "@/lib/openalex/generate-journal-about";
+import {
+  JournalAboutProviderError,
+  runJournalAboutGeneration,
+} from "@/lib/openalex/generate-journal-about";
 
 export const runtime = "nodejs";
 export const revalidate = 0;
@@ -34,6 +37,16 @@ export async function GET(request: NextRequest) {
     return NextResponse.json(result);
   } catch (error) {
     console.error("[cron/generate-journal-about]", error);
+    if (error instanceof JournalAboutProviderError) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Gemini request failed",
+          upstreamStatus: error.status,
+        },
+        { status: 502 },
+      );
+    }
     return NextResponse.json(
       { success: false, error: "Journal About generation failed" },
       { status: 500 },

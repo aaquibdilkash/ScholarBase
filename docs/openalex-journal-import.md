@@ -57,11 +57,18 @@ data/ext_list_*.xlsx
 data/scimagojr*.csv
 ```
 
-The importer streams the large Scopus workbook and builds an ISSN-keyed index
-once per Node process. It does not reparse the spreadsheets on every cron call.
+The importer streams the large Scopus workbook and both CSV datasets, then
+builds an ISSN-keyed index once per Node process. CSV parsing tolerates
+unescaped quotes found in the downloaded source files; invalid optional DOAJ
+scope URLs are skipped and counted in the app log. It does not reparse the
+spreadsheets on every cron call. Existing-journal backfills run in one bounded
+database transaction instead of one database round trip per journal.
 Replacing a source file requires a new deployment so each app process reloads
 the crosswalk. The source editions in the current data directory are ABDC 2025,
 DOAJ export dated 2026-11-04, Scopus October 2026, and SCImago 2025.
+Deploy pending Prisma migrations before enabling either task: the importer
+needs the source provenance columns, and the Gemini worker needs its partial
+index so it can quickly select journals still awaiting a summary.
 
 ## Coolify task
 
@@ -73,7 +80,7 @@ not continue importing pages before the first batch is reviewed:
 set -eu
 : "${OPENALEX_IMPORT_APP_URL:?Set this to this task's app URL}"
 : "${CRON_SECRET:?Set this to this task's app CRON_SECRET}"
-curl --fail --silent --show-error \
+curl --fail-with-body --silent --show-error \
   -H "Authorization: Bearer ${CRON_SECRET}" \
   "${OPENALEX_IMPORT_APP_URL%/}/api/cron/import-openalex-journals?limit=${OPENALEX_IMPORT_LIMIT:-5}"
 ```
@@ -176,17 +183,18 @@ values.
 ## Gemini About summaries
 
 The separate protected route
-`GET /api/cron/generate-journal-about?limit=5` uses Gemini with Google Search
+`GET /api/cron/generate-journal-about?limit=1` uses Gemini with Google Search
 grounding to draft a short scope summary for OpenAlex journals that do not yet
 have About text. It searches for an official journal or publisher page,
 requires the selected source URL to appear in Gemini's grounding citations, and
 skips the record if no suitable cited source is returned.
 
 Each eligible journal can trigger a paid or quota-limited Gemini request.
-The worker processes at most 10 per call (default 5), sequentially, and has its
-own Redis lock. Do not schedule it until staging confirms the summaries,
-citations, API quota, and cost are acceptable. A schedule of one call per
-minute at `limit=5` could request up to 7,200 summaries per day. Generated text
+The worker processes at most 2 per call (default 1), sequentially, and has its
+own Redis lock. The 30-second per-request timeout keeps scheduled calls short.
+Do not schedule it until staging confirms the summaries,
+citations, API quota, and cost are acceptable. Even at the hard cap of two,
+a one-minute schedule could request up to 2,880 summaries per day. Generated text
 is labeled AI-generated in the journal UI and stores the source URL, model, and
 generation timestamp. A catalog account can edit it later.
 
@@ -197,9 +205,9 @@ To run a small one-time staging pilot, use the app URL and the staging app's
 set -eu
 : "${OPENALEX_IMPORT_APP_URL:?Set this to the staging app URL}"
 : "${CRON_SECRET:?Set this to the staging app's CRON_SECRET}"
-curl --fail --silent --show-error \
+curl --fail-with-body --silent --show-error \
   -H "Authorization: Bearer ${CRON_SECRET}" \
-  "${OPENALEX_IMPORT_APP_URL%/}/api/cron/generate-journal-about?limit=5"
+  "${OPENALEX_IMPORT_APP_URL%/}/api/cron/generate-journal-about?limit=1"
 ```
 
 Inspect the result and generated journal pages before setting a recurring

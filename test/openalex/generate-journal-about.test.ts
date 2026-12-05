@@ -7,9 +7,9 @@ import {
 
 describe("Gemini journal About summaries", () => {
   it("clamps request batches", () => {
-    expect(clampJournalAboutLimit(undefined)).toBe(5);
+    expect(clampJournalAboutLimit(undefined)).toBe(1);
     expect(clampJournalAboutLimit(1.9)).toBe(1);
-    expect(clampJournalAboutLimit(50)).toBe(10);
+    expect(clampJournalAboutLimit(50)).toBe(2);
   });
 
   it("accepts only a summary whose source is cited in grounding metadata", () => {

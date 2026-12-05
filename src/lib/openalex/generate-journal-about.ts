@@ -9,8 +9,9 @@ import { revalidateContent } from "@/lib/tri-split/modules/registry";
 const GEMINI_MODEL = "gemini-2.5-flash";
 const LOCK_KEY = "openalex:journals:about-lock";
 const LOCK_TTL_MS = 10 * 60 * 1_000;
-const DEFAULT_LIMIT = 5;
-const MAX_LIMIT = 10;
+const DEFAULT_LIMIT = 1;
+const MAX_LIMIT = 2;
+const GEMINI_REQUEST_TIMEOUT_MS = 30_000;
 
 type GroundingChunk = {
   web?: { uri?: string; title?: string };
@@ -47,6 +48,16 @@ export type JournalAboutImportResult =
       unavailable: number;
     }
   | { success: false; reason: "locked" | "redis_unavailable" };
+
+export class JournalAboutProviderError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+    this.name = "JournalAboutProviderError";
+  }
+}
 
 type RedisLike = Pick<Redis, "get" | "set" | "del">;
 
@@ -165,11 +176,27 @@ export async function fetchGroundedJournalAbout(
         tools: [{ google_search: {} }],
         generationConfig: { temperature: 0.1 },
       }),
-      signal: AbortSignal.timeout(45_000),
+      signal: AbortSignal.timeout(GEMINI_REQUEST_TIMEOUT_MS),
     },
   );
   if (!response.ok) {
-    throw new Error(`Gemini journal summary returned HTTP ${response.status}`);
+    const body = await response.text();
+    let providerMessage: string | undefined;
+    try {
+      const parsed: unknown = JSON.parse(body);
+      if (isRecord(parsed) && isRecord(parsed.error)) {
+        providerMessage =
+          typeof parsed.error.message === "string"
+            ? parsed.error.message.slice(0, 300)
+            : undefined;
+      }
+    } catch {
+      providerMessage = undefined;
+    }
+    throw new JournalAboutProviderError(
+      `Gemini returned HTTP ${response.status}${providerMessage ? `: ${providerMessage}` : ""}`,
+      response.status,
+    );
   }
 
   return parseGroundedJournalAbout(
@@ -212,6 +239,8 @@ export async function runJournalAboutGeneration(options?: {
   }
   if (acquired !== "OK") return { success: false, reason: "locked" };
 
+  const startedAt = performance.now();
+  let stage = "selecting journals";
   try {
     const journals = (await prisma.journal.findMany({
       where: {
@@ -238,8 +267,10 @@ export async function runJournalAboutGeneration(options?: {
     let generated = 0;
     let unavailable = 0;
     let processed = 0;
+    const updatedAuthorIds = new Set<string>();
     const now = new Date();
     for (const journal of journals) {
+      stage = `requesting Gemini summary (${processed + 1}/${journals.length})`;
       const summary = await fetchGroundedJournalAbout(
         journal,
         apiKey,
@@ -259,6 +290,7 @@ export async function runJournalAboutGeneration(options?: {
         if (result.count === 0) continue;
         processed += 1;
         unavailable += 1;
+        updatedAuthorIds.add(journal.authorId);
         continue;
       }
 
@@ -275,21 +307,37 @@ export async function runJournalAboutGeneration(options?: {
       if (result.count === 0) continue;
       processed += 1;
       generated += 1;
+      updatedAuthorIds.add(journal.authorId);
     }
 
     if (processed > 0) {
+      stage = "invalidating journal caches";
       revalidateContent(
         "JOURNAL",
-        ...new Set(journals.map((journal) => journal.authorId)),
+        ...updatedAuthorIds,
       );
     }
 
+    console.info("[journal-about] completed", {
+      durationMs: Math.round(performance.now() - startedAt),
+      selected: journals.length,
+      processed,
+      generated,
+      unavailable,
+    });
     return {
       success: true,
       processed,
       generated,
       unavailable,
     };
+  } catch (error) {
+    console.error("[journal-about] failed", {
+      stage,
+      durationMs: Math.round(performance.now() - startedAt),
+      error,
+    });
+    throw error;
   } finally {
     await releaseLock(redis, token);
   }
