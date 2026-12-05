@@ -167,13 +167,13 @@ export function PublicationCard({
                   onClick={(e) => {
                     e.preventDefault();
                     e.stopPropagation();
-                    router.push(`/journals/${publication.journal!.id}`);
+                    router.push(`/journal-finder/${publication.journal!.id}`);
                   }}
                   onKeyDown={(e) => {
                     if (e.key === "Enter" || e.key === " ") {
                       e.preventDefault();
                       e.stopPropagation();
-                      router.push(`/journals/${publication.journal!.id}`);
+                      router.push(`/journal-finder/${publication.journal!.id}`);
                     }
                   }}
                   className="cursor-pointer hover:underline"

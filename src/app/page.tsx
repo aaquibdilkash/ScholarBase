@@ -83,10 +83,10 @@ export default async function HomePage() {
       icon: <Download className="h-8 w-8" />,
     },
     {
-      title: "Journals",
+      title: "Journal Finder",
       description:
-        "Explore journals, add journals, and share reviews anonymously.",
-      href: "/journals",
+        "Match your paper abstract to journal scopes and compare journal information.",
+      href: "/journal-finder",
       icon: <BookCopy className="h-8 w-8" />,
     },
     {

@@ -43,7 +43,7 @@ const ROUTES = [
   "/messages",
   "/search",
   "/publications",
-  "/journals",
+  "/journal-finder",
   "/call-for-papers",
   "/courses",
   "/results",

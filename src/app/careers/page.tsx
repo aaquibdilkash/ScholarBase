@@ -36,7 +36,7 @@ const qaLearnings = [
 const curationLearnings = [
   "How to hunt down and verify genuine opportunities — admissions, academic positions, events, and exam results — from official sources only.",
   "Fact-checking discipline: cross-referencing deadlines, eligibility, and links so scholars never chase stale or fake opportunities.",
-  "Building structured directories — PhD supervisors, research grants, research tools, the learning zone, and research journals — entry by verified entry.",
+  "Building structured directories — PhD supervisors, research grants, research tools, the learning zone, and Journal Finder — entry by verified entry.",
   "Organising academic information the way scholars actually search for it, so ScholarBase becomes the first place they check.",
 ];
 
@@ -240,7 +240,7 @@ export default function CareersPage() {
                 , and building our directories —{" "}
                 <strong className="text-slate-900 dark:text-slate-200">
                   PhD supervisors, research grants, research tools, the learning
-                  zone, and research journals{" "}
+                  zone, and Journal Finder{" "}
                 </strong>
                 — so scholars everywhere get one reliable place for everything
                 academic. Along the way you&apos;ll learn:

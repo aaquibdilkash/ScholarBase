@@ -174,9 +174,25 @@ describe("semantic text projections", () => {
         publisher: "Graph Press",
         about: "Core decompositions and applications.",
         subjectArea: "Computer Science",
+        doajSubjects: null,
+        doajKeywords: "graph algorithms; network science",
+        scopusSubjectAreas: ["Computer Science"],
+        jcrDisciplines: ["MATHEMATICS"],
+        scimagoCategories: ["Discrete Mathematics"],
+        scimagoAreas: ["Mathematics"],
       }),
     ).toBe(
-      "Journal of Graphs\nGraph Press\nCore decompositions and applications.\nComputer Science",
+      [
+        "Journal: Journal of Graphs",
+        "Subject area: Computer Science",
+        "Scope: Core decompositions and applications.",
+        "DOAJ keywords: graph algorithms; network science",
+        "Scopus subject areas: Computer Science",
+        "JCR disciplines: MATHEMATICS",
+        "SCImago categories: Discrete Mathematics",
+        "SCImago subject areas: Mathematics",
+        "Publisher: Graph Press",
+      ].join("\n"),
     );
   });
 

@@ -85,7 +85,18 @@ export const EMBEDDING_TRIGGER_FIELDS = {
   RESEARCH_TOOL: ["name", "use", "description"],
   RESEARCH_GRANT: ["title", "description"],
   COURSE: ["title", "provider", "instructor", "format", "level", "description"],
-  JOURNAL: ["title", "publisher", "about", "subjectArea"],
+  JOURNAL: [
+    "title",
+    "subjectArea",
+    "about",
+    "doajSubjects",
+    "doajKeywords",
+    "scopusSubjectAreas",
+    "jcrDisciplines",
+    "scimagoCategories",
+    "scimagoAreas",
+    "publisher",
+  ],
   RESULT: ["title", "description", "category", "conductingBody", "session"],
   RESEARCH_SURVEY: ["title", "description"],
   CALL_FOR_PAPER: ["title", "category", "eventDate", "location", "description"],
@@ -170,6 +181,12 @@ export type JournalTextSource = {
   publisher: string | null;
   about: string | null;
   subjectArea: string | null;
+  doajSubjects: string | null;
+  doajKeywords: string | null;
+  scopusSubjectAreas: string[];
+  jcrDisciplines: string[];
+  scimagoCategories: string[];
+  scimagoAreas: string[];
 };
 
 export type ResultTextSource = {
@@ -292,7 +309,29 @@ export function buildCourseText(source: CourseTextSource): string {
 }
 
 export function buildJournalText(source: JournalTextSource): string {
-  return joinFields(source, EMBEDDING_TRIGGER_FIELDS.JOURNAL);
+  const sections: Array<[string, unknown, number?]> = [
+    ["Journal", source.title, 160],
+    ["Subject area", source.subjectArea, 240],
+    ["Scope", source.about, 900],
+    ["DOAJ subjects", source.doajSubjects, 320],
+    ["DOAJ keywords", source.doajKeywords, 400],
+    ["Scopus subject areas", source.scopusSubjectAreas, 300],
+    ["JCR disciplines", source.jcrDisciplines, 240],
+    ["SCImago categories", source.scimagoCategories, 240],
+    ["SCImago subject areas", source.scimagoAreas, 240],
+    ["Publisher", source.publisher, 160],
+  ];
+
+  return sections
+    .map(([label, value, maxLength]) => {
+      const text = clean(Array.isArray(value) ? value.join(", ") : value)
+        .replace(/\s+/g, " ")
+        .trim()
+        .slice(0, maxLength ?? 1_200);
+      return text ? `${label}: ${text}` : "";
+    })
+    .filter(Boolean)
+    .join("\n");
 }
 
 export function buildResultText(source: ResultTextSource): string {

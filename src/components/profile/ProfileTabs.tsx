@@ -897,7 +897,7 @@ const ACTIVITY_META: Record<
   SOCIAL_POST: { label: "feed post", href: (id) => `/feed/${id}` },
   ARTICLE: { label: "blog", href: (id) => `/blogs/${id}` },
   PUBLICATION: { label: "publication", href: (id) => `/publications/${id}` },
-  JOURNAL: { label: "journal", href: (id) => `/journals/${id}` },
+  JOURNAL: { label: "journal", href: (id) => `/journal-finder/${id}` },
   // A review vote writes the nested `journalId/reviewId` id (see
   // handleVoteTransaction). Reviews have no page of their own, so the entry
   // links to the journal's review section.
@@ -905,7 +905,7 @@ const ACTIVITY_META: Record<
     label: "journal review",
     href: (id) => {
       const [journalId] = id.split("/");
-      return journalId ? `/journals/${journalId}` : undefined;
+      return journalId ? `/journal-finder/${journalId}` : undefined;
     },
   },
   RESEARCH_TOOL: {
@@ -968,7 +968,7 @@ const MODULE_ROUTE: Record<string, string> = {
   SOCIAL_POST: "/feed",
   ARTICLE: "/blogs",
   PUBLICATION: "/publications",
-  JOURNAL: "/journals",
+  JOURNAL: "/journal-finder",
   RESEARCH_TOOL: "/research-tools",
   RESEARCH_GRANT: "/grants",
   COURSE: "/learn",
@@ -1265,7 +1265,7 @@ export function ActivityItemCard({ item }: { item: ActivityItem }) {
                   {journalId ? (
                     <Link
                       prefetch={false}
-                      href={`/journals/${journalId}`}
+                      href={`/journal-finder/${journalId}`}
                       className={linkCls}
                     >
                       &ldquo;{journalName}&rdquo;

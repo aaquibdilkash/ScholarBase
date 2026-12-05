@@ -603,7 +603,7 @@ export type JournalPickerResult = {
 /**
  * Lightweight, indexed picker search used when linking a publication.
  *
- * Mirrors `searchScholarsForPicker` and the `/journals` list search: one Prisma
+ * Mirrors `searchScholarsForPicker` and the `/journal-finder` list search: one Prisma
  * `OR` over the fields that identify a journal — title, publisher, and all
  * three ISSN forms — with an insensitive `contains`, which PostgreSQL serves from
  * `Journal_title_trgm_idx` / `Journal_publisher_trgm_idx` /

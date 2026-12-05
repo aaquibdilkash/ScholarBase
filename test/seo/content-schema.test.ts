@@ -170,15 +170,15 @@ describe("buildContentJsonLd", () => {
 describe("buildBreadcrumbList", () => {
   it("numbers positions from 1 and absolutises every item", () => {
     const node = buildBreadcrumbList([
-      { name: "Journals", path: "/journals" },
-      { name: "Nature", path: "/journals/1" },
+      { name: "Journal Finder", path: "/journal-finder" },
+      { name: "Nature", path: "/journal-finder/1" },
     ]);
     const items = node.itemListElement as Record<string, unknown>[];
 
     expect(node["@type"]).toBe("BreadcrumbList");
     expect(items.map((item) => item.position)).toEqual([1, 2]);
-    expect(items[0].item).toBe(`${SITE_URL}/journals`);
-    expect(items[1].item).toBe(`${SITE_URL}/journals/1`);
+    expect(items[0].item).toBe(`${SITE_URL}/journal-finder`);
+    expect(items[1].item).toBe(`${SITE_URL}/journal-finder/1`);
   });
 });
 

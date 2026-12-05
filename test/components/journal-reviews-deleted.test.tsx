@@ -2,7 +2,7 @@
  * @vitest-environment jsdom
  *
  * Regression: a deleted journal's detail page still offered "+ Review" in the
- * empty reviews state, but /journals/[id]/review/add filters `isDeleted: false`
+ * empty reviews state, but /journal-finder/[id]/review/add filters `isDeleted: false`
  * and 404s. Existing reviews stay visible; the write CTA must not.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

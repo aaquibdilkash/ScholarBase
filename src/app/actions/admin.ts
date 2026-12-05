@@ -663,7 +663,7 @@ export async function getAdminAppeals(
       if (linkCt === "feed") detailHref = `/feed/${linkId}`;
       else if (linkCt === "blog")
         detailHref = `/blogs/${linkEntity?.slug ?? linkId}`;
-      else if (linkCt === "journal") detailHref = `/journals/${linkId}`;
+      else if (linkCt === "journal") detailHref = `/journal-finder/${linkId}`;
       else if (linkCt === "researchTool")
         detailHref = `/research-tools/${linkId}`;
       else if (linkCt === "researchGrant")
@@ -959,7 +959,7 @@ export async function getAdminContent(
       switch (commentParent.model) {
         case "socialPost": href = `/feed/${parentId}`; break;
         case "article": href = `/blogs/${String(parent?.slug ?? parentId)}`; break;
-        case "journal": href = `/journals/${parentId}`; break;
+        case "journal": href = `/journal-finder/${parentId}`; break;
         case "researchTool": href = `/research-tools/${parentId}`; break;
         case "researchGrant": href = `/grants/${parentId}`; break;
         case "course": href = `/learn/${parentId}`; break;
@@ -972,7 +972,7 @@ export async function getAdminContent(
         case "supervisor": href = `/supervisor/${parentId}`; break;
         case "researchSurvey": href = `/surveys/${parentId}`; break;
         case "recommendation": href = `/supervisor/${String(parent?.supervisorId ?? "")}`; break;
-        case "journalReview": href = `/journals/${String(parent?.journalId ?? "")}#reviews`; break;
+        case "journalReview": href = `/journal-finder/${String(parent?.journalId ?? "")}#reviews`; break;
         default: return "";
       }
       return `${href}#comment-${String(row.id)}`;
@@ -1000,7 +1000,7 @@ export async function getAdminContent(
       },
       journals: {
         model: prisma.journal,
-        detailHref: (item) => `/journals/${item.id}`,
+        detailHref: (item) => `/journal-finder/${item.id}`,
       },
       researchTools: {
         model: prisma.researchTool,
@@ -1056,7 +1056,7 @@ export async function getAdminContent(
       journalReviews: {
         model: prisma.journalReview,
         detailHref: (item) =>
-          `/journals/${"journalId" in item ? item.journalId : ""}`,
+          `/journal-finder/${"journalId" in item ? item.journalId : ""}`,
       },
     };
 

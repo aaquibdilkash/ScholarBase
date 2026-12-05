@@ -193,7 +193,7 @@ describe("related content lookup", () => {
     const reviews = await getRelatedContent("JOURNAL_REVIEW", "j3");
 
     expect(reviews[0]).toMatchObject({
-      href: "/journals/j1",
+      href: "/journal-finder/j1",
       title: "Rigorous but slow.",
       subtitle: "Journal of Graphs",
     });

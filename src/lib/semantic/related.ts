@@ -390,7 +390,7 @@ async function hydrateItems(
       });
 
       for (const row of rows) {
-        setItem(items, row.id, `/journals/${row.id}`, row.title, {
+        setItem(items, row.id, `/journal-finder/${row.id}`, row.title, {
           subtitle: row.publisher ?? undefined,
           ...relatedAuthor(row),
         });
@@ -573,7 +573,7 @@ async function hydrateItems(
         setItem(
           items,
           row.id,
-          `/journals/${row.journalId}`,
+          `/journal-finder/${row.journalId}`,
           excerpt(row.feedback) || "Journal review",
           {
             subtitle: row.journal.title,

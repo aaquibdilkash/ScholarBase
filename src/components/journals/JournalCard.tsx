@@ -89,14 +89,14 @@ export function JournalCard({
       frozenEntityType="POST"
       frozenOwnerId={journal.author?.id ?? null}
       frozenHasActiveAppeal={journal.hasActiveAppeal ?? false}
-      detailPageHref={`/journals/${journal.id}`}
+      detailPageHref={`/journal-finder/${journal.id}`}
       shareTitle={shareTitle}
       shareText={shareText}
       noBodyLink={true}
       managementControls={
         isOwner && (
           <OwnerActionsDropdown
-            editHref={`/journals/${journal.id}/edit`}
+            editHref={`/journal-finder/${journal.id}/edit`}
             isOwner={true}
             editLabel="Edit Journal"
             deleteLabel="Delete"
@@ -153,7 +153,7 @@ export function JournalCard({
           }
         />
       }
-      footerCommentsHref={`/journals/${journal.id}`}
+      footerCommentsHref={`/journal-finder/${journal.id}`}
       footerCommentsCount={journal.totalComments}
       footerReportMenu={
         <ReportMenu
@@ -180,7 +180,7 @@ export function JournalCard({
       }
     >
       <Link
-        href={`/journals/${journal.id}`}
+        href={`/journal-finder/${journal.id}`}
         prefetch={false}
         className="block group"
       >

@@ -1,0 +1,108 @@
+import { NextResponse, type NextRequest } from "next/server";
+
+import {
+  JOURNAL_FINDER_MAX_ABSTRACT_CHARACTERS,
+  JOURNAL_FINDER_MIN_ABSTRACT_CHARACTERS,
+} from "@/constants/journal-finder";
+import { checkRateLimit, getRequestIpKey } from "@/lib/rate-limit";
+import { findJournalsForAbstract } from "@/lib/semantic/journal-finder";
+import { stripHtmlTags } from "@/lib/html";
+
+export const runtime = "nodejs";
+export const revalidate = 0;
+
+const RATE_LIMIT = 20;
+
+function jsonResponse(body: unknown, status = 200) {
+  return NextResponse.json(body, {
+    status,
+    headers: { "Cache-Control": "no-store" },
+  });
+}
+
+export async function POST(request: NextRequest) {
+  if (!request.headers.get("content-type")?.includes("application/json")) {
+    return jsonResponse(
+      { success: false, error: "Send the abstract as JSON." },
+      415,
+    );
+  }
+
+  const contentLength = Number(request.headers.get("content-length"));
+  if (Number.isFinite(contentLength) && contentLength > 30_000) {
+    return jsonResponse(
+      { success: false, error: "The request is too large." },
+      413,
+    );
+  }
+
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return jsonResponse(
+      { success: false, error: "The request body must be valid JSON." },
+      400,
+    );
+  }
+
+  const abstract =
+    typeof body === "object" &&
+    body !== null &&
+    "abstract" in body &&
+    typeof body.abstract === "string"
+      ? body.abstract.trim()
+      : "";
+
+  if (
+    abstract.length < JOURNAL_FINDER_MIN_ABSTRACT_CHARACTERS ||
+    abstract.length > JOURNAL_FINDER_MAX_ABSTRACT_CHARACTERS
+  ) {
+    return jsonResponse(
+      {
+        success: false,
+        error: `Enter an abstract between ${JOURNAL_FINDER_MIN_ABSTRACT_CHARACTERS} and ${JOURNAL_FINDER_MAX_ABSTRACT_CHARACTERS.toLocaleString()} characters.`,
+      },
+      400,
+    );
+  }
+
+  const rateLimit = await checkRateLimit({
+    namespace: "journal-finder",
+    key: getRequestIpKey(request.headers),
+    limit: RATE_LIMIT,
+    window: "1 h",
+    onDegraded: "closed",
+  });
+  if (!rateLimit.allowed) {
+    return jsonResponse(
+      {
+        success: false,
+        error: rateLimit.degraded
+          ? "Journal matching is temporarily unavailable. Please try again shortly."
+          : "You’ve reached the hourly search limit. Please try again later.",
+      },
+      rateLimit.degraded ? 503 : 429,
+    );
+  }
+
+  try {
+    const matches = await findJournalsForAbstract(abstract);
+    const results = matches.map((journal) => ({
+      ...journal,
+      about: journal.about
+        ? stripHtmlTags(journal.about).slice(0, 1_000) || null
+        : null,
+    }));
+    return jsonResponse({ success: true, results });
+  } catch (error) {
+    console.error("[api/journal-finder/find-by-abstract]", error);
+    return jsonResponse(
+      {
+        success: false,
+        error: "We couldn’t match this abstract right now. Please try again.",
+      },
+      500,
+    );
+  }
+}

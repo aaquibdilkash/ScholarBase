@@ -202,6 +202,12 @@ export async function loadEmbeddingSources(
           publisher: true,
           about: true,
           subjectArea: true,
+          doajSubjects: true,
+          doajKeywords: true,
+          scopusSubjectAreas: true,
+          jcrDisciplines: true,
+          scimagoCategories: true,
+          scimagoAreas: true,
         },
       });
       return collect(rows, buildJournalText);

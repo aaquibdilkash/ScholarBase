@@ -1,137 +1,89 @@
-# Journal Finder — /journals Section: Match Abstracts to Journals
+# Journal Finder
 
-A search bar in the **/journals** section where users paste their paper abstract and receive ranked journal suggestions for where to submit. Reuses ScholarBase's existing embedding pipeline so journals are matched by semantic content, not just keywords.
+The public `/journal-finder` page lets a scholar paste a paper abstract and receive
+up to ten journals ranked by semantic similarity to the journal's available
+scope and subject information. The page also retains the searchable journal
+catalogue and its trending view.
 
-## Integration with the OpenAlex importer
+Journal profiles, add/edit pages, and the abstract-matching endpoint use the
+`/journal-finder` namespace. The previous `/journals` page and API paths
+permanently redirect so existing links continue to work.
 
-The Journal Finder works from the existing `Journal` table. The OpenAlex
-workflow is a staging-first, resumable Coolify scheduled task; it does not add
-a second journal database. Imported descriptions and the existing embedding
-worker provide the initial matching pool.
+## What goes into a journal embedding
 
-Here's how they work together:
+The journal projection in `src/lib/semantic/text.ts` includes:
 
-### How They Relate
+- journal title and primary subject area
+- curated/About scope text
+- DOAJ subjects and keywords
+- Scopus subject areas
+- JCR disciplines
+- SCImago categories and subject areas
+- publisher
 
-| Aspect | OpenAlex importer (`docs/openalex-journal-import.md`) | Journal Finder (`docs/journal-finder.md`) |
-|---|---|---|
-| **What it adds** | Incremental OpenAlex journal catalog imports into `Journal` | Search bar in /journals that matches abstracts to journals |
-| **Journal source** | OpenAlex directory (basic quality gates) | Existing + new journals in ScholarBase DB (user-created + imported) |
-| **Embeddings** | Imported journals are picked up by the existing embedding worker | Any journal with an embedding appears automatically (including imported ones) |
-| **Matching** | N/A (seed is read-only directory) | Cosine similarity against `Journal.embedding` |
-| **New journals** | The cursor job adds or refreshes rows periodically | Any journal with an embedding appears automatically |
-| **User-created journals** | Not applicable | Included immediately after creation + embedding |
-| **User interface** | N/A (scheduled route) | Search bar + results on `/journals` page |
+It intentionally excludes Impact Factor, SJR score, quartiles, citation
+counts, indexing status, APC, and other selection metrics. Those values do not
+describe topical fit; available structured values are shown on each result as
+context instead. The database trigger watches every projected column so a
+metadata update queues a fresh vector.
 
-### Implementation Order (Recommended)
+The worker splits a journal's complete fit profile into bounded chunks,
+repeats the journal title in each chunk, and averages their normalized vectors
+into one stored journal embedding. The Journal Finder API applies the same
+chunk-and-average approach to submitted abstracts before the cosine search.
+This keeps subject data after long scope text from being silently dropped at
+MiniLM's 256-token limit. The abstract draft is stored in the user's browser
+local storage until cleared; it is sent to the server only when they submit a
+search and is not written to the database or application logs.
 
-1. **Pilot the OpenAlex importer in staging** (documented in
-   `docs/openalex-journal-import.md`)
-   - Use an existing dedicated ScholarBase catalog user ID or email.
-   - Start with `GET /api/cron/import-openalex-journals?limit=5`.
-   - Confirm the rows appear as that user, with `about`, provenance, and index
-     statuses in the existing `Journal` table.
-   - Keep the embedding cron scheduled separately.
+Only active, embedded journals with at least one scope or subject signal can
+rank. Up to ten results are returned in cosine-similarity order. The interface
+does not present a similarity number as a probability or acceptance estimate.
+It asks scholars to confirm current scope, fees, and submission requirements
+with the publisher. Missing metadata is not inferred.
 
-2. **Implement the Journal Finder** (documented in `docs/journal-finder.md`)
-   - The finder will immediately have journals to match against (the imported ones)
-   - New journals added via `/journals/add` also get embedded automatically
-   - API endpoint + frontend as described in the finder doc
+## API contract
 
-3. **Optional external metrics** (separate future work)
-   - Import Scopus/ABDC/SJR only from approved, licensed or institution-provided datasets
-   - Do not infer those rankings from OpenAlex metadata
+`POST /api/journal-finder/find-by-abstract`
 
-### Command Sequence
-
-```bash
-# Step 1: Staging pilot (writes at most five catalog rows)
-curl -H "Authorization: Bearer $CRON_SECRET" \
-  "https://staging.example.com/api/cron/import-openalex-journals?limit=5"
-
-# Step 2: Continue the bounded staging import after the pilot is verified
-curl -H "Authorization: Bearer $CRON_SECRET" \
-  "https://staging.example.com/api/cron/import-openalex-journals?limit=25"
-
-# Step 3: Implement Journal Finder against Journal.about + embeddings
-#   - API endpoint: src/app/api/journals/find-by-abstract/route.ts
-#   - Frontend: components/journal-finder/JournalFinder.tsx on /journals page
-#   - Uses the same embedding model; imported and user-created journals are the pool
+```json
+{ "abstract": "The paper abstract, between 100 and 6,000 characters." }
 ```
 
-### Why Do This Order?
+The route is public, accepts JSON, and allows 20 requests per hour per hashed
+visitor IP. It fails closed if Upstash rate limiting is unavailable, because
+abstract matching uses CPU and database resources. Invalid, oversized, limited,
+and unavailable requests return explicit non-success HTTP statuses. Responses
+are marked `Cache-Control: no-store`.
 
-- **Step 1–2** incrementally give you a journal pool with embeddings, so the finder can be validated safely before a full catalog sync.
-- **Step 3** adds the user-facing feature. Because the embeddings already exist, the finder can be validated against real staging data.
+The route runs on Node.js because the embedding pipeline uses ONNX Runtime. The
+model is loaded lazily and shares the process cache with the embedding worker.
+The first request on a cold process can take longer while the model is loaded.
 
-### If You Reverse the Order
+## Deploy and backfill
 
-If you implement the Journal Finder **before** importing OpenAlex data:
+The migration
+`prisma/migrations/20261205202000_journal_finder_embeddings/migration.sql`
+updates the Journal embedding trigger, clears old journal vectors, and queues
+all active journal rows for re-embedding. This is required: the old vectors
+were built without DOAJ, Scopus, JCR, and SCImago subject metadata. The
+outbox/worker keeps the operation resumable, but results will be sparse until
+the queue drains.
 
-- The finder will work with whatever journals already exist in ScholarBase (user‑created only, no OpenAlex data).
-- You’ll get a functional feature faster, but the journal pool will be smaller.
-- You can always enable the scheduled importer later and the finder will automatically include the new rows once their embeddings are available.
+1. Deploy all pending schema and Journal Finder migrations to staging.
+2. Keep the protected `/api/cron/embed-content` task enabled. Start with a
+   small `limit` and monitor duration and failures; increase gradually.
+3. Confirm the embedding queue drains and that journals with scope/category
+   information have vectors.
+4. Test with abstracts from several disciplines and inspect whether the top
+   results plausibly fit. This is a semantic discovery aid, not a peer-reviewed
+   recommendation or a guarantee of journal acceptance.
+5. After staging review, deploy the same migrations and monitor the production
+   queue. Do not apply migrations manually to a live database; use the normal
+   deployment pipeline.
 
-### File Locations
-
-| File | Purpose |
-|---|---|
-| `docs/seed-openalex-journals.md` | Short import policy and safe entry point |
-| `docs/openalex-journal-import.md` | Full staging, Coolify, metadata, indexation, and pilot runbook |
-| `docs/journal-finder.md` | Journal‑finder specification and integration with imported `Journal` rows |
-| `src/lib/openalex/import-journals.ts` | Bounded, resumable importer used by the protected cron route |
-| `src/app/api/journals/find-by-abstract/route.ts` | API endpoint to create (per finder doc) |
-| `components/journal-finder/` | Frontend component directory (create per finder doc) |
-
-### When to Implement Each
-
-| Priority | Trigger | Action |
-|---|---|---|
-| **P0 — Core data** | New ScholarBase installation or fresh catalog needed | Run the staging importer in `docs/openalex-journal-import.md` |
-| **P1 — Core feature** | Users need help finding venues for their papers | Implement `docs/journal-finder.md` |
-| **P1 + P0 — Both** | You want both a curated journal directory AND an abstract‑matching tool | Do Step 1–2 of the sequence above, then implement the finder |
-| **P2 — Polish** | Add approved external metrics | Design a separate provenance-aware enrichment job |
-
-### Integration Summary
-
-```
-                         +----------------------+
-                         |  Coolify OpenAlex job |
-                         |  (bounded importer)   |
-                         +----------+-----------+
-                                    |
-                                    v  (catalog + user journals + embeddings)
-                         +----------------------+
-                         |   journals in DB     |
-                         |   (user‑created +     |
-                         |    imported from OpenAlex) |
-                         +----------+-----------+
-                                    |
-                                    v  (cosine similarity search)
-                         +----------------------+
-                         |  docs/journal-finder  |
-                         |  (abstract‑to‑journal |
-                         |   matcher on /journals)|
-                         +----------------------+
-```
-
-### Key Takeaway
-
-- **Run the staging importer first** → you get a populated existing `Journal` table with descriptions, provenance, index status, and embeddings.
-- **Then implement the finder** → it immediately has data to match against.
-- **Optionally enrich** with approved cross‑matches (Scopus/ABDC/Web of Science).
-- **Both documentation files** are ready for you to read and act on.
-
-### Quick Start Recap
-
-```bash
-# 1. Check the runbook → `docs/openalex-journal-import.md`
-# 2. Run the staging pilot → `GET /api/cron/import-openalex-journals?limit=5`
-# 3. Inspect staging rows and embedding queue
-# 4. Implement the finder → `docs/journal-finder.md` → API + frontend
-```
-
-The importer runbook and finder specification are cross-referenced. The
-recommended sequence is staging pilot → inspect metadata/indexation/activity →
-enable larger batches → implement abstract matching.
-
+The existing OpenAlex importer populates the journal catalogue and source
+metadata; see [the importer runbook](./openalex-journal-import.md). The optional
+About-summary job may improve scope coverage, but the finder does not depend on
+AI-generated summaries being present. Web of Science and CiteScore are not
+required for topical matching and remain future enrichment work.

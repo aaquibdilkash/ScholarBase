@@ -18,7 +18,7 @@ trigram + `tsvector` indexes, and no search query reads an embedding.
 | Research tool     | `ResearchTool`     | `name`, `use`, `description`                                                                                                      |
 | Research grant    | `ResearchGrant`    | `title`, `description`                                                                                                            |
 | Course            | `Course`           | `title`, `provider`, `instructor`, `format`, `level`, `description`                                                               |
-| Journal           | `Journal`          | `title`, `publisher`, `about`, `subjectArea`                                                                                      |
+| Journal           | `Journal`          | `title`, `subjectArea`, `about`, DOAJ subjects/keywords, Scopus subject areas, JCR disciplines, SCImago categories/areas, `publisher` |
 | Result            | `ExamsAndResults`  | `title`, `description`, `category`, `conductingBody`, `session`                                                                   |
 | Survey            | `ResearchSurvey`   | `title`, `description`                                                                                                            |
 | Call for papers   | `CallForPaper`     | `title`, `location`, `description`                                                                                                |
@@ -31,6 +31,13 @@ trigram + `tsvector` indexes, and no search query reads an embedding.
 A publication is embedded from its metadata plus abstract; the full text is not
 stored or fetched. Rich-text bodies are stripped to plain text by
 `stripHtmlTags`. Empty text means no vector and no job.
+
+Journal embeddings are the topical-fit representation used by [Journal
+Finder](./journal-finder.md). Citation metrics and index statuses are not
+embedded; they remain separate result context. The worker chunks long journal
+profiles, repeats the title in each chunk, and averages chunk vectors. The
+Journal Finder applies the same bounded chunking to submitted abstracts before
+querying the journal HNSW index. User abstracts are not persisted.
 
 Recommendation and JournalReview triggers watch only `feedback`. A supervisor or
 journal rename does not re-enqueue every child; editing the feedback picks up the
@@ -49,8 +56,9 @@ a table, enum value, index, trigger, or watched column drifts from it.
   tracer cannot follow the `createRequire` call that loads the native ONNX
   backend; the entry includes only the build platform's binary (the full
   package is ~550 MB across platforms).
-- Inputs are capped at 2,000 characters before tokenization. MiniLM truncates at
-  256 tokens, so longer input would be discarded anyway.
+- Inputs are capped at 2,000 characters per model call item. MiniLM truncates at
+  256 tokens; journal profiles and Journal Finder abstracts are therefore split
+  into bounded chunks and averaged so later topics are represented too.
 - Vectors are mean-pooled and L2-normalized by the pipeline, then stored with
   cosine distance (`<=>`).
 - Model loading is lazy. A missing network or a failed download leaves jobs
@@ -210,7 +218,7 @@ card via `<RelatedContent>`:
 | `/research-tools/[id]`     | `RESEARCH_TOOL`     | Related research tools     |
 | `/grants/[id]`             | `RESEARCH_GRANT`    | Related grants             |
 | `/learn/[id]`              | `COURSE`            | Related courses            |
-| `/journals/[id]`           | `JOURNAL`           | Related journals           |
+| `/journal-finder/[id]`           | `JOURNAL`           | Related journals           |
 | `/results/[id]`            | `RESULT`            | Related results            |
 | `/surveys/[id]`            | `RESEARCH_SURVEY`   | Related surveys            |
 | `/call-for-papers/[id]`    | `CALL_FOR_PAPER`    | Related events             |

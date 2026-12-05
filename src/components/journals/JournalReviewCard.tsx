@@ -63,7 +63,7 @@ export function JournalReviewCard({
       queryClient.setQueryData(["user_review_status", review.journalId], null);
 
       toast("Review deleted successfully.", "success");
-      router.push(`/journals/${review.journalId}`);
+      router.push(`/journal-finder/${review.journalId}`);
       return { refresh: false };
     } catch (error) {
       toast((error as Error).message, "error");
@@ -84,7 +84,7 @@ export function JournalReviewCard({
   return (
     <ListPageCardShell
       // Reviews have no page of their own; they live inline on the journal page.
-      detailPageHref={`/journals/${review.journalId}`}
+      detailPageHref={`/journal-finder/${review.journalId}`}
       // Share payload: mirror the journal's review section.
       shareTitle={`Review of ${review.journal?.title || "Journal"}`
       }
@@ -163,7 +163,7 @@ export function JournalReviewCard({
       managementControls={
         isOwner ? (
           <OwnerActionsDropdown
-            editHref={`/journals/${review.journalId}/review/${review.id}/edit`}
+            editHref={`/journal-finder/${review.journalId}/review/${review.id}/edit`}
             onDelete={handleDeleteFromDropdown}
             isOwner={true}
             editLabel="Edit Review"
@@ -178,7 +178,7 @@ export function JournalReviewCard({
         </p>
       ) : null}
       <Link
-        href={`/journals/${review.journalId}`}
+        href={`/journal-finder/${review.journalId}`}
         prefetch={false}
         className="block group"
       >

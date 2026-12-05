@@ -67,11 +67,11 @@ describe("ActivityItemCard headlines", () => {
     expect(text).not.toContain("|||");
 
     const reviewLink = container.querySelector(
-      'a[href="/journals/journal-1"]',
+      'a[href="/journal-finder/journal-1"]',
     );
     expect(reviewLink?.textContent).toContain("Testing working");
 
-    const journalLink = container.querySelector('a[href="/journals/journal-1"]');
+    const journalLink = container.querySelector('a[href="/journal-finder/journal-1"]');
     expect(journalLink?.textContent).toContain("Testing working");
   });
 

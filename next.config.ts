@@ -121,6 +121,23 @@ const nextConfig: NextConfig = {
         destination: "/exams-and-results/:path*",
         permanent: true,
       },
+      // Journal pages are now grouped under Journal Finder; preserve old
+      // bookmarks, search results, and API clients.
+      {
+        source: "/journals",
+        destination: "/journal-finder",
+        permanent: true,
+      },
+      {
+        source: "/journals/:path*",
+        destination: "/journal-finder/:path*",
+        permanent: true,
+      },
+      {
+        source: "/api/journals/:path*",
+        destination: "/api/journal-finder/:path*",
+        permanent: true,
+      },
     ];
   },
   async headers() {

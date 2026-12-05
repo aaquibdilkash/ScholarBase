@@ -39,7 +39,7 @@ export function WriteJournalReviewButton({
   if (initialHasReview && activeReviewId) {
     return (
       <OwnerActionsDropdown
-        editHref={`/journals/${journalId}/review/${activeReviewId}/edit`}
+        editHref={`/journal-finder/${journalId}/review/${activeReviewId}/edit`}
         onDelete={async () => {
           try {
             const response = await deleteMutation.mutateAsync(activeReviewId);
@@ -81,7 +81,7 @@ export function WriteJournalReviewButton({
   return (
     <Link
       prefetch={false}
-      href={`/journals/${journalId}/review/add`}
+      href={`/journal-finder/${journalId}/review/add`}
       className="sb-button-primary w-auto"
     >
       + Review

@@ -89,3 +89,29 @@ describe("AI crawler metadata", () => {
     expect(bots.test("Mozilla/5.0 (compatible; Google-Extended/1.0)")).toBe(true);
   });
 });
+
+describe("Journal Finder route migration", () => {
+  it("preserves old journal page and API URLs with permanent redirects", async () => {
+    const redirects = await nextConfig.redirects?.();
+
+    expect(redirects).toEqual(
+      expect.arrayContaining([
+        {
+          source: "/journals",
+          destination: "/journal-finder",
+          permanent: true,
+        },
+        {
+          source: "/journals/:path*",
+          destination: "/journal-finder/:path*",
+          permanent: true,
+        },
+        {
+          source: "/api/journals/:path*",
+          destination: "/api/journal-finder/:path*",
+          permanent: true,
+        },
+      ]),
+    );
+  });
+});

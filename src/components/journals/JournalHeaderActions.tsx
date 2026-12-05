@@ -73,7 +73,7 @@ export function JournalHeaderActions({
 
   if (!isDeleted && !isJournalOwner && !hasReview) {
     return (
-      <Link prefetch={false} href={`/journals/${journalId}/review/add`} className="sb-button-primary w-auto">
+      <Link prefetch={false} href={`/journal-finder/${journalId}/review/add`} className="sb-button-primary w-auto">
         + Review
       </Link>
     );
@@ -163,7 +163,7 @@ export function JournalHeaderActions({
                 )}
                 {hasReview && reviewId && (
                   <>
-                    <Link prefetch={false} role="menuitem" href={`/journals/${journalId}/review/${reviewId}/edit`} className="sb-menu-item" onClick={() => setOpen(false)}>
+                    <Link prefetch={false} role="menuitem" href={`/journal-finder/${journalId}/review/${reviewId}/edit`} className="sb-menu-item" onClick={() => setOpen(false)}>
                       Edit Review
                     </Link>
                     <button type="button" role="menuitem" onClick={() => { setOpen(false); setPendingDelete("review"); }} className="sb-menu-item text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-400/10">
@@ -176,7 +176,7 @@ export function JournalHeaderActions({
           )}
         </div>
         {!isDeleted && !hasReview && (
-          <Link prefetch={false} href={`/journals/${journalId}/review/add`} className="sb-button-primary w-auto">
+          <Link prefetch={false} href={`/journal-finder/${journalId}/review/add`} className="sb-button-primary w-auto">
             + Review
           </Link>
         )}

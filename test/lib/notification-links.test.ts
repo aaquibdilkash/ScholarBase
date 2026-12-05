@@ -36,7 +36,7 @@ describe("target links", () => {
           targetId: "journal-1/review-1",
         }),
       ),
-    ).toBe("/journals/journal-1");
+    ).toBe("/journal-finder/journal-1");
   });
 
   it("routes a recommendation to the supervisor's recommendation section", () => {
@@ -65,7 +65,7 @@ describe("target links", () => {
         getNotificationLink(
           notification({ targetType, targetId: "journal-1/review-1" }),
         ),
-      ).toBe("/journals/journal-1");
+      ).toBe("/journal-finder/journal-1");
     }
   });
 
@@ -75,7 +75,7 @@ describe("target links", () => {
         getNotificationLink(
           notification({ type, targetType: "journalReview", targetId: "j1/r1" }),
         ),
-      ).toBe("/journals/j1#comments");
+      ).toBe("/journal-finder/j1#comments");
     }
   });
 

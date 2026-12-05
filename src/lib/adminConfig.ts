@@ -18,7 +18,7 @@ export const ADMIN_SECTIONS: AdminSection[] = [
   { id: "reports", title: "Reports", href: "/admin/reports" },
   { id: "feed", title: "Feed", href: "/feed" },
   { id: "blog", title: "Blogs", href: "/blogs" },
-  { id: "journals", title: "Journals", href: "/journals" },
+  { id: "journals", title: "Journals", href: "/journal-finder" },
   { id: "researchTools", title: "Research Tools", href: "/research-tools" },
   { id: "researchGrants", title: "Research Grants", href: "/grants" },
   { id: "courses", title: "Learning Zone", href: "/learn" },

@@ -23,8 +23,8 @@ describe("buildSearchHref", () => {
   });
 
   it("treats a whitespace-only box as empty", () => {
-    expect(buildSearchHref("/journals", "?q=genomics&tab=latest", "   ")).toBe(
-      "/journals?tab=latest",
+    expect(buildSearchHref("/journal-finder", "?q=genomics&tab=latest", "   ")).toBe(
+      "/journal-finder?tab=latest",
     );
   });
 

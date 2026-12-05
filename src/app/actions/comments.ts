@@ -216,7 +216,7 @@ export async function createComment(
   // so their notification targetId must be the composite `parentId/childId`
   // (same as vote notifications and activity rows) for the link to resolve the
   // parent section (`/supervisor/<id>#recommendations`,
-  // `/journals/<id>#reviews`). A bare child id makes getNotificationLink()
+  // `/journal-finder/<id>#reviews`). A bare child id makes getNotificationLink()
   // return null and the card renders as a dead div instead of a Link.
   const notificationTargetId = await resolveNestedNotificationTargetId(
     prisma,

@@ -220,7 +220,7 @@ const PublicationDetailPage = async ({
             <p className="mt-1 break-words text-sm font-semibold text-indigo-800 dark:text-indigo-200 [overflow-wrap:anywhere]">
               {p.journal ? (
                 <Link
-                  href={`/journals/${p.journal.id}`}
+                  href={`/journal-finder/${p.journal.id}`}
                   prefetch={false}
                   className="hover:underline"
                 >

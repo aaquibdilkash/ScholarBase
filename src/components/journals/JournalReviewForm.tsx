@@ -129,7 +129,7 @@ export default function JournalReviewForm({
           "edit",
         );
         toast("Review updated successfully!", "success");
-        router.push(`/journals/${journalId}`);
+        router.push(`/journal-finder/${journalId}`);
       } else {
         toast(actionErrorMessage(result, "Failed to update review."), "error");
       }
@@ -140,7 +140,7 @@ export default function JournalReviewForm({
       // toast and the user stays on the form to retry.
       const ok = await submit(() => createJournalReview(formData, journalId));
       if (ok) {
-        router.push(`/journals/${journalId}`);
+        router.push(`/journal-finder/${journalId}`);
       }
     }
   }

@@ -46,7 +46,7 @@ WHERE name IN ('pg_trgm', 'vector');
 
 Both pickers use plain insensitive `contains` on the columns that identify the
 row — `name`/`handle` for scholars, `title`/`publisher`/`issn` for journals — the
-same predicate as the `/scholars`, `/messages`, and `/journals` searches. A
+same predicate as the `/scholars`, `/messages`, and `/journal-finder` searches. A
 single non-indexable branch inside an `OR` (a `similarity()` call, say) forces
 the whole statement into a sequential scan, because the planner cannot use the
 indexable branches alone without missing rows. Any future picker that wants
@@ -75,7 +75,7 @@ indexes every declared field, not only the high-traffic ones.
 | Research tools | `ResearchTool` | `name`, `website`, `use`, `description` |
 | Grants | `ResearchGrant` | `title`, `amount`, `description`, `applyLink`, `infoLink` |
 | Courses | `Course` | `title`, `provider`, `instructor`, `format`, `level`, `description` |
-| Journals | `Journal` | `title`, `publisher`, `about`, `issn` |
+| Journals | `Journal` | `title`, `publisher`, `about`, ISSN-L, print ISSN, electronic ISSN |
 | Results | `ExamsAndResults` | `title`, `description`, `category`, `conductingBody`, `session` |
 | Surveys | `ResearchSurvey` | `title`, `description` |
 | Calls for papers | `CallForPaper` | `title`, `location`, `description` |

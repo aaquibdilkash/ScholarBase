@@ -1,6 +1,6 @@
 /**
  * The journal picker is used when linking a publication. It must mirror the
- * fast user searches and the `/journals` list search: match the fields that
+ * fast user searches and the `/journal-finder` list search: match the fields that
  * identify a journal (title, publisher, and all ISSN forms) with an insensitive `contains`,
  * which PostgreSQL serves from the trigram indexes.
  *

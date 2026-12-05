@@ -14,8 +14,8 @@ export default function NewJournalPage() {
     <CreateOrEditPageShell
       title={CREATE_PAGE_TEXT.journals.title}
       description={CREATE_PAGE_TEXT.journals.description}
-      backHref="/journals"
-      backLabel="Back to Journals"
+      backHref="/journal-finder"
+      backLabel="Back to Journal Finder"
     >
       <JournalForm mode="create" />
     </CreateOrEditPageShell>

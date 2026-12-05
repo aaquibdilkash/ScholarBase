@@ -127,7 +127,7 @@ export default function JournalForm({
       if (response.success && response.data) {
         const data = response.data as JournalWithAuthor;
         upsertToList<JournalWithAuthor>(queryClient, ["journals"], data, mode);
-        router.push(`/journals/${data.id}`);
+        router.push(`/journal-finder/${data.id}`);
       }
     },
   });

@@ -52,6 +52,13 @@ const MIGRATION = (
       "prisma/migrations/20261119120000_result_kind/migration.sql",
     ),
     "utf8",
+  ) +
+  readFileSync(
+    join(
+      process.cwd(),
+      "prisma/migrations/20261205202000_journal_finder_embeddings/migration.sql",
+    ),
+    "utf8",
   )
 )
   // The original migrations are intentionally immutable; the forward migrations
@@ -73,12 +80,17 @@ const ENTITY_ENTRIES = Object.entries(EMBEDDING_TABLES) as Array<
 >;
 
 function triggerColumns(triggerName: string): string[] {
-  const match = MIGRATION.match(
+  const matches = [...MIGRATION.matchAll(
     new RegExp(
       `CREATE TRIGGER "${triggerName}"\\s+BEFORE INSERT OR UPDATE OF\\s+([\\s\\S]*?)\\s+ON "public"\\."`,
+      "g",
     ),
-  );
+  )];
 
+  const match =
+    triggerName === "Journal_embedding_enqueue_trg"
+      ? matches.at(-1)
+      : matches[0];
   if (!match) {
     throw new Error(`Trigger ${triggerName} not found in embedding migration.`);
   }
@@ -168,6 +180,15 @@ describe("semantic embedding migration", () => {
         [...EMBEDDING_TRIGGER_FIELDS[entityType]],
       );
     }
+  });
+
+  it("requeues active journals after the Journal Finder projection changes", () => {
+    expect(MIGRATION).toContain(
+      'SET "embedding" = NULL\nWHERE "isDeleted" = false',
+    );
+    expect(MIGRATION).toMatch(
+      /INSERT INTO "public"\."EmbeddingJob"[\s\S]*?'JOURNAL'[\s\S]*?WHERE journal\."isDeleted" = false/,
+    );
   });
 
   it("creates exactly one trigger per entity table", () => {

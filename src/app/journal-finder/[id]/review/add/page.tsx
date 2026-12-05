@@ -30,7 +30,7 @@ export default async function AddJournalReviewPage({
     <CreateOrEditPageShell
       title={`Review ${journal.title}`}
       description={`Share your experience submitting, publishing, or reviewing for ${journal.title} to help fellow scholars choose wisely.`}
-      backHref={`/journals/${id}`}
+      backHref={`/journal-finder/${id}`}
       backLabel="Cancel"
       maxWidth="sm"
     >

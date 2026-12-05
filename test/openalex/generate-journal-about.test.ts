@@ -15,6 +15,9 @@ const journal = {
   publisher: "Publisher",
   website: "https://journal.example",
   aimsScopeUrl: "https://journal.example/aims-and-scope",
+  doajJournalUrl: null,
+  doajAuthorInstructionsUrl: null,
+  doajEditorialBoardUrl: null,
   subjectArea: "Virology",
   openAlexTopics: [],
   authorId: "catalog",
@@ -200,6 +203,59 @@ describe("Journal About summaries", () => {
       expect(JSON.stringify(requestedBodies[1])).toContain(journal.website);
     });
 
+    it("tries official pages before using an explicit-scope DOAJ record", async () => {
+      const journalWithSourceUrls = {
+        ...journal,
+        doajAuthorInstructionsUrl: "https://journal.example/authors",
+        doajEditorialBoardUrl: "https://journal.example/editorial-board",
+        doajJournalUrl: "https://doaj.org/toc/12345678",
+      };
+      const requestedUrls: string[] = [];
+      const fetcher: typeof fetch = async (_input, init) => {
+        const body = JSON.parse(String(init?.body)) as {
+          contents: Array<{ parts: Array<{ text: string }> }>;
+        };
+        const prompt = body.contents[0]?.parts[0]?.text ?? "";
+        const requestedUrl = prompt.match(
+          /Summarize the journal scope from this page: (https:\/\/[^\n]+)/u,
+        )?.[1];
+        if (requestedUrl) requestedUrls.push(requestedUrl);
+
+        return Response.json(
+          requestedUrl === journalWithSourceUrls.doajJournalUrl
+            ? geminiResponse(
+                "The journal publishes virology research.",
+                requestedUrl,
+                requestedUrl,
+              )
+            : geminiResponse("", "", requestedUrl),
+        );
+      };
+
+      await expect(
+        fetchJournalAboutWithFallback(journalWithSourceUrls, {
+          geminiApiKey: "gemini-test-key",
+          groqApiKey: "groq-test-key",
+          fetcher,
+        }),
+      ).resolves.toMatchObject({
+        model: "gemini-3.5-flash-lite",
+        result: {
+          status: "found",
+          summary: {
+            sourceUrl: journalWithSourceUrls.doajJournalUrl,
+          },
+        },
+      });
+      expect(requestedUrls).toEqual([
+        journalWithSourceUrls.aimsScopeUrl,
+        `${journalWithSourceUrls.website}/`,
+        journalWithSourceUrls.doajAuthorInstructionsUrl,
+        journalWithSourceUrls.doajEditorialBoardUrl,
+        journalWithSourceUrls.doajJournalUrl,
+      ]);
+    });
+
     it("falls back to Groq when Gemini URL Context fails", async () => {
       const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
       const requestedUrls: string[] = [];
@@ -333,6 +389,41 @@ describe("Journal About summaries", () => {
     }>;
     expect(messages[1]?.content).toContain(
       "https://journal.example/aims-and-scope",
+    );
+  });
+
+  it("includes relevant stored journal URLs in the Groq search context", async () => {
+    let requestBody: Record<string, unknown> | undefined;
+    const journalWithSourceUrls = {
+      ...journal,
+      doajJournalUrl: "https://doaj.org/toc/12345678",
+      doajAuthorInstructionsUrl: "https://journal.example/authors",
+      doajEditorialBoardUrl: "https://journal.example/editorial-board",
+    };
+
+    await fetchGroqSearchedJournalAbout(
+      journalWithSourceUrls,
+      "test-api-key",
+      async (_input, init) => {
+        requestBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
+        return Response.json(
+          groqResponse("The journal publishes virology research."),
+        );
+      },
+    );
+
+    const messages = requestBody?.messages as Array<{
+      role: string;
+      content: string;
+    }>;
+    expect(messages[1]?.content).toContain(
+      journalWithSourceUrls.doajJournalUrl,
+    );
+    expect(messages[1]?.content).toContain(
+      journalWithSourceUrls.doajAuthorInstructionsUrl,
+    );
+    expect(messages[1]?.content).toContain(
+      journalWithSourceUrls.doajEditorialBoardUrl,
     );
   });
 

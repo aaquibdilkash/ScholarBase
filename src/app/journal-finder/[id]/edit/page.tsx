@@ -62,7 +62,7 @@ export default async function EditJournalPage({
     <CreateOrEditPageShell
       title={EDIT_PAGE_TEXT.journals.title}
       description={EDIT_PAGE_TEXT.journals.description}
-      backHref={`/journals/${journal.id}`}
+      backHref={`/journal-finder/${journal.id}`}
       backLabel="Cancel and Back to Journal"
     >
       <JournalForm

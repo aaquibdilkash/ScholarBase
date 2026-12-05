@@ -20,7 +20,7 @@ export function JournalsList({
   initialQuery?: string;
 }) {
   const { query, setQuery, appliedQuery, isDebouncing, handleSearch, handleClear } = useListSearch(
-    "/journals",
+    "/journal-finder",
     initialQuery,
   );
   // Client-side search: the key tracks the applied term, so a new term fetches

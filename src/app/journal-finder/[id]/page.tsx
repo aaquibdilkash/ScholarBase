@@ -47,11 +47,11 @@ export async function generateMetadata({
       journal.about ||
       `${journal.title}${journal.publisher ? ` by ${journal.publisher}` : ""}${journal.issn ? ` (ISSN ${journal.issn})` : ""}`
     ).replace(/<[^>]*>/g, " "),
-    path: `/journals/${journal.id}`,
+    path: `/journal-finder/${journal.id}`,
     type: "article",
     publishedTime: journal.createdAt,
     modifiedTime: journal.editedAt,
-    section: "Journals",
+    section: "Journal Finder",
   });
 }
 
@@ -73,8 +73,8 @@ const JournalDetailPage = async ({
     if (!removed) notFound();
     return (
       <RemovedContentNotice
-        backHref="/journals"
-        backLabel="Back to Journals"
+        backHref="/journal-finder"
+        backLabel="Back to Journal Finder"
         entityId={removed.id}
         module="JOURNAL"
         ownerId={removed.authorId}
@@ -145,7 +145,7 @@ const JournalDetailPage = async ({
     "use server";
     const res = await deleteJournal(j.id);
     if (res?.success === false) return res;
-    return { redirect: "/journals", invalidateQueries: [["journals"]] };
+    return { redirect: "/journal-finder", invalidateQueries: [["journals"]] };
   }
 
   return (
@@ -155,7 +155,7 @@ const JournalDetailPage = async ({
           data={[
             buildContentJsonLd({
               type: CONTENT_SCHEMA.journal,
-              path: `/journals/${j.id}`,
+              path: `/journal-finder/${j.id}`,
               name: j.title,
               description: j.about || j.title,
               author:
@@ -189,8 +189,8 @@ const JournalDetailPage = async ({
               },
             }),
             buildBreadcrumbList([
-              { name: "Journals", path: "/journals" },
-              { name: j.title, path: `/journals/${j.id}` },
+              { name: "Journal Finder", path: "/journal-finder" },
+              { name: j.title, path: `/journal-finder/${j.id}` },
             ]),
           ]}
         />
@@ -228,8 +228,8 @@ const JournalDetailPage = async ({
       frozenEntityType="POST"
       frozenOwnerId={j.author?.id ?? null}
       frozenHasActiveAppeal={j.hasActiveAppeal ?? false}
-      backHref="/journals"
-      backLabel="Back to Journals"
+      backHref="/journal-finder"
+      backLabel="Back to Journal Finder"
       authorHref={j.isAnonymous ? undefined : `/scholars/${j.author?.id}`}
       authorName={j.isAnonymous ? "Anonymous Scholar" : j.author?.name || "Scholar"}
       authorHandle={j.isAnonymous ? undefined : j.author?.handle || undefined}
@@ -262,7 +262,7 @@ const JournalDetailPage = async ({
           }
         />
       }
-      footerCommentsHref={`/journals/${j.id}#comments`}
+      footerCommentsHref={`/journal-finder/${j.id}#comments`}
       footerCommentsCount={j.totalComments}
       footerReportMenu={
         <ReportMenu
@@ -302,7 +302,7 @@ const JournalDetailPage = async ({
           <JournalHeaderActions
             journalId={j.id}
             isJournalOwner={user?.id === j.author?.id}
-            journalEditHref={`/journals/${j.id}/edit`}
+            journalEditHref={`/journal-finder/${j.id}/edit`}
             onDeleteJournal={handleDelete}
             initialHasReview={reviewMeta.hasUserReview}
             initialUserReviewId={reviewMeta.userReviewId}
@@ -313,60 +313,60 @@ const JournalDetailPage = async ({
       <div className="grid grid-cols-2 gap-2 sm:gap-4 mb-4 sm:mb-6">
         {j.subjectArea && (
           <div className="metric-card bg-indigo-50">
-            <p className="text-xs text-indigo-500 font-medium uppercase tracking-wider">
+            <p className="text-xs text-slate-900 dark:text-slate-100 font-medium uppercase tracking-wider">
               Subject Area
             </p>
-            <p className="mt-1 break-words text-sm font-semibold text-indigo-800 [overflow-wrap:anywhere]">
+            <p className="mt-1 break-words text-sm font-semibold text-slate-900 dark:text-slate-100 [overflow-wrap:anywhere]">
               {j.subjectArea}
             </p>
           </div>
         )}
         {j.publisher && (
           <div className="metric-card bg-cyan-50">
-            <p className="text-xs text-cyan-500 font-medium uppercase tracking-wider">
+            <p className="text-xs text-slate-900 dark:text-slate-100 font-medium uppercase tracking-wider">
               Publisher
             </p>
-            <p className="mt-1 break-words text-sm font-semibold text-cyan-800 [overflow-wrap:anywhere]">
+            <p className="mt-1 break-words text-sm font-semibold text-slate-900 dark:text-slate-100 [overflow-wrap:anywhere]">
               {j.publisher}
             </p>
           </div>
         )}
         {j.issn && (
           <div className="metric-card bg-rose-50">
-            <p className="text-xs text-rose-500 font-medium uppercase tracking-wider">
+            <p className="text-xs text-slate-900 dark:text-slate-100 font-medium uppercase tracking-wider">
               ISSN-L
             </p>
-            <p className="mt-1 break-words text-sm font-semibold text-rose-800 [overflow-wrap:anywhere]">
+            <p className="mt-1 break-words text-sm font-semibold text-slate-900 dark:text-slate-100 [overflow-wrap:anywhere]">
               {formatIssn(j.issn) || j.issn}
             </p>
           </div>
         )}
         {j.printIssn && (
           <div className="metric-card bg-rose-50">
-            <p className="text-xs text-rose-500 font-medium uppercase tracking-wider">
+            <p className="text-xs text-slate-900 dark:text-slate-100 font-medium uppercase tracking-wider">
               Print ISSN
             </p>
-            <p className="mt-1 break-words text-sm font-semibold text-rose-800 [overflow-wrap:anywhere]">
+            <p className="mt-1 break-words text-sm font-semibold text-slate-900 dark:text-slate-100 [overflow-wrap:anywhere]">
               {formatIssn(j.printIssn) || j.printIssn}
             </p>
           </div>
         )}
         {j.electronicIssn && (
           <div className="metric-card bg-rose-50">
-            <p className="text-xs text-rose-500 font-medium uppercase tracking-wider">
+            <p className="text-xs text-slate-900 dark:text-slate-100 font-medium uppercase tracking-wider">
               Electronic ISSN
             </p>
-            <p className="mt-1 break-words text-sm font-semibold text-rose-800 [overflow-wrap:anywhere]">
+            <p className="mt-1 break-words text-sm font-semibold text-slate-900 dark:text-slate-100 [overflow-wrap:anywhere]">
               {formatIssn(j.electronicIssn) || j.electronicIssn}
             </p>
           </div>
         )}
         {j.openAlexDoajListed && (
           <div className="metric-card bg-teal-50">
-            <p className="text-xs font-medium uppercase tracking-wider text-teal-500">
+            <p className="text-xs font-medium uppercase tracking-wider text-slate-900 dark:text-slate-100">
               DOAJ
             </p>
-            <p className="mt-1 text-sm font-semibold text-teal-800">
+            <p className="mt-1 text-sm font-semibold text-slate-900 dark:text-slate-100">
               Listed
             </p>
           </div>
@@ -374,22 +374,22 @@ const JournalDetailPage = async ({
         {j.impactFactor != null &&
           j.impactFactor !== j.jcrImpactFactor && (
           <div className="metric-card bg-amber-50">
-            <p className="text-xs text-amber-500 font-medium uppercase tracking-wider">
+            <p className="text-xs text-slate-900 dark:text-slate-100 font-medium uppercase tracking-wider">
               {j.jcrImpactFactor !== null
                 ? "Curated Impact Factor"
                 : "Impact Factor"}
             </p>
-            <p className="text-sm font-semibold text-amber-800 mt-1">
+            <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 mt-1">
               {j.impactFactor}
             </p>
           </div>
         )}
         {j.jcrImpactFactor !== null && (
           <div className="metric-card bg-amber-50">
-            <p className="text-xs text-amber-500 font-medium uppercase tracking-wider">
+            <p className="text-xs text-slate-900 dark:text-slate-100 font-medium uppercase tracking-wider">
               Journal Impact Factor (JCR)
             </p>
-            <p className="text-sm font-semibold text-amber-800 mt-1">
+            <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 mt-1">
               {j.jcrImpactFactor}
               {j.jcrYear ? ` (${j.jcrYear})` : ""}
             </p>
@@ -397,20 +397,20 @@ const JournalDetailPage = async ({
         )}
         {j.scopusQuartile && j.scopusQuartile !== "NONE" && (
           <div className="metric-card bg-emerald-50">
-            <p className="text-xs text-emerald-500 font-medium uppercase tracking-wider">
+            <p className="text-xs text-slate-900 dark:text-slate-100 font-medium uppercase tracking-wider">
               Scopus Quartile
             </p>
-            <p className="text-sm font-semibold text-emerald-800 mt-1">
+            <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 mt-1">
               {j.scopusQuartile}
             </p>
           </div>
         )}
         {j.scopusIndexStatus !== "UNKNOWN" && (
           <div className="metric-card bg-emerald-50">
-            <p className="text-xs font-medium uppercase tracking-wider text-emerald-500">
+            <p className="text-xs font-medium uppercase tracking-wider text-slate-900 dark:text-slate-100">
               Scopus Coverage
             </p>
-            <p className="mt-1 text-sm font-semibold text-emerald-800">
+            <p className="mt-1 text-sm font-semibold text-slate-900 dark:text-slate-100">
               {j.scopusIndexStatus === "VERIFIED"
                 ? "Active"
                 : j.scopusIndexStatus === "STALE"
@@ -422,10 +422,10 @@ const JournalDetailPage = async ({
         )}
         {j.abdcRanking && j.abdcRanking !== "NONE" && (
           <div className="metric-card bg-purple-50">
-            <p className="text-xs text-purple-500 font-medium uppercase tracking-wider">
+            <p className="text-xs text-slate-900 dark:text-slate-100 font-medium uppercase tracking-wider">
               ABDC Ranking
             </p>
-            <p className="text-sm font-semibold text-purple-800 mt-1">
+            <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 mt-1">
               {j.abdcRanking.replace("_STAR", "*")}
               {j.abdcYear ? ` (${j.abdcYear})` : ""}
             </p>
@@ -433,30 +433,30 @@ const JournalDetailPage = async ({
         )}
         {j.wosIndex && j.wosIndex !== "NONE" && (
           <div className="metric-card bg-blue-50">
-            <p className="text-xs text-blue-500 font-medium uppercase tracking-wider">
+            <p className="text-xs text-slate-900 dark:text-slate-100 font-medium uppercase tracking-wider">
               Web of Science Index
             </p>
-            <p className="text-sm font-semibold text-blue-800 mt-1">
+            <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 mt-1">
               {j.wosIndex}
             </p>
           </div>
         )}
         {j.wosQuartile && j.wosQuartile !== "NONE" && (
           <div className="metric-card bg-sky-50">
-            <p className="text-xs text-sky-500 font-medium uppercase tracking-wider">
+            <p className="text-xs text-slate-900 dark:text-slate-100 font-medium uppercase tracking-wider">
               Web of Science Quartile
             </p>
-            <p className="text-sm font-semibold text-sky-800 mt-1">
+            <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 mt-1">
               {j.wosQuartile}
             </p>
           </div>
         )}
         {j.sjrQuartile && j.sjrQuartile !== "NONE" && (
           <div className="metric-card bg-orange-50">
-            <p className="text-xs text-orange-500 font-medium uppercase tracking-wider">
+            <p className="text-xs text-slate-900 dark:text-slate-100 font-medium uppercase tracking-wider">
               SJR Quartile
             </p>
-            <p className="text-sm font-semibold text-orange-800 mt-1">
+            <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 mt-1">
               {j.sjrQuartile}
               {j.sjrYear ? ` (${j.sjrYear})` : ""}
             </p>
@@ -464,10 +464,10 @@ const JournalDetailPage = async ({
         )}
         {j.sjrScore != null && (
           <div className="metric-card bg-orange-50">
-            <p className="text-xs text-orange-500 font-medium uppercase tracking-wider">
+            <p className="text-xs text-slate-900 dark:text-slate-100 font-medium uppercase tracking-wider">
               SJR Score
             </p>
-            <p className="text-sm font-semibold text-orange-800 mt-1">
+            <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 mt-1">
               {j.sjrScore}
               {j.sjrYear ? ` (${j.sjrYear})` : ""}
             </p>
@@ -475,20 +475,20 @@ const JournalDetailPage = async ({
         )}
         {j.citeScore != null && (
           <div className="metric-card bg-teal-50">
-            <p className="text-xs text-teal-500 font-medium uppercase tracking-wider">
+            <p className="text-xs text-slate-900 dark:text-slate-100 font-medium uppercase tracking-wider">
               CiteScore
             </p>
-            <p className="text-sm font-semibold text-teal-800 mt-1">
+            <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 mt-1">
               {j.citeScore}
             </p>
           </div>
         )}
         {j.jcrQuartile !== "NONE" && (
           <div className="metric-card bg-amber-50">
-            <p className="text-xs font-medium uppercase tracking-wider text-amber-500">
+            <p className="text-xs font-medium uppercase tracking-wider text-slate-900 dark:text-slate-100">
               JCR Quartile
             </p>
-            <p className="mt-1 text-sm font-semibold text-amber-800">
+            <p className="mt-1 text-sm font-semibold text-slate-900 dark:text-slate-100">
               {j.jcrQuartile}
               {j.jcrYear ? ` (${j.jcrYear})` : ""}
             </p>

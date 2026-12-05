@@ -220,11 +220,11 @@ export const SEO_PAGES = {
         section: "Call for Papers",
     },
     journals: {
-        title: "Academic Journals | ScholarBase",
+        title: "Journal Finder | ScholarBase",
         description:
-            "Browse journals, add entries anonymously, and read scholar reviews.",
-        path: "/journals",
-        section: "Journals",
+            "Find journals that may fit your paper. Match an abstract to journal scopes and subject areas, then compare verified journal information.",
+        path: "/journal-finder",
+        section: "Journal Finder",
     },
     learn: {
         title: "Learning Zone | ScholarBase",
@@ -295,8 +295,8 @@ export const SEO_CREATE_PAGES = {
             "Report bugs, request features, or share feedback to improve the ScholarBase platform.",
     },
     journals: {
-        title: "Add a journal | ScholarBase",
-        description: "Add a journal with its publication details. Post anonymously if you prefer.",
+        title: "Suggest a journal | ScholarBase",
+        description: "Suggest a journal for the ScholarBase Journal Finder catalogue.",
     },
     learn: {
         title: "Add a course | ScholarBase",
@@ -366,8 +366,8 @@ export const CREATE_PAGE_TEXT = {
             "Report bugs, request features, or share feedback to improve the ScholarBase platform.",
     },
     journals: {
-        title: "Add a Journal",
-        description: "Add a journal with its publication details. Post anonymously if you prefer.",
+        title: "Suggest a Journal",
+        description: "Suggest a journal for the ScholarBase Journal Finder catalogue.",
     },
     learn: {
         title: "Add a Course",
@@ -442,7 +442,7 @@ export const EDIT_PAGE_TEXT = {
     journals: {
         title: "Edit Journal Details",
         description:
-            "Update metrics, descriptions, or links for this journal.",
+            "Update this journal’s catalogue details, source information, or scope.",
     },
     examsAndResults: {
         title: "Edit Exams & Results Information",
@@ -528,9 +528,9 @@ export const LIST_PAGE_TEXT = {
             "Search researchers, collaborators, and peers across the community.",
     },
     journals: {
-        title: "Journals",
+        title: "Journal Finder",
         description:
-            "Browse journals, add entries anonymously, and read scholar reviews.",
+            "Match your paper abstract to journal scopes and subject areas, then browse the journal catalogue.",
     },
     help: {
         title: "Scholar Suggest",
@@ -586,5 +586,4 @@ export const SHARE_INVITE = {
         text: "Join me on ScholarBase — connect with scholars, share research, and discover academic opportunities.",
     },
 } as const;
-
 

@@ -19,6 +19,10 @@ import { Prisma } from "@prisma/client";
 
 import prisma from "@/lib/db";
 
+import {
+  averageEmbeddingVectors,
+  splitJournalTextIntoChunks,
+} from "./chunks";
 import { embedTexts } from "./model";
 import { loadEmbeddingSources, type EmbeddingSourceMap } from "./sources";
 import { EMBEDDING_TABLES, type EmbeddingEntityType } from "./text";
@@ -279,9 +283,24 @@ export async function runEmbeddingWorker(options?: {
   }
 
   let vectors: number[][];
+  const embeddingInputs: string[] = [];
+  const candidateRanges = candidates.map((candidate) => {
+    const start = embeddingInputs.length;
+    const inputs =
+      candidate.job.entityType === "JOURNAL"
+        ? splitJournalTextIntoChunks(candidate.text)
+        : [candidate.text];
+    embeddingInputs.push(...inputs);
+    return { start, end: embeddingInputs.length };
+  });
 
   try {
-    vectors = await embedTexts(candidates.map((candidate) => candidate.text));
+    const chunkVectors = await embedTexts(embeddingInputs);
+    vectors = candidateRanges.map(({ start, end }) =>
+      end - start === 1
+        ? chunkVectors[start]
+        : averageEmbeddingVectors(chunkVectors.slice(start, end)),
+    );
   } catch (error) {
     const message = await releaseForModelFailure(jobs, error);
 

@@ -18,8 +18,10 @@ Imported rows are marked `dataSource=OPENALEX` and are posted by the configured
 ScholarBase catalog user. They are deliberately normal visible journal posts:
 `isFrozen=false` and `isAnonymous=false`, and the catalog user's `journalCount`
 is incremented for each new row. Imported rows do not create user activity or
-follower notifications. The existing embedding worker processes their semantic
-vectors separately.
+follower notifications. The embedding worker processes their topical-fit
+vectors separately. After the Journal Finder migration is deployed and the
+one-time journal re-embedding queue drains, those vectors power abstract
+matching; see the [Journal Finder runbook](./journal-finder.md).
 When a batch contains source records, the importer also invalidates the
 catalog user's profile caches so the journal carousel and count refresh. This
 does not create or update any user activity entries.
@@ -222,12 +224,16 @@ The separate protected route
 without About text. If DOAJ supplied an aims-and-scope URL, it first uses
 Gemini 3.5 Flash-Lite URL Context to read that specific public page; this does
 not use Google Search grounding. If that URL is inaccessible or does not yield
-a valid summary, it tries the OpenAlex journal homepage with URL Context. It
-accepts a Gemini result only when response metadata confirms it retrieved the
-cited URL. If neither page yields a valid summary, it falls back to Groq
-`openai/gpt-oss-20b` browser search, which is instructed to try those known
-official URLs before broader search. Journals without a DOAJ URL go directly
-to the homepage attempt when one is available.
+a valid summary, it tries the journal homepage, DOAJ-provided author
+instructions, and editorial-board pages with URL Context, in that order. The
+DOAJ journal record is tried last and accepted only if it explicitly states
+aims or scope. Fee, license, and index-provider URLs are not scope sources and
+are intentionally excluded. A Gemini result is accepted only when response
+metadata confirms it retrieved the cited URL. If none of these pages yields a
+valid summary, it falls back to Groq `openai/gpt-oss-20b` browser search, which
+is instructed to use the same known URLs before broader search. Journals
+without an aims-and-scope URL start with whichever of the other relevant URLs
+are available.
 
 The worker requests roughly 100-160 words of structured HTML: 2-3 short
 paragraphs and, when explicitly supported by the source, a brief bulleted list
@@ -237,11 +243,11 @@ URL. `GEMINI_API_KEY` enables the primary URL-context path; `GROQ_API_KEY` is
 required for fallback and journals without a DOAJ URL.
 
 The worker processes one journal per call and has its own Redis lock. Each
-successful journal normally needs one Gemini request; journals where DOAJ
-fails can use a second Gemini request for the homepage, followed by Groq if
-needed. URL page content counts toward Gemini input tokens, and the model quota
-is shared with other requests using that key. Groq fallback also uses its
-shared model quota. Start the About task every five minutes on staging, then
+successful journal normally needs one Gemini request; when URLs fail or lack
+scope text it may try up to five relevant pages before Groq fallback. URL page
+content counts toward Gemini input tokens, and the model quota is shared with
+other requests using that key. Groq fallback also uses its shared model quota.
+Start the About task every five minutes on staging, then
 review the generated summaries, fallback frequency, and both provider
 dashboards. With one request per run, five minutes allows up to 288 primary
 attempts per day; a one-minute schedule allows 1,440 runs and can exceed the
