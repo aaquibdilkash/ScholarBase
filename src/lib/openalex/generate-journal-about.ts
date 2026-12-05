@@ -12,7 +12,7 @@ const GROQ_MODEL = "openai/gpt-oss-20b";
 const LOCK_KEY = "openalex:journals:about-lock";
 const LOCK_TTL_MS = 10 * 60 * 1_000;
 const DEFAULT_LIMIT = 1;
-const MAX_LIMIT = 2;
+const MAX_LIMIT = 1;
 const GROQ_REQUEST_TIMEOUT_MS = 60_000;
 
 type GroqResponse = {
@@ -204,8 +204,8 @@ export async function fetchGroqSearchedJournalAbout(
         tools: [{ type: "browser_search" }],
         tool_choice: "required",
         temperature: 1,
-        max_completion_tokens: 2048,
-        reasoning_effort: "medium",
+        max_completion_tokens: 1024,
+        reasoning_effort: "low",
       }),
       signal: AbortSignal.timeout(GROQ_REQUEST_TIMEOUT_MS),
     },

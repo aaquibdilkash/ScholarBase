@@ -197,13 +197,16 @@ Each eligible journal triggers a Groq browser-search request. Groq's current
 plan, organization rate limits, and any browser-search charges must be checked
 in the Groq Console before scheduling repeated runs; do not assume the tool is
 free or that free-tier limits are sufficient for bulk enrichment.
-The worker processes at most 2 per call (default 1), sequentially, and has its
-own Redis lock. The 60-second per-request timeout bounds each search.
+The worker processes one journal per call and has its own Redis lock. Keep
+scheduled runs at least two minutes apart to reduce Groq's per-minute token
+limit collisions; other requests in the same Groq organization can still
+consume the shared model quota. Each call uses a reduced reasoning and output
+budget, and the 60-second timeout bounds the search.
 Do not schedule it until staging confirms the summaries,
-citations, API quota, and cost are acceptable. Even at the hard cap of two,
-a one-minute schedule could request up to 2,880 summaries per day. Generated
-text is labeled AI-generated in the journal UI and stores the source URL, model,
-and generation timestamp. A catalog account can edit it later.
+citations, API quota, and cost are acceptable. A one-minute schedule could
+request up to 1,440 summaries per day. Generated text is labeled AI-generated
+in the journal UI and stores the source URL, model, and generation timestamp.
+A catalog account can edit it later.
 
 To run a small one-time staging pilot, use the app URL and the staging app's
 `CRON_SECRET` as Coolify task environment variables, then call:

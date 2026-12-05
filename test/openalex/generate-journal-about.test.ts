@@ -43,7 +43,7 @@ describe("Groq journal About summaries", () => {
   it("clamps request batches", () => {
     expect(clampJournalAboutLimit(undefined)).toBe(1);
     expect(clampJournalAboutLimit(1.9)).toBe(1);
-    expect(clampJournalAboutLimit(50)).toBe(2);
+    expect(clampJournalAboutLimit(50)).toBe(1);
   });
 
   it("uses Groq browser search with the journal search model", async () => {
@@ -71,6 +71,8 @@ describe("Groq journal About summaries", () => {
     expect(requestBody?.model).toBe("openai/gpt-oss-20b");
     expect(requestBody?.tools).toEqual([{ type: "browser_search" }]);
     expect(requestBody?.tool_choice).toBe("required");
+    expect(requestBody?.max_completion_tokens).toBe(1024);
+    expect(requestBody?.reasoning_effort).toBe("low");
   });
 
   it("accepts only a summary whose source URL is included in citations", () => {
