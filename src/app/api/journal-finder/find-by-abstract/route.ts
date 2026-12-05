@@ -5,7 +5,10 @@ import {
   JOURNAL_FINDER_MIN_ABSTRACT_CHARACTERS,
 } from "@/constants/journal-finder";
 import { checkRateLimit, getRequestIpKey } from "@/lib/rate-limit";
-import { findJournalsForAbstract } from "@/lib/semantic/journal-finder";
+import {
+  findJournalsForAbstract,
+  JournalFinderEmbeddingError,
+} from "@/lib/semantic/journal-finder";
 import { stripHtmlTags } from "@/lib/html";
 
 export const runtime = "nodejs";
@@ -97,6 +100,16 @@ export async function POST(request: NextRequest) {
     return jsonResponse({ success: true, results });
   } catch (error) {
     console.error("[api/journal-finder/find-by-abstract]", error);
+    if (error instanceof JournalFinderEmbeddingError) {
+      return jsonResponse(
+        {
+          success: false,
+          error:
+            "Journal matching is temporarily unavailable while its model loads. Please try again shortly.",
+        },
+        503,
+      );
+    }
     return jsonResponse(
       {
         success: false,

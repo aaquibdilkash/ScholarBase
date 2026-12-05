@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   checkRateLimit: vi.fn(),
   getRequestIpKey: vi.fn(),
   findJournalsForAbstract: vi.fn(),
+  JournalFinderEmbeddingError: class JournalFinderEmbeddingError extends Error {},
 }));
 
 vi.mock("@/lib/rate-limit", () => ({
@@ -14,9 +15,11 @@ vi.mock("@/lib/rate-limit", () => ({
 
 vi.mock("@/lib/semantic/journal-finder", () => ({
   findJournalsForAbstract: mocks.findJournalsForAbstract,
+  JournalFinderEmbeddingError: mocks.JournalFinderEmbeddingError,
 }));
 
 import { POST } from "@/app/api/journal-finder/find-by-abstract/route";
+import { JournalFinderEmbeddingError } from "@/lib/semantic/journal-finder";
 
 const ABSTRACT = `We investigate how graph neural networks can identify
 structure in large scientific collaboration graphs and improve discovery. ${"Additional methods and results describe the study in detail. ".repeat(2)}`;
@@ -96,5 +99,19 @@ describe("POST /api/journal-finder/find-by-abstract", () => {
 
     expect(response.status).toBe(429);
     expect(mocks.findJournalsForAbstract).not.toHaveBeenCalled();
+  });
+
+  it("returns a retryable unavailable response when the embedding model fails", async () => {
+    mocks.findJournalsForAbstract.mockRejectedValue(
+      new JournalFinderEmbeddingError("Model config unavailable"),
+    );
+
+    const response = await POST(makeRequest({ abstract: ABSTRACT }));
+
+    expect(response.status).toBe(503);
+    await expect(response.json()).resolves.toMatchObject({
+      success: false,
+      error: expect.stringContaining("temporarily unavailable"),
+    });
   });
 });

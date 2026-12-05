@@ -40,11 +40,23 @@ type RawJournalFinderMatch = JournalFinderMatch & {
   similarity: number | string;
 };
 
+export class JournalFinderEmbeddingError extends Error {
+  constructor(cause: unknown) {
+    super("Journal Finder could not load its embedding model.", { cause });
+    this.name = "JournalFinderEmbeddingError";
+  }
+}
+
 export async function findJournalsForAbstract(
   abstract: string,
 ): Promise<JournalFinderMatch[]> {
   const chunks = splitTextIntoChunks(abstract);
-  const vectors = await embedTexts(chunks);
+  let vectors: number[][];
+  try {
+    vectors = await embedTexts(chunks);
+  } catch (error) {
+    throw new JournalFinderEmbeddingError(error);
+  }
   const vector = toVectorLiteral(averageEmbeddingVectors(vectors));
 
   const rows = await prisma.$queryRaw<RawJournalFinderMatch[]>`

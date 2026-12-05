@@ -30,6 +30,7 @@ import {
   MAX_JOURNAL_DESCRIPTION,
   MAX_JOURNAL_ISSN,
 } from "@/lib/constants";
+import { JOURNAL_FINDER_RESULT_LIMIT } from "@/constants/journal-finder";
 import { VISIBLE_PARENT_COMMENT_WHERE } from "@/lib/comment-visibility";
 import { validateExternalUrl } from "@/lib/external-url";
 import { METRIC_BOUNDS } from "@/constants/journal-metrics";
@@ -438,6 +439,92 @@ export async function getJournals(
   return loadContentPage("JOURNAL", { query: q, pageSize: limit, cursor }) as Promise<
   JournalWithAuthor[]
 >;
+}
+
+export async function getJournalCardsByIds(
+  journalIds: string[],
+): Promise<JournalWithAuthor[]> {
+  if (!Array.isArray(journalIds)) return [];
+
+  const ids = [
+    ...new Set(
+      journalIds.filter(
+        (id) => typeof id === "string" && id.length > 0 && id.length <= 64,
+      ),
+    ),
+  ].slice(0, JOURNAL_FINDER_RESULT_LIMIT);
+  if (ids.length === 0) return [];
+
+  const user = await getCurrentUser();
+  const userId = user?.id ?? "";
+  const journals = await prisma.journal.findMany({
+    where: { id: { in: ids }, isDeleted: false },
+    select: {
+      id: true,
+      title: true,
+      createdAt: true,
+      updatedAt: true,
+      editedAt: true,
+      authorId: true,
+      isAnonymous: true,
+      totalVotes: true,
+      totalBookmarks: true,
+      totalComments: true,
+      isFrozen: true,
+      hasActiveAppeal: true,
+      publisher: true,
+      subjectArea: true,
+      issn: true,
+      printIssn: true,
+      electronicIssn: true,
+      openAlexDoajListed: true,
+      jcrImpactFactor: true,
+      jcrYear: true,
+      jcrQuartile: true,
+      impactFactor: true,
+      scopusQuartile: true,
+      scopusIndexStatus: true,
+      abdcRanking: true,
+      abdcYear: true,
+      wosIndex: true,
+      wosQuartile: true,
+      sjrQuartile: true,
+      sjrScore: true,
+      sjrYear: true,
+      citeScore: true,
+      about: true,
+      aboutGeneratedAt: true,
+      website: true,
+      reviewCount: true,
+      ratingSum: true,
+      author: {
+        select: {
+          id: true,
+          name: true,
+          handle: true,
+          avatarUrl: true,
+          institutionVerifiedAt: true,
+          followers: {
+            where: { followerId: userId },
+            select: { followerId: true },
+          },
+        },
+      },
+      votes: {
+        where: { userId },
+        select: { voteType: true },
+      },
+      bookmarks: {
+        where: { userId },
+        select: { id: true },
+      },
+    },
+  });
+  const journalsById = new Map(journals.map((journal) => [journal.id, journal]));
+
+  return ids
+    .map((id) => journalsById.get(id))
+    .filter((journal): journal is NonNullable<typeof journal> => journal != null);
 }
 
 export const getJournalById = cache(

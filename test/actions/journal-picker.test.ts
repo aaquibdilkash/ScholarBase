@@ -26,7 +26,10 @@ vi.mock("@/lib/auth", () => ({
 }));
 vi.mock("@/lib/search-rate-limit", () => ({ allowSearchRequest }));
 
-import { searchJournalsForPicker } from "@/app/actions/journals";
+import {
+  getJournalCardsByIds,
+  searchJournalsForPicker,
+} from "@/app/actions/journals";
 
 beforeEach(() => {
   findMany.mockReset();
@@ -124,5 +127,63 @@ describe("searchJournalsForPicker", () => {
         }),
       }),
     );
+  });
+});
+
+describe("getJournalCardsByIds", () => {
+  it("loads live viewer-specific cards and preserves match ordering", async () => {
+    findMany.mockResolvedValue([
+      { id: "journal-2", title: "Second" },
+      { id: "journal-1", title: "First" },
+    ]);
+
+    await expect(
+      getJournalCardsByIds(["journal-1", "journal-2", "journal-1"]),
+    ).resolves.toEqual([
+      { id: "journal-1", title: "First" },
+      { id: "journal-2", title: "Second" },
+    ]);
+
+    expect(findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          id: { in: ["journal-1", "journal-2"] },
+          isDeleted: false,
+        },
+        select: expect.objectContaining({
+          votes: {
+            where: { userId: "viewer" },
+            select: { voteType: true },
+          },
+          bookmarks: {
+            where: { userId: "viewer" },
+            select: { id: true },
+          },
+          totalVotes: true,
+          totalBookmarks: true,
+          totalComments: true,
+          reviewCount: true,
+          ratingSum: true,
+          author: {
+            select: expect.objectContaining({
+              id: true,
+              name: true,
+              handle: true,
+              avatarUrl: true,
+              institutionVerifiedAt: true,
+              followers: {
+                where: { followerId: "viewer" },
+                select: { followerId: true },
+              },
+            }),
+          },
+        }),
+      }),
+    );
+  });
+
+  it("rejects empty ID input without querying", async () => {
+    await expect(getJournalCardsByIds([])).resolves.toEqual([]);
+    expect(findMany).not.toHaveBeenCalled();
   });
 });

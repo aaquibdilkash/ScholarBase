@@ -11,7 +11,7 @@
  * so a redeploy does not re-download the model. See
  * `docs/semantic-embeddings.md`.
  */
-import { mkdir } from "node:fs/promises";
+import { mkdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -39,10 +39,27 @@ async function loadExtractor() {
   env.allowLocalModels = false;
   env.allowRemoteModels = true;
 
-  return pipeline("feature-extraction", MODEL_ID, {
-    dtype: "q8",
-    device: "cpu",
-  });
+  const load = () =>
+    pipeline("feature-extraction", MODEL_ID, {
+      dtype: "q8",
+      device: "cpu",
+    });
+
+  try {
+    return await load();
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) {
+      throw error;
+    }
+
+    await rm(cacheDir, { recursive: true, force: true });
+    await mkdir(cacheDir, { recursive: true });
+    console.warn(
+      "[semantic-embeddings] Invalid cached model asset; clearing the embedding cache and retrying the download.",
+      { model: MODEL_ID },
+    );
+    return load();
+  }
 }
 
 type Extractor = Awaited<ReturnType<typeof loadExtractor>>;

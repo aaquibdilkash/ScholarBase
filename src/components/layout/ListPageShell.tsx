@@ -25,6 +25,7 @@ export type ListPageShellProps = {
   trending: ReactNode;
   all: ReactNode;
   headerContent?: ReactNode;
+  tabBar?: ReactNode;
 
   className?: string;
 };
@@ -42,6 +43,7 @@ export default function ListPageShell({
   trending,
   all,
   headerContent,
+  tabBar,
   className,
 }: ListPageShellProps) {
   const isTrendingTab = enableTrending && tab === "trending";
@@ -76,7 +78,9 @@ export default function ListPageShell({
 
       {headerContent}
 
-      {enableTrending && trendingHref ? (
+      {tabBar !== undefined ? (
+        tabBar
+      ) : enableTrending && trendingHref ? (
         <div className="mb-8 flex w-full flex-wrap gap-2 rounded-2xl border border-slate-200 bg-white/80 p-1.5 shadow-sm dark:border-slate-800 dark:bg-slate-950/80 sm:inline-flex sm:w-auto sm:gap-0">
           <Link prefetch={false}
             href={allHref}

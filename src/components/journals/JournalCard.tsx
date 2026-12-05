@@ -32,10 +32,12 @@ export function JournalCard({
   journal,
   currentUserId,
   viewWebsiteHref,
+  matchRank,
 }: {
   journal: JournalWithAuthor;
   currentUserId?: string;
   viewWebsiteHref?: string;
+  matchRank?: number;
 }) {
   const queryClient = useQueryClient();
   const { toast } = useToast();
@@ -195,6 +197,11 @@ export function JournalCard({
         prefetch={false}
         className="block group"
       >
+        {matchRank != null && (
+          <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+            Best match {matchRank}
+          </p>
+        )}
         <h2 className="mb-2 break-words [overflow-wrap:anywhere] text-lg font-semibold leading-tight text-slate-950 dark:text-slate-50">
           {journal.title}
         </h2>

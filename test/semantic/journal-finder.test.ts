@@ -16,6 +16,7 @@ vi.mock("@/lib/semantic/model", () => ({
 }));
 
 import {
+  JournalFinderEmbeddingError,
   findJournalsForAbstract,
 } from "@/lib/semantic/journal-finder";
 import {
@@ -122,5 +123,14 @@ describe("journal finder matching", () => {
     expect(query).toContain('journal."doajKeywords"');
     expect(query).toContain("ORDER BY journal.");
     expect(query).toContain("LIMIT ?");
+  });
+
+  it("reports embedding failures before querying the journal index", async () => {
+    mocks.embedTexts.mockRejectedValue(new SyntaxError("Invalid model config"));
+
+    await expect(
+      findJournalsForAbstract("A sufficiently long research abstract."),
+    ).rejects.toBeInstanceOf(JournalFinderEmbeddingError);
+    expect(mocks.queryRaw).not.toHaveBeenCalled();
   });
 });

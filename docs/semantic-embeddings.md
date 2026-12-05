@@ -63,6 +63,9 @@ a table, enum value, index, trigger, or watched column drifts from it.
   cosine distance (`<=>`).
 - Model loading is lazy. A missing network or a failed download leaves jobs
   queued and returns HTTP 503 from the cron route; the next run retries.
+- If a cached model asset is invalid JSON, the loader clears the dedicated
+  embedding cache once and retries the download. If initialization still fails,
+  Journal Finder responds with HTTP 503 so the client can retry.
 
 Environment:
 
