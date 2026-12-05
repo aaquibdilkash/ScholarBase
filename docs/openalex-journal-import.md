@@ -33,7 +33,8 @@ environment-specific values:
 OPENALEX_IMPORT_AUTHOR_ID=<catalog account id in this environment>
 OPENALEX_IMPORT_AUTHOR_EMAIL=<alternative; resolved against this environment's User table>
 OPENALEX_API_KEY=<optional OpenAlex key>
-GROQ_API_KEY=<server-side key for the separate About summary task>
+GEMINI_API_KEY=<primary URL Context key for the About summary task>
+GROQ_API_KEY=<server-side fallback key for the About summary task>
 CRON_SECRET=<this app's own cron secret>
 ```
 
@@ -180,33 +181,40 @@ through existing rows in bounded batches without rescanning the files or
 reapplying overrides. Metric years and source URLs are stored alongside the
 values.
 
-## Groq About summaries
+## Journal About summaries
 
 The separate protected route
-`GET /api/cron/generate-journal-about?limit=1` uses Groq's built-in browser
-search with `openai/gpt-oss-20b` to draft a short scope summary for OpenAlex
-journals that do not yet have About text. It requests roughly 100-160 words of
-structured HTML: 2-3 short paragraphs and, when explicitly supported by the
-official source, a brief bulleted list of subject areas. The output is
-sanitized and checked against the existing 2,048-character visible-text limit.
-It searches for an official journal
-or publisher page, requires the selected source URL to appear in the response's
-source citations, and skips the record if no suitable cited source is returned.
+`GET /api/cron/generate-journal-about?limit=1` processes one OpenAlex journal
+without About text. If DOAJ supplied an aims-and-scope URL, it first uses
+Gemini 3.5 Flash-Lite URL Context to read that specific public page; this does
+not use Google Search grounding. If that URL is inaccessible or does not yield
+a valid summary, it tries the OpenAlex journal homepage with URL Context. It
+accepts a Gemini result only when response metadata confirms it retrieved the
+cited URL. If neither page yields a valid summary, it falls back to Groq
+`openai/gpt-oss-20b` browser search, which is instructed to try those known
+official URLs before broader search. Journals without a DOAJ URL go directly
+to the homepage attempt when one is available.
 
-Each eligible journal triggers a Groq browser-search request. Groq's current
-plan, organization rate limits, and any browser-search charges must be checked
-in the Groq Console before scheduling repeated runs; do not assume the tool is
-free or that free-tier limits are sufficient for bulk enrichment.
-The worker processes one journal per call and has its own Redis lock. Keep
-scheduled runs at least two minutes apart to reduce Groq's per-minute token
-limit collisions; other requests in the same Groq organization can still
-consume the shared model quota. Each call uses a reduced reasoning and output
-budget, and the 60-second timeout bounds the search.
-Do not schedule it until staging confirms the summaries,
-citations, API quota, and cost are acceptable. A one-minute schedule could
-request up to 1,440 summaries per day. Generated text is labeled AI-generated
-in the journal UI and stores the source URL, model, and generation timestamp.
-A catalog account can edit it later.
+The worker requests roughly 100-160 words of structured HTML: 2-3 short
+paragraphs and, when explicitly supported by the source, a brief bulleted list
+of subject areas. The output is sanitized and checked against the existing
+2,048-character visible-text limit. Generated rows record the model and source
+URL. `GEMINI_API_KEY` enables the primary URL-context path; `GROQ_API_KEY` is
+required for fallback and journals without a DOAJ URL.
+
+The worker processes one journal per call and has its own Redis lock. Each
+successful journal normally needs one Gemini request; journals where DOAJ
+fails can use a second Gemini request for the homepage, followed by Groq if
+needed. URL page content counts toward Gemini input tokens, and the model quota
+is shared with other requests using that key. Groq fallback also uses its
+shared model quota. Start the About task every five minutes on staging, then
+review the generated summaries, fallback frequency, and both provider
+dashboards. With one request per run, five minutes allows up to 288 primary
+attempts per day; a one-minute schedule allows 1,440 runs and can exceed the
+daily quota even before homepage retries or other app usage. Do not reduce to
+one minute unless observed usage and fallback rates show enough daily quota
+headroom. Generated text is labeled AI-generated in the journal UI. A catalog
+account can edit it later.
 
 To run a small one-time staging pilot, use the app URL and the staging app's
 `CRON_SECRET` as Coolify task environment variables, then call:

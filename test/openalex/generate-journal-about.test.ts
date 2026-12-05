@@ -1,7 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import {
   clampJournalAboutLimit,
+  fetchGeminiUrlJournalAbout,
+  fetchJournalAboutWithFallback,
   fetchGroqSearchedJournalAbout,
   parseGroqSearchedJournalAbout,
 } from "@/lib/openalex/generate-journal-about";
@@ -12,6 +14,7 @@ const journal = {
   issn: "0022-538X",
   publisher: "Publisher",
   website: "https://journal.example",
+  aimsScopeUrl: "https://journal.example/aims-and-scope",
   subjectArea: "Virology",
   openAlexTopics: [],
   authorId: "catalog",
@@ -39,11 +42,255 @@ function groqResponse(about: string, citedUrl = sourceUrl) {
   };
 }
 
-describe("Groq journal About summaries", () => {
+describe("Journal About summaries", () => {
   it("clamps request batches", () => {
     expect(clampJournalAboutLimit(undefined)).toBe(1);
     expect(clampJournalAboutLimit(1.9)).toBe(1);
     expect(clampJournalAboutLimit(50)).toBe(1);
+  });
+
+  describe("Gemini URL-context journal About summaries", () => {
+    const geminiResponse = (
+      about: string,
+      source = journal.aimsScopeUrl,
+      retrievedUrl = journal.aimsScopeUrl,
+    ) => ({
+      candidates: [
+        {
+          content: { parts: [{ text: JSON.stringify({ about, sourceUrl: source }) }] },
+          urlContextMetadata: {
+            urlMetadata: [
+              {
+                retrievedUrl,
+                urlRetrievalStatus: "URL_RETRIEVAL_STATUS_SUCCESS",
+              },
+            ],
+          },
+        },
+      ],
+    });
+
+    it("uses URL Context without Google Search and accepts only retrieved citations", async () => {
+      let requestUrl = "";
+      let requestHeaders: HeadersInit | undefined;
+      let requestBody: Record<string, unknown> | undefined;
+      const fetcher: typeof fetch = async (input, init) => {
+        requestUrl = String(input);
+        requestHeaders = init?.headers;
+        requestBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
+        return Response.json(
+          geminiResponse("The journal publishes virology research."),
+        );
+      };
+
+      await expect(
+        fetchGeminiUrlJournalAbout(
+          journal,
+          journal.aimsScopeUrl,
+          "gemini-test-key",
+          fetcher,
+        ),
+      ).resolves.toEqual({
+        status: "found",
+        summary: {
+          about: "The journal publishes virology research.",
+          sourceUrl: journal.aimsScopeUrl,
+        },
+      });
+
+      expect(requestUrl).toBe(
+        "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
+      );
+      expect(new Headers(requestHeaders).get("x-goog-api-key")).toBe(
+        "gemini-test-key",
+      );
+      expect(requestBody?.tools).toEqual([{ urlContext: {} }]);
+      expect(JSON.stringify(requestBody)).not.toContain("googleSearch");
+      expect(JSON.stringify(requestBody)).toContain(journal.aimsScopeUrl);
+
+      await expect(
+        fetchGeminiUrlJournalAbout(
+          journal,
+          journal.aimsScopeUrl,
+          "gemini-test-key",
+          async () =>
+            Response.json(
+              geminiResponse(
+                "Unverified summary.",
+                "https://not-retrieved.example/scope",
+                journal.aimsScopeUrl,
+              ),
+            ),
+        ),
+      ).resolves.toEqual({
+        status: "retryable",
+        reason: "source_not_in_url_context",
+      });
+    });
+
+    it("prefers Gemini when the DOAJ page is retrieved successfully", async () => {
+      const fetcher = vi.fn<typeof fetch>(async () =>
+        Response.json(
+          geminiResponse("The journal publishes virology research."),
+        ),
+      );
+
+      await expect(
+        fetchJournalAboutWithFallback(journal, {
+          geminiApiKey: "gemini-test-key",
+          fetcher,
+        }),
+      ).resolves.toEqual({
+        result: {
+          status: "found",
+          summary: {
+            about: "The journal publishes virology research.",
+            sourceUrl: journal.aimsScopeUrl,
+          },
+        },
+        model: "gemini-3.5-flash-lite",
+      });
+      expect(fetcher).toHaveBeenCalledOnce();
+    });
+
+    it("tries the official homepage after the DOAJ URL fails", async () => {
+      const requestedBodies: Array<Record<string, unknown>> = [];
+      const fetcher: typeof fetch = async (_input, init) => {
+        const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+        requestedBodies.push(body);
+        const userMessage = body.contents as Array<{
+          parts: Array<{ text: string }>;
+        }>;
+        const prompt = userMessage[0]?.parts[0]?.text ?? "";
+        const homepageRequest = prompt.startsWith(
+          "Summarize the journal scope from this page: https://journal.example/\n",
+        );
+        return Response.json(
+          homepageRequest
+            ? geminiResponse(
+                "The journal publishes virology research.",
+                journal.website,
+                journal.website,
+              )
+            : geminiResponse(
+                "",
+                "",
+                journal.aimsScopeUrl,
+              ),
+        );
+      };
+
+      await expect(
+        fetchJournalAboutWithFallback(journal, {
+          geminiApiKey: "gemini-test-key",
+          fetcher,
+        }),
+      ).resolves.toEqual({
+        result: {
+          status: "found",
+          summary: {
+            about: "The journal publishes virology research.",
+            sourceUrl: "https://journal.example/",
+          },
+        },
+        model: "gemini-3.5-flash-lite",
+      });
+      expect(requestedBodies).toHaveLength(2);
+      expect(JSON.stringify(requestedBodies[0])).toContain(journal.aimsScopeUrl);
+      expect(JSON.stringify(requestedBodies[1])).toContain(journal.website);
+    });
+
+    it("falls back to Groq when Gemini URL Context fails", async () => {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      const requestedUrls: string[] = [];
+      const fetcher: typeof fetch = async (input) => {
+        requestedUrls.push(String(input));
+        if (String(input).includes("generativelanguage.googleapis.com")) {
+          return new Response("URL Context unavailable", { status: 503 });
+        }
+        return Response.json(
+          groqResponse("The journal publishes virology research."),
+        );
+      };
+
+      try {
+        await expect(
+          fetchJournalAboutWithFallback(journal, {
+            geminiApiKey: "gemini-test-key",
+            groqApiKey: "groq-test-key",
+            fetcher,
+          }),
+        ).resolves.toEqual({
+          result: {
+            status: "found",
+            summary: {
+              about: "The journal publishes virology research.",
+              sourceUrl,
+            },
+          },
+          model: "openai/gpt-oss-20b",
+        });
+        expect(warn).toHaveBeenCalledTimes(2);
+      } finally {
+        warn.mockRestore();
+      }
+
+      expect(requestedUrls).toHaveLength(3);
+      expect(requestedUrls[0]).toContain("generativelanguage.googleapis.com");
+      expect(requestedUrls[1]).toContain("generativelanguage.googleapis.com");
+      expect(requestedUrls[2]).toContain("api.groq.com");
+    });
+
+    it("tries the homepage when there is no DOAJ URL", async () => {
+      const journalWithoutUrl = { ...journal, aimsScopeUrl: null };
+      const fetcher = vi.fn<typeof fetch>(async () =>
+        Response.json(
+          geminiResponse(
+            "The journal publishes virology research.",
+            journal.website,
+            journal.website,
+          ),
+        ),
+      );
+
+      await expect(
+        fetchJournalAboutWithFallback(journalWithoutUrl, {
+          geminiApiKey: "gemini-test-key",
+          fetcher,
+        }),
+      ).resolves.toMatchObject({
+        model: "gemini-3.5-flash-lite",
+        result: { status: "found" },
+      });
+      expect(fetcher).toHaveBeenCalledOnce();
+      expect(String(fetcher.mock.calls[0]?.[0])).toContain(
+        "generativelanguage.googleapis.com",
+      );
+    });
+
+    it("uses Groq directly when neither DOAJ nor homepage URL exists", async () => {
+      const journalWithoutUrls = {
+        ...journal,
+        aimsScopeUrl: null,
+        website: null,
+      };
+      const fetcher = vi.fn<typeof fetch>(async () =>
+        Response.json(groqResponse("The journal publishes virology research.")),
+      );
+
+      await expect(
+        fetchJournalAboutWithFallback(journalWithoutUrls, {
+          geminiApiKey: "gemini-test-key",
+          groqApiKey: "groq-test-key",
+          fetcher,
+        }),
+      ).resolves.toMatchObject({
+        model: "openai/gpt-oss-20b",
+        result: { status: "found" },
+      });
+      expect(fetcher).toHaveBeenCalledOnce();
+      expect(String(fetcher.mock.calls[0]?.[0])).toContain("api.groq.com");
+    });
   });
 
   it("uses Groq browser search with the journal search model", async () => {
@@ -54,13 +301,20 @@ describe("Groq journal About summaries", () => {
       requestUrl = String(input);
       requestHeaders = init?.headers;
       requestBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
-      return new Response(
-        JSON.stringify(groqResponse("The journal publishes virology research.")),
-        { status: 200, headers: { "content-type": "application/json" } },
+      return Response.json(
+        groqResponse("The journal publishes virology research."),
       );
     };
 
-    await fetchGroqSearchedJournalAbout(journal, "test-api-key", fetcher);
+    await expect(
+      fetchGroqSearchedJournalAbout(journal, "test-api-key", fetcher),
+    ).resolves.toEqual({
+      status: "found",
+      summary: {
+        about: "The journal publishes virology research.",
+        sourceUrl,
+      },
+    });
 
     expect(requestUrl).toBe(
       "https://api.groq.com/openai/v1/chat/completions",
@@ -73,6 +327,13 @@ describe("Groq journal About summaries", () => {
     expect(requestBody?.tool_choice).toBe("required");
     expect(requestBody?.max_completion_tokens).toBe(1024);
     expect(requestBody?.reasoning_effort).toBe("low");
+    const messages = requestBody?.messages as Array<{
+      role: string;
+      content: string;
+    }>;
+    expect(messages[1]?.content).toContain(
+      "https://journal.example/aims-and-scope",
+    );
   });
 
   it("accepts only a summary whose source URL is included in citations", () => {
@@ -80,6 +341,29 @@ describe("Groq journal About summaries", () => {
       parseGroqSearchedJournalAbout(
         groqResponse("The journal publishes research in public health."),
       ),
+    ).toEqual({
+      about: "The journal publishes research in public health.",
+      sourceUrl,
+    });
+    expect(
+      parseGroqSearchedJournalAbout({
+        choices: [
+          {
+            message: {
+              content: JSON.stringify({
+                about: "The journal publishes research in public health.",
+                sourceUrl,
+              }),
+              executed_tools: [
+                {
+                  type: "browser_search",
+                  search_results: { results: [{ url: sourceUrl }] },
+                },
+              ],
+            },
+          },
+        ],
+      }),
     ).toEqual({
       about: "The journal publishes research in public health.",
       sourceUrl,
@@ -101,12 +385,6 @@ describe("Groq journal About summaries", () => {
                 about: "A source URL inside JSON is not a citation.",
                 sourceUrl,
               }),
-              executed_tools: [
-                {
-                  type: "browser_search",
-                  search_results: { results: [{ url: sourceUrl }] },
-                },
-              ],
             },
           },
         ],
@@ -169,5 +447,46 @@ describe("Groq journal About summaries", () => {
         groqResponse("x".repeat(2049)),
       ),
     ).toBeNull();
+  });
+
+  it("distinguishes no source from a response that should be retried", async () => {
+    const fetcher: typeof fetch = async () =>
+      Response.json({
+        choices: [
+          {
+            message: {
+              content: JSON.stringify({ about: "", sourceUrl: "" }),
+              executed_tools: [
+                {
+                  type: "browser_search",
+                  search_results: { results: [] },
+                },
+              ],
+            },
+          },
+        ],
+      });
+
+    await expect(
+      fetchGroqSearchedJournalAbout(journal, "test-api-key", fetcher),
+    ).resolves.toEqual({
+      status: "unavailable",
+      reason: "no_official_scope_source",
+    });
+
+    const malformedFetcher: typeof fetch = async () =>
+      Response.json({
+        choices: [{ message: { content: "Unexpected Groq response" } }],
+      });
+    await expect(
+      fetchGroqSearchedJournalAbout(
+        journal,
+        "test-api-key",
+        malformedFetcher,
+      ),
+    ).resolves.toEqual({
+      status: "retryable",
+      reason: "malformed_json",
+    });
   });
 });
