@@ -19,7 +19,7 @@ export function NetnoKitCard() {
         prefetch={false}
         className="block group"
       >
-        <h2 className="mb-2 break-words text-xl font-semibold leading-tight text-slate-950 transition-colors group-hover:text-blue-700 dark:text-slate-50 dark:group-hover:text-blue-300">
+        <h2 className="mb-2 break-words text-xl font-semibold leading-tight text-slate-950 dark:text-slate-50">
           NetnoKit — Netnography Comment Exporter
         </h2>
         <p className="break-words text-base leading-7 text-slate-600 dark:text-slate-300">

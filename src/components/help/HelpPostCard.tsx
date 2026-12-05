@@ -134,7 +134,7 @@ export function HelpPostCard({
                 {helpPost.category}
               </span>
             </div>
-            <h2 className="mb-1 break-words [overflow-wrap:anywhere] text-lg font-semibold leading-tight text-slate-950 transition-colors group-hover:text-blue-700 dark:text-slate-50 dark:group-hover:text-blue-300">
+            <h2 className="mb-1 break-words [overflow-wrap:anywhere] text-lg font-semibold leading-tight text-slate-950 dark:text-slate-50">
               {helpPost.title}
             </h2>
             {helpPost.subject && (

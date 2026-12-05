@@ -145,7 +145,7 @@ export function CourseCard({
       }
     >
       <Link href={`/learn/${course.id}`} prefetch={false} className="block group">
-        <h2 className="mb-2 break-words [overflow-wrap:anywhere] text-lg font-semibold leading-tight text-slate-950 transition-colors group-hover:text-blue-700 dark:text-slate-50 dark:group-hover:text-blue-300">
+        <h2 className="mb-2 break-words [overflow-wrap:anywhere] text-lg font-semibold leading-tight text-slate-950 dark:text-slate-50">
           {course.title}
         </h2>
         {details.length > 0 && (

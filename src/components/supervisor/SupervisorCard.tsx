@@ -151,7 +151,7 @@ export function SupervisorCard({
     >
       <Link href={`/supervisor/${supervisor.id}`} prefetch={false} className="block group">
         <div className="min-w-0 w-full">
-          <h3 className="max-w-full break-words text-lg font-semibold leading-tight text-slate-950 transition-colors group-hover:text-blue-700 dark:text-slate-50 dark:group-hover:text-blue-300 mb-2 [overflow-wrap:anywhere]">
+          <h3 className="max-w-full break-words text-lg font-semibold leading-tight text-slate-950 dark:text-slate-50 mb-2 [overflow-wrap:anywhere]">
             {supervisor.name}
           </h3>
           <p className="mb-2 whitespace-normal break-words text-sm font-medium text-slate-600 dark:text-slate-300 [overflow-wrap:anywhere]">

@@ -32,26 +32,7 @@ export default async function JournalsPage({
     <ListPageShell
       title={LIST_PAGE_TEXT.journals.title}
       description={LIST_PAGE_TEXT.journals.description}
-      headerContent={
-        <section
-          aria-labelledby="journal-finder-form-heading"
-          className="mb-8 rounded-2xl border border-blue-200 bg-gradient-to-br from-blue-100 via-indigo-50 to-violet-100 p-4 shadow-sm dark:border-slate-700 dark:from-blue-950/50 dark:via-slate-900 dark:to-violet-950/50 sm:p-6"
-        >
-          <div className="mb-4">
-            <h2
-              id="journal-finder-form-heading"
-              className="text-xl font-semibold text-slate-950 dark:text-slate-50"
-            >
-              Match your abstract to journal scopes
-            </h2>
-            <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-              Get a shortlist based on available aims, scope, and subject-area
-              information.
-            </p>
-          </div>
-          <JournalFinder />
-        </section>
-      }
+      headerContent={<JournalFinder />}
       addHref="/journal-finder/add"
       addLabel="+ Suggest a Journal"
       tab={tab}
