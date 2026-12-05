@@ -1,7 +1,7 @@
 /**
  * The journal picker is used when linking a publication. It must mirror the
  * fast user searches and the `/journals` list search: match the fields that
- * identify a journal (title, publisher, ISSN) with an insensitive `contains`,
+ * identify a journal (title, publisher, and all ISSN forms) with an insensitive `contains`,
  * which PostgreSQL serves from the trigram indexes.
  *
  * Regression it locks down: the old raw-SQL version added
@@ -42,6 +42,8 @@ describe("searchJournalsForPicker", () => {
         title: "Nature",
         publisher: "Springer",
         issn: "0028-0836",
+        printIssn: "0028-0836",
+        electronicIssn: "2049-3630",
       },
     ]);
 
@@ -54,14 +56,30 @@ describe("searchJournalsForPicker", () => {
           { title: { contains: "Nature", mode: "insensitive" } },
           { publisher: { contains: "Nature", mode: "insensitive" } },
           { issn: { contains: "Nature", mode: "insensitive" } },
+          { printIssn: { contains: "Nature", mode: "insensitive" } },
+          { electronicIssn: { contains: "Nature", mode: "insensitive" } },
         ],
       },
-      select: { id: true, title: true, publisher: true, issn: true },
+      select: {
+        id: true,
+        title: true,
+        publisher: true,
+        issn: true,
+        printIssn: true,
+        electronicIssn: true,
+      },
       orderBy: { createdAt: "desc" },
       take: 5,
     });
     expect(results).toEqual([
-      { id: "j1", title: "Nature", publisher: "Springer", issn: "0028-0836" },
+      {
+        id: "j1",
+        title: "Nature",
+        publisher: "Springer",
+        issn: "0028-0836",
+        printIssn: "0028-0836",
+        electronicIssn: "2049-3630",
+      },
     ]);
   });
 
@@ -100,6 +118,8 @@ describe("searchJournalsForPicker", () => {
             { title: { contains: "Nature", mode: "insensitive" } },
             { publisher: { contains: "Nature", mode: "insensitive" } },
             { issn: { contains: "Nature", mode: "insensitive" } },
+            { printIssn: { contains: "Nature", mode: "insensitive" } },
+            { electronicIssn: { contains: "Nature", mode: "insensitive" } },
           ],
         }),
       }),

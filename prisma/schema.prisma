@@ -1906,7 +1906,16 @@ model Journal {
   id              String    @id @default(cuid())
   title           String
   issn            String?
+  printIssn       String?
+  electronicIssn  String?
   impactFactor    Float?
+  jcrImpactFactor Float?
+  jcrYear         Int?
+  jcrQuartile     Quartile  @default(NONE)
+  jcrDisciplines  String[]  @default([])
+  jcrCategoryQuartiles String[] @default([])
+  jcrTotalCitations Int?
+  jcrSourceUrl    String?
   scopusQuartile  Quartile  @default(NONE)
   abdcRanking     AbdcTier  @default(NONE)
   wosIndex        WosIndex  @default(NONE)
@@ -1933,37 +1942,71 @@ model Journal {
 
   /// Provenance for catalog imports. Imported rows are attributed to the
   /// configured ScholarBase catalog user and remain visible as normal posts.
-  dataSource                   JournalDataSource @default(USER)
-  openAlexId                   String?           @unique
-  openAlexUpdatedAt            DateTime?
-  openAlexFirstPublicationYear Int?
-  openAlexLastPublicationYear  Int?
-  openAlexWorksCount           Int?
-  openAlexCitedByCount         Int?
-  openAlexHIndex               Int?
-  openAlexTwoYearMeanCitedness Float?
-  openAlexIsCore               Boolean?
-  openAlexDoajListed           Boolean?
-  openAlexTopics               Json?
-  openAlexListedIn             Json?
-  sourceDataCheckedAt          DateTime?
-  aboutSourceUrl               String?
-  aboutFetchedAt               DateTime?
-  aboutGeneratedAt             DateTime?
-  aboutGenerationModel         String?
-  scopusIndexStatus            JournalIndexStatus @default(UNKNOWN)
-  scopusCheckedAt              DateTime?
-  scopusSourceUrl              String?
-  scopusDataVersion            String?
-  abdcIndexStatus              JournalIndexStatus @default(UNKNOWN)
-  abdcCheckedAt                DateTime?
-  abdcSourceUrl                String?
-  abdcYear                     Int?
-  sjrYear                      Int?
-  sjrSourceUrl                 String?
-  wosIndexStatus               JournalIndexStatus @default(UNKNOWN)
-  wosCheckedAt                 DateTime?
-  wosSourceUrl                 String?
+  dataSource                    JournalDataSource  @default(USER)
+  openAlexId                    String?            @unique
+  openAlexUpdatedAt             DateTime?
+  openAlexFirstPublicationYear  Int?
+  openAlexLastPublicationYear   Int?
+  openAlexWorksCount            Int?
+  openAlexCitedByCount          Int?
+  openAlexHIndex                Int?
+  openAlexTwoYearMeanCitedness  Float?
+  openAlexIsCore                Boolean?
+  openAlexDoajListed            Boolean?
+  openAlexTopics                Json?
+  openAlexListedIn              Json?
+  sourceDataCheckedAt           DateTime?
+  doajDataVersion               String?
+  doajJournalUrl                String?
+  doajSubjects                  String?
+  doajKeywords                  String?
+  doajAcceptedLanguages         String?
+  doajLicense                   String?
+  doajLicenseTermsUrl           String?
+  doajReviewProcess             String?
+  doajReviewProcessUrl          String?
+  doajHasPlagiarismScreening    Boolean?
+  doajEditorialBoardUrl         String?
+  doajAuthorInstructionsUrl     String?
+  doajAverageWeeksToPublication Int?
+  doajHasApc                    Boolean?
+  doajApcAmount                 String?
+  doajApcInformationUrl         String?
+  doajHasWaiverPolicy           Boolean?
+  doajWaiverPolicyUrl           String?
+  doajHasOtherFees              Boolean?
+  doajOtherFeesInformationUrl   String?
+  doajPreservationServices      String?
+  aboutSourceUrl                String?
+  aboutFetchedAt                DateTime?
+  aboutGeneratedAt              DateTime?
+  aboutGenerationModel          String?
+  scopusIndexStatus             JournalIndexStatus @default(UNKNOWN)
+  scopusCheckedAt               DateTime?
+  scopusSourceUrl               String?
+  scopusDataVersion             String?
+  scopusCoverage                String?
+  scopusDiscontinuedTitles      String?
+  scopusLanguages               String?
+  scopusOpenAccessStatus        String?
+  scopusSubjectCodes            String[]           @default([])
+  scopusSubjectAreas            String[]           @default([])
+  abdcIndexStatus               JournalIndexStatus @default(UNKNOWN)
+  abdcCheckedAt                 DateTime?
+  abdcSourceUrl                 String?
+  abdcYear                      Int?
+  abdcJournalStartYear          Int?
+  abdcFieldOfResearch           String?
+  sjrYear                       Int?
+  sjrSourceUrl                  String?
+  scimagoHIndex                 Int?
+  scimagoOpenAccess             Boolean?
+  scimagoOpenAccessDiamond      Boolean?
+  scimagoCategories             String[]           @default([])
+  scimagoAreas                  String[]           @default([])
+  wosIndexStatus                JournalIndexStatus @default(UNKNOWN)
+  wosCheckedAt                  DateTime?
+  wosSourceUrl                  String?
 
   // ZERO-COMPUTE FIELDS
   totalVotes     Int                         @default(0)

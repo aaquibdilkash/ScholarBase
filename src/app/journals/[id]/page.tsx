@@ -29,6 +29,7 @@ import RelatedContent from "@/components/content/RelatedContent";
 import { getRelatedContent } from "@/lib/semantic/related";
 import { getModeratorDeletedContent } from "@/lib/deleted-content";
 import { RemovedContentNotice } from "@/components/moderation/RemovedContentNotice";
+import { formatIssn } from "@/lib/publishing/identifiers";
 
 export async function generateMetadata({
   params,
@@ -92,6 +93,49 @@ const JournalDetailPage = async ({
   const initialReviews = await getJournalReviews(id, 0, 1);
 
   const j = journal;
+  const hasImportedJournalDetails = Boolean(
+    j.doajJournalUrl ||
+      j.doajSubjects ||
+      j.doajKeywords ||
+      j.doajAcceptedLanguages ||
+      j.doajLicense ||
+      j.doajReviewProcess ||
+      j.doajHasPlagiarismScreening !== null ||
+      j.doajAverageWeeksToPublication !== null ||
+      j.doajHasApc !== null ||
+      j.doajHasWaiverPolicy !== null ||
+      j.doajHasOtherFees !== null ||
+      j.doajPreservationServices ||
+      j.doajApcAmount ||
+      j.doajDataVersion ||
+      j.doajLicenseTermsUrl ||
+      j.doajReviewProcessUrl ||
+      j.doajEditorialBoardUrl ||
+      j.doajAuthorInstructionsUrl ||
+      j.doajApcInformationUrl ||
+      j.doajWaiverPolicyUrl ||
+      j.doajOtherFeesInformationUrl ||
+      j.aboutSourceUrl ||
+      j.scopusCoverage ||
+      j.scopusDiscontinuedTitles ||
+      j.scopusLanguages ||
+      j.scopusOpenAccessStatus ||
+      j.scopusSourceUrl ||
+      j.scopusSubjectAreas.length > 0 ||
+      j.scopusSubjectCodes.length > 0 ||
+      j.scimagoCategories.length > 0 ||
+      j.scimagoAreas.length > 0 ||
+      j.scimagoHIndex !== null ||
+      j.scimagoOpenAccess !== null ||
+      j.scimagoOpenAccessDiamond !== null ||
+      j.sjrSourceUrl ||
+      j.abdcFieldOfResearch ||
+      j.abdcJournalStartYear !== null ||
+      j.jcrImpactFactor !== null ||
+      j.jcrDisciplines.length > 0 ||
+      j.jcrCategoryQuartiles.length > 0 ||
+      j.jcrTotalCitations !== null,
+  );
   const userVote =
     (j.votes?.[0]?.voteType as "UPVOTE" | "DOWNVOTE" | null) ?? null;
 
@@ -290,9 +334,31 @@ const JournalDetailPage = async ({
         {j.issn && (
           <div className="metric-card bg-rose-50">
             <p className="text-xs text-rose-500 font-medium uppercase tracking-wider">
-              ISSN
+              ISSN-L
             </p>
-            <p className="mt-1 break-words text-sm font-semibold text-rose-800 [overflow-wrap:anywhere]">{j.issn}</p>
+            <p className="mt-1 break-words text-sm font-semibold text-rose-800 [overflow-wrap:anywhere]">
+              {formatIssn(j.issn) || j.issn}
+            </p>
+          </div>
+        )}
+        {j.printIssn && (
+          <div className="metric-card bg-rose-50">
+            <p className="text-xs text-rose-500 font-medium uppercase tracking-wider">
+              Print ISSN
+            </p>
+            <p className="mt-1 break-words text-sm font-semibold text-rose-800 [overflow-wrap:anywhere]">
+              {formatIssn(j.printIssn) || j.printIssn}
+            </p>
+          </div>
+        )}
+        {j.electronicIssn && (
+          <div className="metric-card bg-rose-50">
+            <p className="text-xs text-rose-500 font-medium uppercase tracking-wider">
+              Electronic ISSN
+            </p>
+            <p className="mt-1 break-words text-sm font-semibold text-rose-800 [overflow-wrap:anywhere]">
+              {formatIssn(j.electronicIssn) || j.electronicIssn}
+            </p>
           </div>
         )}
         {j.openAlexDoajListed && (
@@ -305,13 +371,27 @@ const JournalDetailPage = async ({
             </p>
           </div>
         )}
-        {j.impactFactor && (
+        {j.impactFactor != null &&
+          j.impactFactor !== j.jcrImpactFactor && (
           <div className="metric-card bg-amber-50">
             <p className="text-xs text-amber-500 font-medium uppercase tracking-wider">
-              Impact Factor
+              {j.jcrImpactFactor !== null
+                ? "Curated Impact Factor"
+                : "Impact Factor"}
             </p>
             <p className="text-sm font-semibold text-amber-800 mt-1">
               {j.impactFactor}
+            </p>
+          </div>
+        )}
+        {j.jcrImpactFactor !== null && (
+          <div className="metric-card bg-amber-50">
+            <p className="text-xs text-amber-500 font-medium uppercase tracking-wider">
+              Journal Impact Factor (JCR)
+            </p>
+            <p className="text-sm font-semibold text-amber-800 mt-1">
+              {j.jcrImpactFactor}
+              {j.jcrYear ? ` (${j.jcrYear})` : ""}
             </p>
           </div>
         )}
@@ -403,7 +483,283 @@ const JournalDetailPage = async ({
             </p>
           </div>
         )}
+        {j.jcrQuartile !== "NONE" && (
+          <div className="metric-card bg-amber-50">
+            <p className="text-xs font-medium uppercase tracking-wider text-amber-500">
+              JCR Quartile
+            </p>
+            <p className="mt-1 text-sm font-semibold text-amber-800">
+              {j.jcrQuartile}
+              {j.jcrYear ? ` (${j.jcrYear})` : ""}
+            </p>
+          </div>
+        )}
       </div>
+
+      {hasImportedJournalDetails && (
+        <section className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:mt-6 sm:p-5">
+          <h2 className="text-base font-semibold text-slate-950 sm:text-lg">
+            Journal information
+          </h2>
+          <dl className="mt-3 grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
+            {j.jcrDisciplines.length > 0 && (
+              <div>
+                <dt className="font-medium text-slate-600">JCR disciplines</dt>
+                <dd className="mt-0.5 break-words text-slate-900">
+                  {j.jcrDisciplines.join(", ")}
+                </dd>
+              </div>
+            )}
+            {j.jcrCategoryQuartiles.length > 0 && (
+              <div>
+                <dt className="font-medium text-slate-600">
+                  JCR category quartiles
+                </dt>
+                <dd className="mt-0.5 break-words text-slate-900">
+                  {j.jcrCategoryQuartiles
+                    .map((entry) => entry.replace("|", " — "))
+                    .join("; ")}
+                </dd>
+              </div>
+            )}
+            {j.jcrTotalCitations !== null && (
+              <div>
+                <dt className="font-medium text-slate-600">
+                  JCR total citations
+                </dt>
+                <dd className="mt-0.5 text-slate-900">
+                  {j.jcrTotalCitations.toLocaleString()}
+                </dd>
+              </div>
+            )}
+            {j.doajSubjects && (
+              <div>
+                <dt className="font-medium text-slate-600">DOAJ subjects</dt>
+                <dd className="mt-0.5 break-words text-slate-900">{j.doajSubjects}</dd>
+              </div>
+            )}
+            {j.doajKeywords && (
+              <div>
+                <dt className="font-medium text-slate-600">Keywords</dt>
+                <dd className="mt-0.5 break-words text-slate-900">{j.doajKeywords}</dd>
+              </div>
+            )}
+            {j.doajAcceptedLanguages && (
+              <div>
+                <dt className="font-medium text-slate-600">Languages accepted</dt>
+                <dd className="mt-0.5 break-words text-slate-900">
+                  {j.doajAcceptedLanguages}
+                </dd>
+              </div>
+            )}
+            {j.doajLicense && (
+              <div>
+                <dt className="font-medium text-slate-600">License</dt>
+                <dd className="mt-0.5 break-words text-slate-900">{j.doajLicense}</dd>
+              </div>
+            )}
+            {j.doajReviewProcess && (
+              <div>
+                <dt className="font-medium text-slate-600">Review process</dt>
+                <dd className="mt-0.5 break-words text-slate-900">
+                  {j.doajReviewProcess}
+                </dd>
+              </div>
+            )}
+            {j.doajHasPlagiarismScreening !== null && (
+              <div>
+                <dt className="font-medium text-slate-600">
+                  Plagiarism screening
+                </dt>
+                <dd className="mt-0.5 text-slate-900">
+                  {j.doajHasPlagiarismScreening
+                    ? "Reported"
+                    : "No screening reported"}
+                </dd>
+              </div>
+            )}
+            {j.doajAverageWeeksToPublication !== null && (
+              <div>
+                <dt className="font-medium text-slate-600">
+                  Average submission-to-publication time
+                </dt>
+                <dd className="mt-0.5 text-slate-900">
+                  {j.doajAverageWeeksToPublication} weeks
+                </dd>
+              </div>
+            )}
+            {j.doajHasApc !== null && (
+              <div>
+                <dt className="font-medium text-slate-600">Article processing charge</dt>
+                <dd className="mt-0.5 text-slate-900">
+                  {j.doajHasApc
+                    ? `APC listed${j.doajApcAmount ? `: ${j.doajApcAmount}` : ""}`
+                    : "No APC listed"}
+                </dd>
+              </div>
+            )}
+            {j.doajHasWaiverPolicy !== null && (
+              <div>
+                <dt className="font-medium text-slate-600">Waiver policy</dt>
+                <dd className="mt-0.5 text-slate-900">
+                  {j.doajHasWaiverPolicy
+                    ? "Available"
+                    : "No waiver policy reported"}
+                </dd>
+              </div>
+            )}
+            {j.doajHasOtherFees !== null && (
+              <div>
+                <dt className="font-medium text-slate-600">Other publication fees</dt>
+                <dd className="mt-0.5 text-slate-900">
+                  {j.doajHasOtherFees ? "Reported" : "None reported"}
+                </dd>
+              </div>
+            )}
+            {j.doajPreservationServices && (
+              <div>
+                <dt className="font-medium text-slate-600">Preservation services</dt>
+                <dd className="mt-0.5 break-words text-slate-900">
+                  {j.doajPreservationServices}
+                </dd>
+              </div>
+            )}
+            {j.scopusCoverage && (
+              <div>
+                <dt className="font-medium text-slate-600">Scopus coverage years</dt>
+                <dd className="mt-0.5 break-words text-slate-900">
+                  {j.scopusCoverage}
+                </dd>
+              </div>
+            )}
+            {j.scopusDiscontinuedTitles && (
+              <div>
+                <dt className="font-medium text-slate-600">
+                  Former titles in Scopus
+                </dt>
+                <dd className="mt-0.5 break-words text-slate-900">
+                  {j.scopusDiscontinuedTitles}
+                </dd>
+              </div>
+            )}
+            {j.scopusLanguages && (
+              <div>
+                <dt className="font-medium text-slate-600">Scopus source languages</dt>
+                <dd className="mt-0.5 break-words text-slate-900">
+                  {j.scopusLanguages}
+                </dd>
+              </div>
+            )}
+            {j.scopusOpenAccessStatus && (
+              <div>
+                <dt className="font-medium text-slate-600">Scopus open access status</dt>
+                <dd className="mt-0.5 break-words text-slate-900">
+                  {j.scopusOpenAccessStatus}
+                </dd>
+              </div>
+            )}
+            {j.scopusSubjectAreas.length > 0 && (
+              <div>
+                <dt className="font-medium text-slate-600">Scopus subject areas</dt>
+                <dd className="mt-0.5 break-words text-slate-900">
+                  {j.scopusSubjectAreas.join(", ")}
+                </dd>
+              </div>
+            )}
+            {j.scopusSubjectCodes.length > 0 && (
+              <div>
+                <dt className="font-medium text-slate-600">Scopus ASJC codes</dt>
+                <dd className="mt-0.5 break-words text-slate-900">
+                  {j.scopusSubjectCodes.join(", ")}
+                </dd>
+              </div>
+            )}
+            {j.scimagoCategories.length > 0 && (
+              <div>
+                <dt className="font-medium text-slate-600">SCImago categories</dt>
+                <dd className="mt-0.5 break-words text-slate-900">
+                  {j.scimagoCategories.join(", ")}
+                </dd>
+              </div>
+            )}
+            {j.scimagoAreas.length > 0 && (
+              <div>
+                <dt className="font-medium text-slate-600">SCImago subject areas</dt>
+                <dd className="mt-0.5 break-words text-slate-900">
+                  {j.scimagoAreas.join(", ")}
+                </dd>
+              </div>
+            )}
+            {j.scimagoHIndex !== null && (
+              <div>
+                <dt className="font-medium text-slate-600">SCImago H-index</dt>
+                <dd className="mt-0.5 text-slate-900">{j.scimagoHIndex}</dd>
+              </div>
+            )}
+            {j.scimagoOpenAccess !== null && (
+              <div>
+                <dt className="font-medium text-slate-600">SCImago open access</dt>
+                <dd className="mt-0.5 text-slate-900">
+                  {j.scimagoOpenAccess ? "Yes" : "No"}
+                </dd>
+              </div>
+            )}
+            {j.scimagoOpenAccessDiamond !== null && (
+              <div>
+                <dt className="font-medium text-slate-600">
+                  SCImago diamond open access
+                </dt>
+                <dd className="mt-0.5 text-slate-900">
+                  {j.scimagoOpenAccessDiamond ? "Yes" : "No"}
+                </dd>
+              </div>
+            )}
+            {j.abdcFieldOfResearch && (
+              <div>
+                <dt className="font-medium text-slate-600">ABDC field of research code</dt>
+                <dd className="mt-0.5 text-slate-900">{j.abdcFieldOfResearch}</dd>
+              </div>
+            )}
+            {j.abdcJournalStartYear !== null && (
+              <div>
+                <dt className="font-medium text-slate-600">Journal established</dt>
+                <dd className="mt-0.5 text-slate-900">{j.abdcJournalStartYear}</dd>
+              </div>
+            )}
+          </dl>
+          <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-xs font-medium text-blue-700">
+            {[
+              [j.doajJournalUrl, "DOAJ journal page"],
+              [j.doajAuthorInstructionsUrl, "Author instructions"],
+              [j.doajEditorialBoardUrl, "Editorial board"],
+              [j.doajReviewProcessUrl, "Review process"],
+              [j.doajLicenseTermsUrl, "License terms"],
+              [j.doajApcInformationUrl, "APC information"],
+              [j.doajWaiverPolicyUrl, "Waiver policy"],
+              [j.doajOtherFeesInformationUrl, "Other fees"],
+              [j.aboutSourceUrl, "Aims and scope"],
+              [j.scopusSourceUrl, "Scopus source record"],
+              [j.sjrSourceUrl, "SCImago source record"],
+              [j.jcrSourceUrl, "Journal Citation Reports"],
+            ]
+              .filter(
+                (entry): entry is [string, string] =>
+                  typeof entry[0] === "string" && Boolean(entry[0]),
+              )
+              .map(([url, label]) => (
+                <SafeExternalLink key={label} url={url} className="underline">
+                  {label}
+                </SafeExternalLink>
+              ))}
+          </div>
+          <p className="mt-3 text-xs text-slate-500">
+            Source data is matched by ISSN. DOAJ edition: {j.doajDataVersion ?? "not recorded"};
+            {" "}Scopus edition: {j.scopusDataVersion ?? "not recorded"};
+            {" "}SCImago year: {j.sjrYear ?? "not recorded"}.
+            {" "}JCR year: {j.jcrYear ?? "not recorded"}.
+          </p>
+        </section>
+      )}
 
       {j.about && (
         <div className="mt-4 sm:mt-6">

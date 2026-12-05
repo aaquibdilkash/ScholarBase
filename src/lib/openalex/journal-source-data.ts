@@ -5,21 +5,64 @@ import { join } from "node:path";
 import ExcelJS from "exceljs";
 
 import { normalizeIssn } from "@/lib/journal-identifiers";
+import { formatIssn } from "@/lib/publishing/identifiers";
 import { validateExternalUrl } from "@/lib/external-url";
 
 export type JournalSourceData = {
+  printIssn?: string;
+  electronicIssn?: string;
   doajListed?: true;
   doajSubjects?: string;
+  doajDataVersion?: string;
+  doajJournalUrl?: string;
+  doajKeywords?: string;
+  doajAcceptedLanguages?: string;
+  doajLicense?: string;
+  doajLicenseTermsUrl?: string;
+  doajReviewProcess?: string;
+  doajReviewProcessUrl?: string;
+  doajHasPlagiarismScreening?: boolean;
+  doajEditorialBoardUrl?: string;
+  doajAuthorInstructionsUrl?: string;
+  doajAverageWeeksToPublication?: number;
+  doajHasApc?: boolean;
+  doajApcAmount?: string;
+  doajApcInformationUrl?: string;
+  doajHasWaiverPolicy?: boolean;
+  doajWaiverPolicyUrl?: string;
+  doajHasOtherFees?: boolean;
+  doajOtherFeesInformationUrl?: string;
+  doajPreservationServices?: string;
+  impactFactor?: number;
+  jcrYear?: number;
+  jcrQuartile?: "Q1" | "Q2" | "Q3" | "Q4";
+  jcrDisciplines?: string[];
+  jcrCategoryQuartiles?: string[];
+  jcrTotalCitations?: number;
+  jcrSourceUrl?: string;
   aimsScopeUrl?: string;
   scopusStatus?: "VERIFIED" | "STALE";
   scopusSourceUrl?: string;
   scopusDataVersion?: string;
+  scopusCoverage?: string;
+  scopusDiscontinuedTitles?: string;
+  scopusLanguages?: string;
+  scopusOpenAccessStatus?: string;
+  scopusSubjectCodes?: string[];
+  scopusSubjectAreas?: string[];
   abdcRanking?: "A_STAR" | "A" | "B" | "C";
   abdcYear?: number;
+  abdcJournalStartYear?: number;
+  abdcFieldOfResearch?: string;
   sjrScore?: number;
   sjrQuartile?: "Q1" | "Q2" | "Q3" | "Q4";
   sjrYear?: number;
   sjrSourceUrl?: string;
+  scimagoHIndex?: number;
+  scimagoOpenAccess?: boolean;
+  scimagoOpenAccessDiamond?: boolean;
+  scimagoCategories?: string[];
+  scimagoAreas?: string[];
 };
 
 export type JournalSourceIndex = Map<string, JournalSourceData>;
@@ -29,6 +72,7 @@ const DATA_FILE_PATTERNS = {
   doaj: /^doaj_journalcsv_.*\.csv$/i,
   scopus: /^ext_list_.*\.xlsx$/i,
   scimago: /^scimagojr.*\.csv$/i,
+  jcr: /^JCR_Journal_20\d{2}\.xlsx$/i,
 } as const;
 
 function findSingleFile(
@@ -152,6 +196,48 @@ function numberValue(value: string): number | undefined {
   return Number.isFinite(parsed) ? parsed : undefined;
 }
 
+function integerValue(value: string): number | undefined {
+  const parsed = numberValue(value);
+  return parsed !== undefined && Number.isInteger(parsed) && parsed >= 0
+    ? parsed
+    : undefined;
+}
+
+function yesNoValue(value: string): boolean | undefined {
+  const normalized = value.trim().toLowerCase();
+  if (normalized === "yes") return true;
+  if (normalized === "no") return false;
+  return undefined;
+}
+
+function splitValues(value: string): string[] {
+  return [...new Set(value.split(/[;,|]/).map((part) => part.trim()).filter(Boolean))];
+}
+
+function firstValidIssn(value: string): string | undefined {
+  for (const candidate of value.split(/[;,|]/)) {
+    const normalized = normalizeIssn(candidate);
+    if (normalized) return formatIssn(normalized);
+  }
+  return undefined;
+}
+
+function issnIdentifiers(value: string): string[] {
+  return value
+    .split(/[;,|]/)
+    .map((candidate) => normalizeIssn(candidate))
+    .filter((issn): issn is string => issn !== null);
+}
+
+function safeSourceUrl(value: string): string | undefined {
+  if (!value) return undefined;
+  try {
+    return validateExternalUrl(value, "Journal source URL", 2048) ?? undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 function yearInFilename(file: string): number | undefined {
   const match = file.match(/(?:^|[^0-9])(20\d{2})(?:[^0-9]|$)/);
   return match ? Number(match[1]) : undefined;
@@ -160,6 +246,15 @@ function yearInFilename(file: string): number | undefined {
 function scopusVersionInFilename(file: string): string | undefined {
   const match = file.match(/ext_list_([A-Za-z]{3})_(20\d{2})/i);
   return match ? `${match[1]} ${match[2]}` : undefined;
+}
+
+function bestJcrQuartile(
+  first: JournalSourceData["jcrQuartile"],
+  second: JournalSourceData["jcrQuartile"],
+): JournalSourceData["jcrQuartile"] {
+  if (!first) return second;
+  if (!second) return first;
+  return Number(first.slice(1)) <= Number(second.slice(1)) ? first : second;
 }
 
 function addRecord(
@@ -173,6 +268,28 @@ function addRecord(
 
     const current = index.get(issn) ?? {};
     const merged = { ...current, ...patch };
+    if (patch.jcrDisciplines) {
+      merged.jcrDisciplines = [
+        ...new Set([
+          ...(current.jcrDisciplines ?? []),
+          ...patch.jcrDisciplines,
+        ]),
+      ];
+    }
+    if (patch.jcrCategoryQuartiles) {
+      merged.jcrCategoryQuartiles = [
+        ...new Set([
+          ...(current.jcrCategoryQuartiles ?? []),
+          ...patch.jcrCategoryQuartiles,
+        ]),
+      ];
+    }
+    if (current.jcrQuartile && patch.jcrQuartile) {
+      merged.jcrQuartile = bestJcrQuartile(
+        current.jcrQuartile,
+        patch.jcrQuartile,
+      );
+    }
     if (
       current.scopusStatus === "VERIFIED" &&
       patch.scopusStatus === "STALE"
@@ -199,7 +316,14 @@ async function loadAbdc(
   const printIssnColumn = column(headers, "ISSN");
   const onlineIssnColumn = column(headers, "ISSNOnline");
   const rankingColumn = column(headers, "2025 rating");
-  if (!titleColumn || !printIssnColumn || !onlineIssnColumn || !rankingColumn) {
+  const inceptionYearColumn = column(headers, "Year Inception");
+  const fieldOfResearchColumn = column(headers, "FoR");
+  if (
+    !titleColumn ||
+    !printIssnColumn ||
+    !onlineIssnColumn ||
+    !rankingColumn
+  ) {
     throw new Error("ABDC 2025 sheet has an unexpected column layout");
   }
 
@@ -220,6 +344,101 @@ async function loadAbdc(
       {
         abdcRanking,
         abdcYear: 2025,
+        ...(inceptionYearColumn
+          ? {
+              abdcJournalStartYear:
+                integerValue(cellText(row, inceptionYearColumn)),
+            }
+          : {}),
+        ...(fieldOfResearchColumn
+          ? {
+              abdcFieldOfResearch:
+                cellText(row, fieldOfResearchColumn) || undefined,
+            }
+          : {}),
+      },
+    );
+  }
+}
+
+async function loadJcr(
+  filePath: string,
+  filename: string,
+  index: JournalSourceIndex,
+): Promise<void> {
+  const year = yearInFilename(filename);
+  if (!year) throw new Error("JCR filename must include its reporting year");
+
+  const workbook = new ExcelJS.Workbook();
+  await workbook.xlsx.readFile(filePath);
+  const worksheet = workbook.getWorksheet("JCR_Journal Res");
+  if (!worksheet) throw new Error("JCR workbook is missing its journal sheet");
+
+  const headers = headerColumns(worksheet.getRow(1));
+  const titleColumn = 1;
+  const printIssnColumn = column(headers, "ISSN");
+  const electronicIssnColumn = column(headers, "EISSN");
+  const disciplineColumn = column(headers, "Disciplines");
+  const citationsColumn = column(headers, "Total citations");
+  const impactFactorColumn = column(headers, "Impact Factor");
+  const quartileColumn =
+    column(headers, "Quartile") ?? column(headers, "Qaurtile");
+  if (
+    !printIssnColumn ||
+    !electronicIssnColumn ||
+    !disciplineColumn ||
+    !citationsColumn ||
+    !impactFactorColumn ||
+    !quartileColumn
+  ) {
+    throw new Error("JCR workbook has an unexpected column layout");
+  }
+
+  const sourceUrl = "https://jcr.clarivate.com/";
+  for (let rowNumber = 2; rowNumber <= worksheet.rowCount; rowNumber += 1) {
+    const row = worksheet.getRow(rowNumber);
+    if (!cellText(row, titleColumn)) continue;
+    const printIssnValue = cellText(row, printIssnColumn);
+    const electronicIssnValue = cellText(row, electronicIssnColumn);
+    const impactFactorValue = numberValue(
+      cellText(row, impactFactorColumn).replace(/,/g, ""),
+    );
+    const citationsValue = integerValue(
+      cellText(row, citationsColumn).replace(/,/g, ""),
+    );
+    const rawQuartile = cellText(row, quartileColumn).toUpperCase();
+    const jcrQuartile =
+      rawQuartile === "Q1" ||
+      rawQuartile === "Q2" ||
+      rawQuartile === "Q3" ||
+      rawQuartile === "Q4"
+        ? rawQuartile
+        : undefined;
+    const discipline = cellText(row, disciplineColumn).slice(0, 256);
+    const printIssn = firstValidIssn(printIssnValue);
+    const electronicIssn = firstValidIssn(electronicIssnValue);
+    addRecord(
+      index,
+      [
+        ...issnIdentifiers(printIssnValue),
+        ...issnIdentifiers(electronicIssnValue),
+      ],
+      {
+        ...(printIssn ? { printIssn } : {}),
+        ...(electronicIssn ? { electronicIssn } : {}),
+        ...(impactFactorValue !== undefined && impactFactorValue <= 1000
+          ? { impactFactor: impactFactorValue }
+          : {}),
+        ...(jcrQuartile ? { jcrQuartile } : {}),
+        ...(discipline ? { jcrDisciplines: [discipline] } : {}),
+        ...(discipline && jcrQuartile
+          ? { jcrCategoryQuartiles: [`${discipline}|${jcrQuartile}`] }
+          : {}),
+        ...(citationsValue !== undefined
+          ? { jcrTotalCitations: citationsValue }
+          : {}),
+        jcrYear: year,
+        jcrSourceUrl: sourceUrl,
       },
     );
   }
@@ -251,10 +470,21 @@ async function loadScopus(
     }
     foundSourceSheet = true;
     let headers: Map<string, number> | undefined;
+    let subjectColumns: Array<{ column: number; subject: string }> = [];
 
     for await (const row of worksheet) {
       if (!headers) {
         headers = headerColumns(row);
+        subjectColumns = [...headers.entries()]
+          .flatMap(([label, columnNumber]) => {
+            const normalizedLabel = label.replace(/\s+/g, " ").trim();
+            const isSubjectColumn =
+              normalizedLabel.startsWith("Top level:") ||
+              /^\d{4}\s/.test(normalizedLabel);
+            return isSubjectColumn
+              ? [{ column: columnNumber, subject: normalizedLabel.replace(/^Top level:\s*/, "") }]
+              : [];
+          });
         continue;
       }
 
@@ -264,6 +494,20 @@ async function loadScopus(
       const eissnColumn = column(headers, "EISSN");
       const statusColumn = column(headers, "Active or Inactive");
       const recordIdColumn = column(headers, "Sourcerecord ID");
+      const coverageColumn = column(headers, "Coverage");
+      const discontinuedTitlesColumn = column(
+        headers,
+        "Titles Discontinued by Scopus",
+      );
+      const languagesColumn = column(
+        headers,
+        "Article Language in Source (Three-Letter ISO Language Codes)",
+      );
+      const openAccessColumn = column(headers, "Open Access Status");
+      const subjectCodesColumn = column(
+        headers,
+        "All Science Journal Classification Codes (ASJC)",
+      );
       if (
         !sourceTypeColumn ||
         !titleColumn ||
@@ -287,13 +531,48 @@ async function loadScopus(
         continue;
       }
 
+      const subjectAreas = subjectColumns
+        .map(({ column: subjectColumn }) => cellText(row, subjectColumn))
+        .filter(Boolean);
+      const subjectCodes = subjectCodesColumn
+        ? splitValues(cellText(row, subjectCodesColumn))
+        : [];
+      const printIssn = firstValidIssn(cellText(row, issnColumn));
+      const electronicIssn = firstValidIssn(cellText(row, eissnColumn));
       addRecord(
         index,
-        [cellText(row, issnColumn), cellText(row, eissnColumn)],
+        [
+          ...issnIdentifiers(cellText(row, issnColumn)),
+          ...issnIdentifiers(cellText(row, eissnColumn)),
+        ],
         {
+          ...(printIssn ? { printIssn } : {}),
+          ...(electronicIssn ? { electronicIssn } : {}),
           scopusStatus: status === "Active" ? "VERIFIED" : "STALE",
           scopusSourceUrl: `https://www.scopus.com/sourceid/${encodeURIComponent(recordId)}`,
           scopusDataVersion: version,
+          ...(coverageColumn && cellText(row, coverageColumn)
+            ? { scopusCoverage: cellText(row, coverageColumn) }
+            : {}),
+          ...(discontinuedTitlesColumn &&
+          cellText(row, discontinuedTitlesColumn)
+            ? {
+                scopusDiscontinuedTitles: cellText(
+                  row,
+                  discontinuedTitlesColumn,
+                ),
+              }
+            : {}),
+          ...(languagesColumn && cellText(row, languagesColumn)
+            ? { scopusLanguages: cellText(row, languagesColumn) }
+            : {}),
+          ...(openAccessColumn && cellText(row, openAccessColumn)
+            ? { scopusOpenAccessStatus: cellText(row, openAccessColumn) }
+            : {}),
+          ...(subjectCodes.length > 0 ? { scopusSubjectCodes: subjectCodes } : {}),
+          ...(subjectAreas.length > 0
+            ? { scopusSubjectAreas: [...new Set(subjectAreas)] }
+            : {}),
         },
       );
     }
@@ -306,6 +585,7 @@ async function loadScopus(
 
 async function loadDoaj(
   filePath: string,
+  filename: string,
   index: JournalSourceIndex,
 ): Promise<void> {
   const rows = readDelimitedRows(filePath, ",");
@@ -317,6 +597,7 @@ async function loadDoaj(
   const onlineIssnColumn = column(headers, "Journal EISSN (online version)");
   const subjectsColumn = column(headers, "Subjects");
   const aimsScopeColumn = column(headers, "URL for journal's aims & scope");
+  const dataVersion = filename.match(/(\d{4})(\d{2})(\d{2})/)?.slice(1).join("-");
   if (
     !titleColumn ||
     !printIssnColumn ||
@@ -327,39 +608,156 @@ async function loadDoaj(
     throw new Error("DOAJ CSV has an unexpected column layout");
   }
 
-  let invalidAimsScopeUrls = 0;
+  let invalidUrls = 0;
+  const optionalColumns = {
+    website: column(headers, "Journal URL"),
+    keywords: column(headers, "Keywords"),
+    languages: column(headers, "Languages in which the journal accepts manuscripts"),
+    license: column(headers, "Journal license"),
+    licenseTermsUrl: column(headers, "URL for license terms"),
+    reviewProcess: column(headers, "Review process"),
+    reviewProcessUrl: column(headers, "Review process information URL"),
+    plagiarismPolicy: column(headers, "Journal plagiarism screening policy"),
+    editorialBoardUrl: column(headers, "URL for the Editorial Board page"),
+    authorInstructionsUrl: column(headers, "URL for journal's instructions for authors"),
+    averageWeeks: column(
+      headers,
+      "Average number of weeks between article submission and publication",
+    ),
+    apc: column(headers, "APC"),
+    apcUrl: column(headers, "APC information URL"),
+    apcAmount: column(headers, "APC amount"),
+    waiverPolicy: column(headers, "Journal waiver policy (for developing country authors etc)"),
+    waiverPolicyUrl: column(headers, "Waiver policy information URL"),
+    otherFees: column(headers, "Has other fees"),
+    otherFeesUrl: column(headers, "Other fees information URL"),
+    preservation: column(headers, "Preservation Services"),
+  };
+  const externalUrlColumns = [
+    optionalColumns.website,
+    optionalColumns.licenseTermsUrl,
+    optionalColumns.reviewProcessUrl,
+    optionalColumns.editorialBoardUrl,
+    optionalColumns.authorInstructionsUrl,
+    optionalColumns.apcUrl,
+    optionalColumns.waiverPolicyUrl,
+    optionalColumns.otherFeesUrl,
+    aimsScopeColumn,
+  ];
+
   for await (const row of rows) {
     if (!rowText(row, titleColumn)) continue;
-    const subjects = rowText(row, subjectsColumn)
-      .split(/[;|]/)
-      .map((subject) => subject.trim())
-      .find(Boolean);
-    const rawAimsScopeUrl = rowText(row, aimsScopeColumn);
-    let aimsScopeUrl: string | null = null;
-    if (rawAimsScopeUrl) {
-      try {
-        aimsScopeUrl = validateExternalUrl(
-          rawAimsScopeUrl,
-          "DOAJ aims and scope URL",
-          2048,
-        );
-      } catch {
-        invalidAimsScopeUrls += 1;
-      }
-    }
+    const subjects = rowText(row, subjectsColumn);
+    const urls = externalUrlColumns.map((columnNumber) => {
+      if (!columnNumber) return undefined;
+      const rawUrl = rowText(row, columnNumber);
+      const safeUrl = safeSourceUrl(rawUrl);
+      if (rawUrl && !safeUrl) invalidUrls += 1;
+      return safeUrl;
+    });
+    const [
+      doajJournalUrl,
+      doajLicenseTermsUrl,
+      doajReviewProcessUrl,
+      doajEditorialBoardUrl,
+      doajAuthorInstructionsUrl,
+      doajApcInformationUrl,
+      doajWaiverPolicyUrl,
+      doajOtherFeesInformationUrl,
+      aimsScopeUrl,
+    ] = urls;
+    const optionalValue = (columnNumber: number | undefined) =>
+      columnNumber ? rowText(row, columnNumber) || undefined : undefined;
+    const averageWeeks = optionalColumns.averageWeeks
+      ? integerValue(rowText(row, optionalColumns.averageWeeks))
+      : undefined;
+    const hasPlagiarismScreening = optionalColumns.plagiarismPolicy
+      ? yesNoValue(rowText(row, optionalColumns.plagiarismPolicy))
+      : undefined;
+    const hasApc = optionalColumns.apc
+      ? yesNoValue(rowText(row, optionalColumns.apc))
+      : undefined;
+    const hasWaiverPolicy = optionalColumns.waiverPolicy
+      ? yesNoValue(rowText(row, optionalColumns.waiverPolicy))
+      : undefined;
+    const hasOtherFees = optionalColumns.otherFees
+      ? yesNoValue(rowText(row, optionalColumns.otherFees))
+      : undefined;
+    const printIssn = firstValidIssn(rowText(row, printIssnColumn));
+    const electronicIssn = firstValidIssn(rowText(row, onlineIssnColumn));
+
     addRecord(
       index,
-      [rowText(row, printIssnColumn), rowText(row, onlineIssnColumn)],
+      [
+        ...issnIdentifiers(rowText(row, printIssnColumn)),
+        ...issnIdentifiers(rowText(row, onlineIssnColumn)),
+      ],
       {
         doajListed: true,
-        ...(subjects ? { doajSubjects: subjects.slice(0, 64) } : {}),
+        ...(printIssn ? { printIssn } : {}),
+        ...(electronicIssn ? { electronicIssn } : {}),
+        ...(dataVersion ? { doajDataVersion: dataVersion } : {}),
+        ...(doajJournalUrl ? { doajJournalUrl } : {}),
+        ...(subjects ? { doajSubjects: subjects.slice(0, 2048) } : {}),
+        ...(optionalValue(optionalColumns.keywords)
+          ? { doajKeywords: optionalValue(optionalColumns.keywords)?.slice(0, 2048) }
+          : {}),
+        ...(optionalValue(optionalColumns.languages)
+          ? {
+              doajAcceptedLanguages:
+                optionalValue(optionalColumns.languages)?.slice(0, 512),
+            }
+          : {}),
+        ...(optionalValue(optionalColumns.license)
+          ? { doajLicense: optionalValue(optionalColumns.license)?.slice(0, 512) }
+          : {}),
+        ...(doajLicenseTermsUrl ? { doajLicenseTermsUrl } : {}),
+        ...(optionalValue(optionalColumns.reviewProcess)
+          ? {
+              doajReviewProcess:
+                optionalValue(optionalColumns.reviewProcess)?.slice(0, 1024),
+            }
+          : {}),
+        ...(doajReviewProcessUrl ? { doajReviewProcessUrl } : {}),
+        ...(hasPlagiarismScreening !== undefined
+          ? { doajHasPlagiarismScreening: hasPlagiarismScreening }
+          : {}),
+        ...(doajEditorialBoardUrl ? { doajEditorialBoardUrl } : {}),
+        ...(doajAuthorInstructionsUrl ? { doajAuthorInstructionsUrl } : {}),
+        ...(averageWeeks !== undefined
+          ? { doajAverageWeeksToPublication: averageWeeks }
+          : {}),
+        ...(hasApc !== undefined ? { doajHasApc: hasApc } : {}),
+        ...(optionalValue(optionalColumns.apcAmount)
+          ? {
+              doajApcAmount:
+                optionalValue(optionalColumns.apcAmount)?.slice(0, 128),
+            }
+          : {}),
+        ...(doajApcInformationUrl ? { doajApcInformationUrl } : {}),
+        ...(hasWaiverPolicy !== undefined
+          ? { doajHasWaiverPolicy: hasWaiverPolicy }
+          : {}),
+        ...(doajWaiverPolicyUrl ? { doajWaiverPolicyUrl } : {}),
+        ...(hasOtherFees !== undefined
+          ? { doajHasOtherFees: hasOtherFees }
+          : {}),
+        ...(doajOtherFeesInformationUrl
+          ? { doajOtherFeesInformationUrl }
+          : {}),
+        ...(optionalValue(optionalColumns.preservation)
+          ? {
+              doajPreservationServices:
+                optionalValue(optionalColumns.preservation)?.slice(0, 1024),
+            }
+          : {}),
         ...(aimsScopeUrl ? { aimsScopeUrl } : {}),
       },
     );
   }
-  if (invalidAimsScopeUrls > 0) {
-    console.warn("[journal-source-data] skipped invalid DOAJ scope URLs", {
-      count: invalidAimsScopeUrls,
+  if (invalidUrls > 0) {
+    console.warn("[journal-source-data] skipped invalid DOAJ URLs", {
+      count: invalidUrls,
     });
   }
 }
@@ -400,6 +798,24 @@ async function loadScimago(
     if (!title || !sourceId) continue;
 
     const score = numberValue(rowText(row, scoreColumn));
+    const hIndexColumn = column(headers, "H index");
+    const openAccessColumn = column(headers, "Open Access");
+    const openAccessDiamondColumn = column(headers, "Open Access Diamond");
+    const categoriesColumn = column(headers, "Categories");
+    const areasColumn = column(headers, "Areas");
+    const hIndex = hIndexColumn
+      ? integerValue(rowText(row, hIndexColumn))
+      : undefined;
+    const openAccess = openAccessColumn
+      ? yesNoValue(rowText(row, openAccessColumn))
+      : undefined;
+    const openAccessDiamond = openAccessDiamondColumn
+      ? yesNoValue(rowText(row, openAccessDiamondColumn))
+      : undefined;
+    const categories = categoriesColumn
+      ? splitValues(rowText(row, categoriesColumn))
+      : [];
+    const areas = areasColumn ? splitValues(rowText(row, areasColumn)) : [];
     const quartileText = rowText(row, quartileColumn).toUpperCase();
     const quartile =
       quartileText === "Q1" ||
@@ -413,6 +829,15 @@ async function loadScimago(
       ...(score !== undefined ? { sjrScore: score } : {}),
       ...(quartile ? { sjrQuartile: quartile } : {}),
       sjrYear: year,
+      ...(hIndex !== undefined ? { scimagoHIndex: hIndex } : {}),
+      ...(openAccess !== undefined
+        ? { scimagoOpenAccess: openAccess }
+        : {}),
+      ...(openAccessDiamond !== undefined
+        ? { scimagoOpenAccessDiamond: openAccessDiamond }
+        : {}),
+      ...(categories.length > 0 ? { scimagoCategories: categories } : {}),
+      ...(areas.length > 0 ? { scimagoAreas: areas } : {}),
       ...( /^\d+$/.test(sourceId)
         ? {
             sjrSourceUrl: `https://www.scimagojr.com/journalsearch.php?q=${sourceId}&tip=sid`,
@@ -434,12 +859,14 @@ export function getJournalSourceIndex(): Promise<JournalSourceIndex> {
       const doaj = findSingleFile(files, DATA_FILE_PATTERNS.doaj, "DOAJ");
       const scopus = findSingleFile(files, DATA_FILE_PATTERNS.scopus, "Scopus");
       const scimago = findSingleFile(files, DATA_FILE_PATTERNS.scimago, "SCImago");
+      const jcr = findSingleFile(files, DATA_FILE_PATTERNS.jcr, "JCR");
       const index: JournalSourceIndex = new Map();
 
       await loadAbdc(join(dataDirectory, abdc), index);
-      await loadDoaj(join(dataDirectory, doaj), index);
+      await loadDoaj(join(dataDirectory, doaj), doaj, index);
       await loadScimago(join(dataDirectory, scimago), scimago, index);
       await loadScopus(join(dataDirectory, scopus), scopus, index);
+      await loadJcr(join(dataDirectory, jcr), jcr, index);
 
       console.info("[journal-source-data] loaded ISSN records", {
         durationMs: Math.round(performance.now() - startedAt),
@@ -448,6 +875,7 @@ export function getJournalSourceIndex(): Promise<JournalSourceIndex> {
         doaj,
         scopus,
         scimago,
+        jcr,
       });
       return index;
     };
@@ -473,7 +901,35 @@ export function findJournalSourceData(
     const alreadyVerified = result.scopusStatus === "VERIFIED";
     const verifiedSourceUrl = result.scopusSourceUrl;
     const verifiedVersion = result.scopusDataVersion;
+    const previousJcrDisciplines = result.jcrDisciplines ?? [];
+    const previousJcrCategoryQuartiles = result.jcrCategoryQuartiles ?? [];
+    const previousJcrQuartile = result.jcrQuartile;
     Object.assign(result, candidate);
+    if (previousJcrDisciplines.length || candidate.jcrDisciplines?.length) {
+      result.jcrDisciplines = [
+        ...new Set([
+          ...previousJcrDisciplines,
+          ...(candidate.jcrDisciplines ?? []),
+        ]),
+      ];
+    }
+    if (
+      previousJcrCategoryQuartiles.length ||
+      candidate.jcrCategoryQuartiles?.length
+    ) {
+      result.jcrCategoryQuartiles = [
+        ...new Set([
+          ...previousJcrCategoryQuartiles,
+          ...(candidate.jcrCategoryQuartiles ?? []),
+        ]),
+      ];
+    }
+    if (previousJcrQuartile && candidate.jcrQuartile) {
+      result.jcrQuartile = bestJcrQuartile(
+        previousJcrQuartile,
+        candidate.jcrQuartile,
+      );
+    }
     if (candidate.scopusStatus === "VERIFIED" || alreadyVerified) {
       result.scopusStatus = "VERIFIED";
       if (alreadyVerified && candidate.scopusStatus !== "VERIFIED") {

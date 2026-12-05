@@ -33,6 +33,8 @@ import { InfoTooltip } from "@/components/ui/InfoTooltip";
 import {
   JOURNAL_TITLE_TIP,
   JOURNAL_ISSN_TIP,
+  JOURNAL_PRINT_ISSN_TIP,
+  JOURNAL_ELECTRONIC_ISSN_TIP,
   JOURNAL_IMPACT_FACTOR_TIP,
   JOURNAL_SCOPUS_QUARTILE_TIP,
   JOURNAL_ABDC_RANKING_TIP,
@@ -53,6 +55,8 @@ import {
 export type JournalFormValues = {
   title: string;
   issn: string;
+  printIssn: string;
+  electronicIssn: string;
   impactFactor: string;
   scopusQuartile: string;
   abdcRanking: string;
@@ -83,6 +87,8 @@ export default function JournalForm({
   const initial = {
     title: initialValues?.title ?? "",
     issn: initialValues?.issn ?? "",
+    printIssn: initialValues?.printIssn ?? "",
+    electronicIssn: initialValues?.electronicIssn ?? "",
     impactFactor: initialValues?.impactFactor ?? "",
     scopusQuartile: initialValues?.scopusQuartile ?? "",
     abdcRanking: initialValues?.abdcRanking ?? "",
@@ -190,7 +196,7 @@ export default function JournalForm({
 
       <div>
         <label className="sb-label inline-flex items-center gap-1.5">
-          ISSN
+          ISSN-L
           <InfoTooltip message={JOURNAL_ISSN_TIP} />
         </label>
         <input
@@ -203,6 +209,43 @@ export default function JournalForm({
         />
         <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
           {draftFields.issn.length}/{MAX_JOURNAL_ISSN} characters
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div>
+          <label className="sb-label inline-flex items-center gap-1.5">
+            Print ISSN
+            <InfoTooltip message={JOURNAL_PRINT_ISSN_TIP} />
+          </label>
+          <input
+            name="printIssn"
+            placeholder="e.g., 0022-538X"
+            className="sb-input"
+            maxLength={MAX_JOURNAL_ISSN}
+            value={draftFields.printIssn}
+            onChange={(e) => updateDraftField("printIssn", e.target.value)}
+          />
+          <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+            {draftFields.printIssn.length}/{MAX_JOURNAL_ISSN} characters
+          </div>
+        </div>
+        <div>
+          <label className="sb-label inline-flex items-center gap-1.5">
+            Electronic ISSN
+            <InfoTooltip message={JOURNAL_ELECTRONIC_ISSN_TIP} />
+          </label>
+          <input
+            name="electronicIssn"
+            placeholder="e.g., 1098-5514"
+            className="sb-input"
+            maxLength={MAX_JOURNAL_ISSN}
+            value={draftFields.electronicIssn}
+            onChange={(e) => updateDraftField("electronicIssn", e.target.value)}
+          />
+          <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+            {draftFields.electronicIssn.length}/{MAX_JOURNAL_ISSN} characters
+          </div>
         </div>
       </div>
 

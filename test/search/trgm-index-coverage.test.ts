@@ -74,6 +74,13 @@ const MIGRATION = (
       "prisma/migrations/20261119120000_result_kind/migration.sql",
     ),
     "utf8",
+  ) +
+  readFileSync(
+    join(
+      process.cwd(),
+      "prisma/migrations/20261205185000_journal_print_electronic_issns/migration.sql",
+    ),
+    "utf8",
   )
 )
   // Results became ExamsAndResults in a later migration. Normalise the legacy
@@ -148,6 +155,8 @@ describe("trigram search index coverage", () => {
       "Journal_publisher_trgm_idx",
       "Journal_about_trgm_idx",
       "Journal_issn_trgm_idx",
+      "Journal_printIssn_trgm_idx",
+      "Journal_electronicIssn_trgm_idx",
       "Journal_search_text_gin_idx",
       "Journal_issn_lower_prefix_idx",
     ];

@@ -15,6 +15,8 @@ import {
 // -----------------------------------------------------------------------------
 export const JOURNAL_TITLE_TIP = "The official name of the academic journal as listed in its indexing database.";
 export const JOURNAL_ISSN_TIP = "The 8-digit International Standard Serial Number (e.g., 1234-5678).";
+export const JOURNAL_PRINT_ISSN_TIP = "The ISSN assigned to the journal's print edition, when it has one.";
+export const JOURNAL_ELECTRONIC_ISSN_TIP = "The ISSN assigned to the journal's online edition, when it has one.";
 export const JOURNAL_IMPACT_FACTOR_TIP = "The yearly average number of citations to recent articles published in this journal.";
 export const JOURNAL_SCOPUS_QUARTILE_TIP = "The Scopus quartile ranking (Q1 = top 25%, Q4 = bottom 25%).";
 export const JOURNAL_ABDC_RANKING_TIP = "The ABDC journal quality ranking (A* = highest, C = lowest).";

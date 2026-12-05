@@ -47,7 +47,7 @@ environment. The importer does not sign in, store a password, or create that
 account. If the email form is used, the server resolves the email to its user ID
 before writing.
 
-The four downloaded data files must be committed under `data/` before building
+The five downloaded data files must be committed under `data/` before building
 the Docker image. Next.js includes them in the standalone image for the
 OpenAlex import route. The current expected file patterns are:
 
@@ -56,9 +56,14 @@ data/ABDC-JQL-*.xlsx
 data/doaj_journalcsv_*.csv
 data/ext_list_*.xlsx
 data/scimagojr*.csv
+data/JCR_Journal_2026.xlsx
 ```
 
-The importer streams the large Scopus workbook and both CSV datasets, then
+The chosen 2026 JCR workbook should be the normalized Excel file named above.
+The supplied Google Sheets export uses nonstandard OOXML namespace prefixes
+that ExcelJS cannot read directly; normalize it with LibreOffice before adding
+it to `data/`. The importer reads the JCR and ABDC workbooks, streams the large Scopus
+workbook, and parses both CSV datasets, then
 builds an ISSN-keyed index once per Node process. CSV parsing tolerates
 unescaped quotes found in the downloaded source files; invalid optional DOAJ
 scope URLs are skipped and counted in the app log. It does not reparse the
@@ -66,10 +71,15 @@ spreadsheets on every cron call. Existing-journal backfills run in one bounded
 database transaction instead of one database round trip per journal.
 Replacing a source file requires a new deployment so each app process reloads
 the crosswalk. The source editions in the current data directory are ABDC 2025,
-DOAJ export dated 2026-11-04, Scopus October 2026, and SCImago 2025.
+DOAJ export dated 2026-11-04, Scopus October 2026, SCImago 2025, and JCR 2026.
 Deploy pending Prisma migrations before enabling either task: the importer
-needs the source provenance columns, and the Groq worker needs its partial
-index so it can quickly select journals still awaiting a summary.
+needs the source provenance and journal-information columns, and the About
+worker needs its partial index so it can quickly select journals still
+awaiting a summary. The journal source metadata migration resets
+`sourceDataCheckedAt` for existing OpenAlex rows so the importer can populate
+the new fields in bounded batches (up to 100 rows per invocation). This
+backfill uses the already bundled files and does not issue extra requests to
+DOAJ, Scopus, ABDC, or SCImago.
 
 ## Coolify task
 
@@ -153,6 +163,12 @@ works/citation counts, h-index, and OpenAlex listing flags. OpenAlex is the
 only network service called by this importer. It stores the homepage URL but
 does not visit that website.
 
+The existing `issn` field remains the journal's ISSN-L from OpenAlex. Print
+ISSN and electronic ISSN are stored separately when reported by the DOAJ or
+Scopus crosswalk; they are not inferred from OpenAlex's unordered ISSN list.
+All three identifiers are searchable, and the print/electronic values can be
+corrected in the journal edit form.
+
 OpenAlex provenance and metrics include the source ID, update date, publication
 years, works count, cited-by count, h-index, two-year mean citedness, core and
 DOAJ flags, topics, and listing labels. These are distinct from proprietary
@@ -162,24 +178,42 @@ The bundled source files are matched by normalized linking, print, and
 electronic ISSNs—not title alone:
 
 - DOAJ membership and its aims/scope URL are imported. DOAJ subjects fill an
-  otherwise empty subject area. The URL is retained as provenance; its page is
-  not fetched by the importer.
+  otherwise empty subject area. The catalogue also stores the DOAJ journal
+  page, keywords, accepted languages, license, review-process description,
+  plagiarism-screening flag, editorial-board and author-instruction links,
+  average submission-to-publication weeks, APC amount/status and information
+  link, waiver and other-fee details and links, and preservation services.
+  These are source-reported details, not independently verified claims. URLs
+  are validated and retained as provenance; their pages are not fetched by the
+  importer.
 - Active Scopus journal records set Scopus coverage to `VERIFIED`; inactive
   records set it to `STALE` (formerly covered). The monthly source-list version
-  and record URL are retained. The workbook has no CiteScore or Scopus quartile
-  values, so those fields remain unset.
-- ABDC ratings map to the existing A*/A/B/C field and retain the list year.
-- SCImago SJR score and best quartile map to the SJR fields and retain the
-  reporting year and record URL.
-- No WoS Master Journal List or JCR data file is currently part of this import.
-  Web of Science status, Impact Factor, and CiteScore remain unset.
+  and record URL are retained, along with coverage years, discontinued-title
+  notes, article languages, OA status, ASJC codes, and subject-area labels.
+  The workbook has no CiteScore or Scopus quartile values, so those fields
+  remain unset.
+- ABDC ratings map to the existing A*/A/B/C field and retain the list year;
+  journal inception year and Fields of Research classification are also
+  imported.
+- SCImago SJR score and best quartile map to the SJR fields. The reporting
+  year and record URL, H-index, OA and Diamond OA flags, categories, and subject
+  areas are retained as well.
+- JCR's 2026 Impact Factor is imported to its own source field, alongside the
+  edition year, best quartile, per-discipline quartiles, disciplines, citation
+  count, and JCR source link. Category-level quartiles are retained because a
+  journal can have a different quartile across disciplines. Non-numeric JIF
+  values (for example `<0.1`) are skipped rather than coerced. The separate
+  manually curated Impact Factor field is preserved.
+- No WoS Master Journal List or Scopus CiteScore data is included. Web of
+  Science status and CiteScore remain unset.
 
 External metadata fills empty/default fields on new or previously imported
 OpenAlex records; it does not overwrite existing curated metrics, scope text,
 or index assessments. The source-data marker lets the regular importer advance
 through existing rows in bounded batches without rescanning the files or
-reapplying overrides. Metric years and source URLs are stored alongside the
-values.
+reapplying overrides. Source edition dates/years and source URLs are stored
+alongside the values. The journal detail page shows the imported practical
+selection details and source links when available.
 
 ## Journal About summaries
 

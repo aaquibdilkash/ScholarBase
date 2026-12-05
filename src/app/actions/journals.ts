@@ -25,10 +25,31 @@ import type {
   WosIndex,
   OpenAccessStatus,
 } from "@prisma/client";
-import { COMMENT_PAGE_SIZE, MAX_JOURNAL_DESCRIPTION } from "@/lib/constants";
+import {
+  COMMENT_PAGE_SIZE,
+  MAX_JOURNAL_DESCRIPTION,
+  MAX_JOURNAL_ISSN,
+} from "@/lib/constants";
 import { VISIBLE_PARENT_COMMENT_WHERE } from "@/lib/comment-visibility";
 import { validateExternalUrl } from "@/lib/external-url";
 import { METRIC_BOUNDS } from "@/constants/journal-metrics";
+import {
+  formatIssn,
+  isValidIssn,
+  normalizeIssn as normalizeFormattedIssn,
+} from "@/lib/publishing/identifiers";
+
+function parseOptionalJournalIssn(
+  raw: string | null | undefined,
+  fieldLabel: string,
+): string | null {
+  const value = raw?.trim();
+  if (!value) return null;
+  if (value.length > MAX_JOURNAL_ISSN || !isValidIssn(value)) {
+    throw new Error(`${fieldLabel} must be a valid 8-character ISSN.`);
+  }
+  return formatIssn(normalizeFormattedIssn(value));
+}
 
 // Strict numeric-only metric parsing (SJR Score, CiteScore, Impact Factor).
 // Rejects "2.4abc"/"abc" instead of silently coercing via parseFloat, and
@@ -72,6 +93,14 @@ export async function createJournal(formData: FormData) {
 
   const title = readFormValue(formData, "title");
   const issn = readOptionalFormValue(formData, "issn");
+  const printIssn = parseOptionalJournalIssn(
+    readOptionalFormValue(formData, "printIssn"),
+    "Print ISSN",
+  );
+  const electronicIssn = parseOptionalJournalIssn(
+    readOptionalFormValue(formData, "electronicIssn"),
+    "Electronic ISSN",
+  );
   const scopusQuartile = readOptionalFormValue(formData, "scopusQuartile");
   const abdcRanking = readOptionalFormValue(formData, "abdcRanking");
   const wosIndex = readOptionalFormValue(formData, "wosIndex");
@@ -115,6 +144,8 @@ export async function createJournal(formData: FormData) {
       data: {
         title,
         issn,
+        printIssn,
+        electronicIssn,
         impactFactor,
         scopusQuartile: scopusQuartile
           ? (scopusQuartile as Quartile)
@@ -184,6 +215,14 @@ export async function updateJournal(formData: FormData, journalId: string) {
 
   const title = readFormValue(formData, "title");
   const issn = readOptionalFormValue(formData, "issn");
+  const printIssn = parseOptionalJournalIssn(
+    readOptionalFormValue(formData, "printIssn"),
+    "Print ISSN",
+  );
+  const electronicIssn = parseOptionalJournalIssn(
+    readOptionalFormValue(formData, "electronicIssn"),
+    "Electronic ISSN",
+  );
   const scopusQuartile = readOptionalFormValue(formData, "scopusQuartile");
   const abdcRanking = readOptionalFormValue(formData, "abdcRanking");
   const wosIndex = readOptionalFormValue(formData, "wosIndex");
@@ -240,6 +279,8 @@ export async function updateJournal(formData: FormData, journalId: string) {
       data: {
         title,
         issn,
+        printIssn,
+        electronicIssn,
         impactFactor,
         scopusQuartile: scopusQuartile ? (scopusQuartile as Quartile) : undefined,
         abdcRanking: abdcRanking ? (abdcRanking as AbdcTier) : undefined,
@@ -410,7 +451,16 @@ export const getJournalById = cache(
         id: true,
         title: true,
         issn: true,
+        printIssn: true,
+        electronicIssn: true,
         impactFactor: true,
+        jcrImpactFactor: true,
+        jcrYear: true,
+        jcrQuartile: true,
+        jcrDisciplines: true,
+        jcrCategoryQuartiles: true,
+        jcrTotalCitations: true,
+        jcrSourceUrl: true,
         scopusQuartile: true,
         abdcRanking: true,
         wosIndex: true,
@@ -428,10 +478,46 @@ export const getJournalById = cache(
         openAlexDoajListed: true,
         aboutSourceUrl: true,
         aboutGeneratedAt: true,
+        doajDataVersion: true,
+        doajJournalUrl: true,
+        doajSubjects: true,
+        doajKeywords: true,
+        doajAcceptedLanguages: true,
+        doajLicense: true,
+        doajLicenseTermsUrl: true,
+        doajReviewProcess: true,
+        doajReviewProcessUrl: true,
+        doajHasPlagiarismScreening: true,
+        doajEditorialBoardUrl: true,
+        doajAuthorInstructionsUrl: true,
+        doajAverageWeeksToPublication: true,
+        doajHasApc: true,
+        doajApcAmount: true,
+        doajApcInformationUrl: true,
+        doajHasWaiverPolicy: true,
+        doajWaiverPolicyUrl: true,
+        doajHasOtherFees: true,
+        doajOtherFeesInformationUrl: true,
+        doajPreservationServices: true,
         scopusIndexStatus: true,
         scopusDataVersion: true,
+        scopusSourceUrl: true,
+        scopusCoverage: true,
+        scopusDiscontinuedTitles: true,
+        scopusLanguages: true,
+        scopusOpenAccessStatus: true,
+        scopusSubjectCodes: true,
+        scopusSubjectAreas: true,
         abdcYear: true,
+        abdcJournalStartYear: true,
+        abdcFieldOfResearch: true,
         sjrYear: true,
+        sjrSourceUrl: true,
+        scimagoHIndex: true,
+        scimagoOpenAccess: true,
+        scimagoOpenAccessDiamond: true,
+        scimagoCategories: true,
+        scimagoAreas: true,
         createdAt: true,
         updatedAt: true,
         editedAt: true,
@@ -510,16 +596,18 @@ export type JournalPickerResult = {
   title: string;
   publisher: string | null;
   issn: string | null;
+  printIssn: string | null;
+  electronicIssn: string | null;
 };
 
 /**
  * Lightweight, indexed picker search used when linking a publication.
  *
  * Mirrors `searchScholarsForPicker` and the `/journals` list search: one Prisma
- * `OR` over the fields that identify a journal — title, publisher, ISSN — with
- * an insensitive `contains`, which PostgreSQL serves from
+ * `OR` over the fields that identify a journal — title, publisher, and all
+ * three ISSN forms — with an insensitive `contains`, which PostgreSQL serves from
  * `Journal_title_trgm_idx` / `Journal_publisher_trgm_idx` /
- * `Journal_issn_trgm_idx` as a `BitmapOr`.
+ * the ISSN trigram indexes as a `BitmapOr`.
  *
  * Deliberately no `similarity()` / `word_similarity()` / `to_tsvector(...)`
  * branches: a function call is not index-backed by `pg_trgm`, and one
@@ -548,9 +636,18 @@ export async function searchJournalsForPicker(
         { title: { contains: term, mode: "insensitive" } },
         { publisher: { contains: term, mode: "insensitive" } },
         { issn: { contains: term, mode: "insensitive" } },
+        { printIssn: { contains: term, mode: "insensitive" } },
+        { electronicIssn: { contains: term, mode: "insensitive" } },
       ],
     },
-    select: { id: true, title: true, publisher: true, issn: true },
+    select: {
+      id: true,
+      title: true,
+      publisher: true,
+      issn: true,
+      printIssn: true,
+      electronicIssn: true,
+    },
     orderBy: { createdAt: "desc" },
     take: safeLimit,
   });

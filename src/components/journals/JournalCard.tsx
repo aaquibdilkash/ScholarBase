@@ -201,7 +201,17 @@ export function JournalCard({
           )}
           {journal.issn && (
             <span className="rounded-full bg-slate-100 px-2.5 py-1 text-slate-700 dark:bg-slate-800 dark:text-slate-300">
-              ISSN: {journal.issn}
+              ISSN-L: {journal.issn}
+            </span>
+          )}
+          {journal.printIssn && (
+            <span className="rounded-full bg-slate-100 px-2.5 py-1 text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+              Print ISSN: {journal.printIssn}
+            </span>
+          )}
+          {journal.electronicIssn && (
+            <span className="rounded-full bg-slate-100 px-2.5 py-1 text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+              e-ISSN: {journal.electronicIssn}
             </span>
           )}
           {journal.openAlexDoajListed && (
@@ -209,9 +219,20 @@ export function JournalCard({
               DOAJ listed
             </span>
           )}
-          {journal.impactFactor && (
+          {journal.jcrImpactFactor != null ? (
+            <span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-700 dark:bg-amber-500/10 dark:text-amber-300">
+              JCR IF: {journal.jcrImpactFactor}
+              {journal.jcrYear ? ` (${journal.jcrYear})` : ""}
+            </span>
+          ) : journal.impactFactor != null ? (
             <span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-700 dark:bg-amber-500/10 dark:text-amber-300">
               IF: {journal.impactFactor}
+            </span>
+          ) : null}
+          {journal.jcrQuartile && journal.jcrQuartile !== "NONE" && (
+            <span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-700 dark:bg-amber-500/10 dark:text-amber-300">
+              JCR Q: {journal.jcrQuartile}
+              {journal.jcrYear ? ` (${journal.jcrYear})` : ""}
             </span>
           )}
           {journal.scopusQuartile && journal.scopusQuartile !== "NONE" && (

@@ -28,6 +28,8 @@ export default async function EditJournalPage({
       id: true,
       title: true,
       issn: true,
+      printIssn: true,
+      electronicIssn: true,
       impactFactor: true,
       scopusQuartile: true,
       abdcRanking: true,
@@ -69,6 +71,8 @@ export default async function EditJournalPage({
         initialValues={{
           title: journal.title,
           issn: journal.issn ?? "",
+          printIssn: journal.printIssn ?? "",
+          electronicIssn: journal.electronicIssn ?? "",
           impactFactor: journal.impactFactor?.toString() ?? "",
           scopusQuartile: journal.scopusQuartile ?? "NONE",
           abdcRanking: journal.abdcRanking ?? "NONE",

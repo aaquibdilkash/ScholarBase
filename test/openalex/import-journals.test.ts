@@ -138,6 +138,15 @@ describe("OpenAlex journal import helpers", () => {
         [
           "20493630",
           {
+            printIssn: "2049-3630",
+            electronicIssn: "2049-3631",
+            impactFactor: 4.1,
+            jcrYear: 2026,
+            jcrQuartile: "Q1",
+            jcrDisciplines: ["VIROLOGY"],
+            jcrCategoryQuartiles: ["VIROLOGY|Q1"],
+            jcrTotalCitations: 77299,
+            jcrSourceUrl: "https://jcr.clarivate.com/",
             doajListed: true,
             aimsScopeUrl: "https://journal.example/aims",
             scopusStatus: "VERIFIED",
@@ -159,6 +168,14 @@ describe("OpenAlex journal import helpers", () => {
     expect(requestedUrls[0]).toContain("https://api.openalex.org/sources");
     expect(fakeDb.rows("journal")[0]).toMatchObject({
       title: "A Journal",
+      printIssn: "2049-3630",
+      electronicIssn: "2049-3631",
+      jcrImpactFactor: 4.1,
+      jcrYear: 2026,
+      jcrQuartile: "Q1",
+      jcrDisciplines: ["VIROLOGY"],
+      jcrCategoryQuartiles: ["VIROLOGY|Q1"],
+      jcrTotalCitations: 77299,
       website: "https://journal.example/",
       authorId: "catalog-user",
       openAlexDoajListed: true,
