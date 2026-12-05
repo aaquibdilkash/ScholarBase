@@ -67,6 +67,7 @@ export const MAX_RESEARCH_TOOL_USE = 64;
 
 export const MAX_NETNOKIT_URL = 256;
 export const MAX_NETNOKIT_API_KEY = 128;
+export const MAX_GROQ_API_KEY = 256;
 
 export const MAX_RESEARCH_GRANT_TITLE = 128;
 export const MAX_RESEARCH_GRANT_AMOUNT = 256;

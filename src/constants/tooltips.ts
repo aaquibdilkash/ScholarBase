@@ -317,7 +317,7 @@ export const SHIELD_DELTA_TIP =
 export const SHIELD_PDF_TIP =
     "Downloads a multi-page report (cover, overview, highlighted transcript, audit table) compiled entirely in this browser.";
 export const SHIELD_HUMANIZE_TIP =
-    "Choose Gemini Nano, Local CPU (Transformers.js), or Groq 120B. The first two stay on-device; only the text in this box is processed.";
+    "Choose Gemini Nano, Local CPU (Transformers.js), Local GPU, or Groq 120B. The first three stay on-device; Groq sends the text to Groq. You can use the ScholarBase key or provide your own.";
 export const SHIELD_REWRITE_INPUT_TIP =
     "Paste the flagged paragraph here. This exact text is what will be sent to the humanizer.";
 export const SHIELD_REWRITE_OUTPUT_TIP =

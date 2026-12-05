@@ -65,6 +65,7 @@ import {
 import { ConfirmationModal } from "@/components/ui/ConfirmationModal";
 import { useToast } from "@/components/ui/Toast";
 import { recordShieldUse } from "@/app/actions/shield";
+import { MAX_GROQ_API_KEY } from "@/lib/constants";
 import type { ReportProps } from "@/components/shield/pdf/AuditReportDocument";
 type ShieldTab = "detector" | "rewriter";
 type DetectionMode = "quick" | "deep";
@@ -233,6 +234,8 @@ export function ShieldStudioInner({
   } | null>(null);
   const [rewriteProvider, setRewriteProvider] =
     useState<RewriteProvider>("local-cpu");
+  const [groqKeyMode, setGroqKeyMode] = useState<"shared" | "byok">("shared");
+  const [personalGroqApiKey, setPersonalGroqApiKey] = useState("");
   const [chromeAvailability, setChromeAvailability] =
     useState<Awaited<ReturnType<typeof getChromeRewriterAvailability>>>(
       "unavailable",
@@ -840,7 +843,13 @@ export function ShieldStudioInner({
         const res = await fetch("/api/shield/rewrite", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ paragraph: rewriteInput }),
+          body: JSON.stringify({
+            paragraph: rewriteInput,
+            provider: groqKeyMode,
+            ...(groqKeyMode === "byok"
+              ? { apiKey: personalGroqApiKey.trim() }
+              : {}),
+          }),
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || "Rewrite failed");
@@ -1470,6 +1479,89 @@ export function ShieldStudioInner({
                   </button>
                 </div>
               </div>
+              {rewriteProvider === "groq" && (
+                <div className="mb-4 rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-900">
+                  <div className="mb-3 flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setGroqKeyMode("shared")}
+                      aria-pressed={groqKeyMode === "shared"}
+                      className={clsx(
+                        "min-h-9 rounded-lg px-3 py-1.5 text-xs font-semibold",
+                        groqKeyMode === "shared"
+                          ? "bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900"
+                          : "bg-white text-slate-700 dark:bg-slate-800 dark:text-slate-300",
+                      )}
+                    >
+                      ScholarBase key
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setGroqKeyMode("byok")}
+                      aria-pressed={groqKeyMode === "byok"}
+                      className={clsx(
+                        "min-h-9 rounded-lg px-3 py-1.5 text-xs font-semibold",
+                        groqKeyMode === "byok"
+                          ? "bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900"
+                          : "bg-white text-slate-700 dark:bg-slate-800 dark:text-slate-300",
+                      )}
+                    >
+                      My own key
+                    </button>
+                  </div>
+                  {groqKeyMode === "byok" ? (
+                    <>
+                      <label
+                        htmlFor="shield-groq-api-key"
+                        className="mb-1 flex items-center gap-1.5 text-sm font-medium text-slate-800 dark:text-slate-100"
+                      >
+                        Groq API key
+                        <InfoTooltip message="Your key is sent to ScholarBase only to proxy this rewrite request to Groq. It is not stored in your account or Shield draft. Groq applies your account's own limits and billing." />
+                      </label>
+                      <input
+                        id="shield-groq-api-key"
+                        type="password"
+                        autoComplete="off"
+                        maxLength={MAX_GROQ_API_KEY}
+                        value={personalGroqApiKey}
+                        onChange={(event) =>
+                          setPersonalGroqApiKey(event.target.value)
+                        }
+                        placeholder="Paste your Groq API key"
+                        className="sb-input"
+                      />
+                      <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                        {personalGroqApiKey.length}/{MAX_GROQ_API_KEY} characters
+                      </div>
+                      <details className="mt-2 text-xs leading-5 text-slate-600 dark:text-slate-300">
+                        <summary className="cursor-pointer font-semibold">
+                          How to get a Groq API key
+                        </summary>
+                        <p className="mt-1">
+                          Sign in to{" "}
+                          <a
+                            href="https://console.groq.com/keys"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="underline"
+                          >
+                            Groq Console
+                          </a>
+                          , create an API key, then paste it here. Check your
+                          Groq plan, usage limits, and billing first: free
+                          access and browser-search availability can vary, and
+                          charges may apply.
+                        </p>
+                      </details>
+                    </>
+                  ) : (
+                    <p className="text-xs leading-5 text-slate-600 dark:text-slate-300">
+                      Uses ScholarBase&apos;s shared Groq account and quota.
+                      Choose your own key to use your Groq account instead.
+                    </p>
+                  )}
+                </div>
+              )}
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
                   <button
@@ -1489,6 +1581,9 @@ export function ShieldStudioInner({
                     disabled={
                       !rewriteInput.trim() ||
                       isRewriting ||
+                      (rewriteProvider === "groq" &&
+                        groqKeyMode === "byok" &&
+                        !personalGroqApiKey.trim()) ||
                       (rewriteProvider === "chrome" &&
                         chromeAvailability === "unavailable") ||
                       (rewriteProvider === "local-gpu" && !localGpuAvailable)

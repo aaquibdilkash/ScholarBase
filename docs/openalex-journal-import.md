@@ -33,7 +33,7 @@ environment-specific values:
 OPENALEX_IMPORT_AUTHOR_ID=<catalog account id in this environment>
 OPENALEX_IMPORT_AUTHOR_EMAIL=<alternative; resolved against this environment's User table>
 OPENALEX_API_KEY=<optional OpenAlex key>
-GEMINI_API_KEY=<server-side key for the separate About summary task>
+GROQ_API_KEY=<server-side key for the separate About summary task>
 CRON_SECRET=<this app's own cron secret>
 ```
 
@@ -67,7 +67,7 @@ Replacing a source file requires a new deployment so each app process reloads
 the crosswalk. The source editions in the current data directory are ABDC 2025,
 DOAJ export dated 2026-11-04, Scopus October 2026, and SCImago 2025.
 Deploy pending Prisma migrations before enabling either task: the importer
-needs the source provenance columns, and the Gemini worker needs its partial
+needs the source provenance columns, and the Groq worker needs its partial
 index so it can quickly select journals still awaiting a summary.
 
 ## Coolify task
@@ -180,27 +180,30 @@ through existing rows in bounded batches without rescanning the files or
 reapplying overrides. Metric years and source URLs are stored alongside the
 values.
 
-## Gemini About summaries
+## Groq About summaries
 
 The separate protected route
-`GET /api/cron/generate-journal-about?limit=1` uses Gemini with Google Search
-grounding to draft a short scope summary for OpenAlex journals that do not yet
-have About text. It searches for an official journal or publisher page,
-requires the selected source URL to appear in Gemini's grounding citations, and
-skips the record if no suitable cited source is returned.
-The worker currently calls `gemini-3.5-flash-lite` through the Gemini
-`generateContent` API. Google lists Search grounding for this model, but
-grounded Search requests require an eligible paid API tier; check the Gemini
-API project's billing and quota before scheduling repeated runs.
+`GET /api/cron/generate-journal-about?limit=1` uses Groq's built-in browser
+search with `openai/gpt-oss-20b` to draft a short scope summary for OpenAlex
+journals that do not yet have About text. It requests roughly 100-160 words of
+structured HTML: 2-3 short paragraphs and, when explicitly supported by the
+official source, a brief bulleted list of subject areas. The output is
+sanitized and checked against the existing 2,048-character visible-text limit.
+It searches for an official journal
+or publisher page, requires the selected source URL to appear in the response's
+source citations, and skips the record if no suitable cited source is returned.
 
-Each eligible journal can trigger a paid or quota-limited Gemini request.
+Each eligible journal triggers a Groq browser-search request. Groq's current
+plan, organization rate limits, and any browser-search charges must be checked
+in the Groq Console before scheduling repeated runs; do not assume the tool is
+free or that free-tier limits are sufficient for bulk enrichment.
 The worker processes at most 2 per call (default 1), sequentially, and has its
-own Redis lock. The 30-second per-request timeout keeps scheduled calls short.
+own Redis lock. The 60-second per-request timeout bounds each search.
 Do not schedule it until staging confirms the summaries,
 citations, API quota, and cost are acceptable. Even at the hard cap of two,
-a one-minute schedule could request up to 2,880 summaries per day. Generated text
-is labeled AI-generated in the journal UI and stores the source URL, model, and
-generation timestamp. A catalog account can edit it later.
+a one-minute schedule could request up to 2,880 summaries per day. Generated
+text is labeled AI-generated in the journal UI and stores the source URL, model,
+and generation timestamp. A catalog account can edit it later.
 
 To run a small one-time staging pilot, use the app URL and the staging app's
 `CRON_SECRET` as Coolify task environment variables, then call:

@@ -41,7 +41,7 @@ export async function GET(request: NextRequest) {
       return NextResponse.json(
         {
           success: false,
-          error: "Gemini request failed",
+          error: "Groq request failed",
           upstreamStatus: error.status,
         },
         { status: 502 },
