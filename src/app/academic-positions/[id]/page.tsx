@@ -285,16 +285,16 @@ const AcademicPositionDetailPage = async ({
       {(academicPosition.department || academicPosition.subject) && (
         <div className="mb-3 sm:mb-4 flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 text-xs sm:text-sm text-slate-600">
           {academicPosition.department && (
-            <span className="inline-flex min-w-0 items-center gap-1.5">
-              <Building2 className="h-4 w-4 shrink-0 text-slate-400" />
+            <span className="inline-flex min-w-0 items-start gap-1.5">
+              <Building2 className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
               <span className="break-words [overflow-wrap:anywhere]">
                 {academicPosition.department}
               </span>
             </span>
           )}
           {academicPosition.subject && (
-            <span className="inline-flex min-w-0 items-center gap-1.5">
-              <BookOpen className="h-4 w-4 shrink-0 text-slate-400" />
+            <span className="inline-flex min-w-0 items-start gap-1.5">
+              <BookOpen className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
               <span className="break-words font-medium [overflow-wrap:anywhere]">
                 {academicPosition.subject}
               </span>
@@ -329,8 +329,8 @@ const AcademicPositionDetailPage = async ({
         </div>
       )}
 
-      <div className="mb-3 sm:mb-4 flex min-w-0 items-center gap-2 text-xs sm:text-sm text-slate-600">
-        <Clock className="h-5 w-5 shrink-0 text-slate-400" />
+      <div className="mb-3 sm:mb-4 flex min-w-0 items-start gap-2 text-xs sm:text-sm text-slate-600">
+        <Clock className="mt-0.5 h-5 w-5 shrink-0 text-slate-400" />
         <span className="shrink-0">{academicPosition.isRolling ? "Application timing:" : "Last Date to Apply:"}</span>
         <span className="min-w-0 flex-1 break-words font-medium [overflow-wrap:anywhere]">
           {academicPosition.isRolling

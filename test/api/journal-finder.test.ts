@@ -3,14 +3,19 @@ import { NextRequest } from "next/server";
 
 const mocks = vi.hoisted(() => ({
   checkRateLimit: vi.fn(),
-  getRequestIpKey: vi.fn(),
+  getUser: vi.fn(),
   findJournalsForAbstract: vi.fn(),
   JournalFinderEmbeddingError: class JournalFinderEmbeddingError extends Error {},
 }));
 
 vi.mock("@/lib/rate-limit", () => ({
   checkRateLimit: mocks.checkRateLimit,
-  getRequestIpKey: mocks.getRequestIpKey,
+}));
+
+vi.mock("@/utils/supabase/server", () => ({
+  createClient: async () => ({
+    auth: { getUser: mocks.getUser },
+  }),
 }));
 
 vi.mock("@/lib/semantic/journal-finder", () => ({
@@ -40,8 +45,21 @@ describe("POST /api/journal-finder/find-by-abstract", () => {
       limited: false,
       degraded: false,
     });
-    mocks.getRequestIpKey.mockReset().mockReturnValue("hashed-ip");
+    mocks.getUser.mockReset().mockResolvedValue({
+      data: { user: { id: "user-1" } },
+      error: null,
+    });
     mocks.findJournalsForAbstract.mockReset().mockResolvedValue([]);
+  });
+
+  it("returns 401 before matching when the caller is not signed in", async () => {
+    mocks.getUser.mockResolvedValue({ data: { user: null }, error: null });
+
+    const response = await POST(makeRequest({ abstract: ABSTRACT }));
+
+    expect(response.status).toBe(401);
+    expect(mocks.checkRateLimit).not.toHaveBeenCalled();
+    expect(mocks.findJournalsForAbstract).not.toHaveBeenCalled();
   });
 
   it("validates the abstract, rate limits, and returns ranked results", async () => {
@@ -57,7 +75,7 @@ describe("POST /api/journal-finder/find-by-abstract", () => {
     expect(mocks.checkRateLimit).toHaveBeenCalledWith(
       expect.objectContaining({
         namespace: "journal-finder",
-        key: "hashed-ip",
+        key: "user-1",
         limit: 20,
         window: "1 h",
         onDegraded: "closed",

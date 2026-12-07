@@ -186,8 +186,8 @@ export function AcademicPositionCard({ academicPosition,
               {academicPosition.institution}
             </p>
             {deptSubject && (
-              <p className="mb-2 flex items-center gap-1.5 text-sm text-slate-500 dark:text-slate-400">
-                <BookOpen className="h-4 w-4 shrink-0 text-slate-400" strokeWidth={2} />
+              <p className="mb-2 flex items-start gap-1.5 text-sm text-slate-500 dark:text-slate-400">
+                <BookOpen className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" strokeWidth={2} />
                 <span className="min-w-0 flex-1 break-words [overflow-wrap:anywhere]">
                   {deptSubject}
                 </span>
@@ -200,20 +200,20 @@ export function AcademicPositionCard({ academicPosition,
               academicPosition.isRemote) && (
               <div className="mb-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-slate-600 dark:text-slate-300">
                 {salaryLabel && (
-                  <span className="inline-flex items-center gap-1.5">
-                    <Banknote className="h-4 w-4 shrink-0 text-slate-400" strokeWidth={2} />
+                  <span className="inline-flex items-start gap-1.5">
+                    <Banknote className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" strokeWidth={2} />
                     {salaryLabel}
                   </span>
                 )}
                 {durationLabel && (
-                  <span className="inline-flex items-center gap-1.5">
-                    <CalendarClock className="h-4 w-4 shrink-0 text-slate-400" strokeWidth={2} />
+                  <span className="inline-flex items-start gap-1.5">
+                    <CalendarClock className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" strokeWidth={2} />
                     {durationLabel}
                   </span>
                 )}
                 {(academicPosition.location || academicPosition.isRemote) && (
-                  <span className="inline-flex items-center gap-1.5">
-                    <MapPin className="h-4 w-4 shrink-0 text-slate-400" strokeWidth={2} />
+                  <span className="inline-flex items-start gap-1.5">
+                    <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" strokeWidth={2} />
                     {academicPosition.isRemote
                       ? academicPosition.location
                         ? `Remote — ${academicPosition.location}`
@@ -224,8 +224,8 @@ export function AcademicPositionCard({ academicPosition,
               </div>
             )}
 
-            <div className="mb-2 flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
-              <Clock className="h-4 w-4 shrink-0 text-slate-400" strokeWidth={2} />
+            <div className="mb-2 flex items-start gap-2 text-sm text-slate-600 dark:text-slate-300">
+              <Clock className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" strokeWidth={2} />
               <span>
                 {academicPosition.isRolling ? "Applications:" : "Last Date:"}{" "}
                 <span className="font-medium">

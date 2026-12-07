@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { extractImageUrlsFromHtml } from "@/lib/html";
+import { extractImageUrlsFromHtml, linkifyUrlsInHtml } from "@/lib/html";
 
 describe("extractImageUrlsFromHtml", () => {
   it("returns an empty list for empty content", () => {
@@ -53,5 +53,32 @@ describe("extractImageUrlsFromHtml", () => {
     expect(extractImageUrlsFromHtml("<img src='https://cdn.test/a.png' />")).toEqual([
       "https://cdn.test/a.png",
     ]);
+  });
+});
+
+describe("linkifyUrlsInHtml", () => {
+  it("turns a bare URL into an anchor", () => {
+    const out = linkifyUrlsInHtml("<p>see https://example.com/a</p>");
+
+    expect(out).toContain('href="https://example.com/a"');
+    expect(out).toContain(">https://example.com/a</a>");
+  });
+
+  it("keeps trailing sentence punctuation outside the anchor", () => {
+    const out = linkifyUrlsInHtml("<p>see https://example.com/a.</p>");
+
+    expect(out).toContain(">https://example.com/a</a>.");
+  });
+
+  it("does not double-link an existing anchor", () => {
+    const html = '<p><a href="https://example.com">https://example.com</a></p>';
+
+    expect(linkifyUrlsInHtml(html)).toBe(html);
+  });
+
+  it("does not link inside code", () => {
+    const html = "<pre><code>https://example.com</code></pre>";
+
+    expect(linkifyUrlsInHtml(html)).toBe(html);
   });
 });

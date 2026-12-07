@@ -180,15 +180,15 @@ export function AdmissionCard({
                 </p>
               ) : null}
               {admission.location ? (
-                <div className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
-                  <MapPin className="h-4 w-4 shrink-0 text-slate-400" />
+                <div className="flex items-start gap-2 text-sm text-slate-600 dark:text-slate-300">
+                  <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
                   <span className="break-words [overflow-wrap:anywhere]">
                     {admission.location}
                   </span>
                 </div>
               ) : null}
-              <div className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
-                <Clock className="h-4 w-4 shrink-0 text-slate-400" />
+              <div className="flex items-start gap-2 text-sm text-slate-600 dark:text-slate-300">
+                <Clock className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
                 <span>
                   {admission.isRolling
                     ? "Rolling applications"

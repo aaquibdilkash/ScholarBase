@@ -50,6 +50,20 @@ describe("RichContent mentions", () => {
     expect(link?.getAttribute("href")).toBe("/scholars/user_1");
   });
 
+  it("renders a bare URL as a clickable link", async () => {
+    await act(async () => {
+      root.render(
+        <RichContent content="<p>see https://example.com/paper</p>" />,
+      );
+    });
+
+    const link = container.querySelector<HTMLAnchorElement>(
+      'a[href="https://example.com/paper"]',
+    );
+    expect(link).not.toBeNull();
+    expect(link?.textContent).toBe("https://example.com/paper");
+  });
+
   it("navigates to the scholar and stops the card-wide click handler", async () => {
     const outerClick = vi.fn();
 

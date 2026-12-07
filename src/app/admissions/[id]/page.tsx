@@ -251,8 +251,8 @@ const AdmissionDetailPage = async ({
         </p>
       ) : null}
       {admission.location ? (
-        <p className="mb-2 flex min-w-0 items-center gap-2 break-words text-sm text-slate-600 [overflow-wrap:anywhere] dark:text-slate-300">
-          <MapPin className="h-4 w-4 shrink-0 text-slate-400" />
+        <p className="mb-2 flex min-w-0 items-start gap-2 break-words text-sm text-slate-600 [overflow-wrap:anywhere] dark:text-slate-300">
+          <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
           {admission.location}
         </p>
       ) : null}
@@ -262,8 +262,8 @@ const AdmissionDetailPage = async ({
         </span>
       </div>
 
-      <div className="mb-3 sm:mb-4 flex min-w-0 items-center gap-2 text-xs sm:text-sm text-slate-600">
-        <Clock className="h-5 w-5 shrink-0 text-slate-400" />
+      <div className="mb-3 sm:mb-4 flex min-w-0 items-start gap-2 text-xs sm:text-sm text-slate-600">
+        <Clock className="mt-0.5 h-5 w-5 shrink-0 text-slate-400" />
         <span className="min-w-0 flex-1 break-words font-medium [overflow-wrap:anywhere]">
           {admission.isRolling
             ? "Applications accepted on a rolling basis"

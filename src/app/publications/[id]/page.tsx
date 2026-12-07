@@ -222,7 +222,7 @@ const PublicationDetailPage = async ({
                 <Link
                   href={`/journal-finder/${p.journal.id}`}
                   prefetch={false}
-                  className="hover:underline"
+                  className="font-semibold text-indigo-700 underline decoration-indigo-300 underline-offset-2 hover:decoration-indigo-700 dark:text-indigo-200 dark:decoration-indigo-500"
                 >
                   {p.journal.title || p.journalOrConference}
                 </Link>

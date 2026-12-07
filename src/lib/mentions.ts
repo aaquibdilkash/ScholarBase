@@ -6,12 +6,11 @@
  * into a link to its scholar profile without touching unknown handles, existing
  * anchors, or code blocks.
  */
+import { replaceHtmlText } from "@/lib/html";
 
 export type MentionRef = { id: string; handle: string | null };
 
 const MENTION_PATTERN = /(^|[\s(])@([a-z0-9_]+)/gi;
-const TAG_PATTERN = /(<[^>]*>)/g;
-const SKIP_TAGS = new Set(["a", "code", "pre"]);
 
 export function buildMentionMap(
   mentions: readonly MentionRef[] | null | undefined,
@@ -46,41 +45,16 @@ export function linkifyMentionsInHtml(
   const map = buildMentionMap(mentions);
   if (!map.size || !html) return html;
 
-  // Walk tag boundaries so mentions inside attributes or existing links are
-  // never rewritten. `skipDepth` covers anchors and code blocks.
-  let skipDepth = 0;
-
-  return html
-    .split(TAG_PATTERN)
-    .map((segment) => {
-      if (!segment) return segment;
-
-      if (segment.startsWith("<")) {
-        const closing = /^<\/([a-z0-9-]+)/i.exec(segment)?.[1]?.toLowerCase();
-        const opening = /^<([a-z0-9-]+)/i.exec(segment)?.[1]?.toLowerCase();
-        if (closing && SKIP_TAGS.has(closing)) {
-          skipDepth = Math.max(0, skipDepth - 1);
-        } else if (
-          opening &&
-          SKIP_TAGS.has(opening) &&
-          !/\/>\s*$/.test(segment) &&
-          !segment.startsWith("</")
-        ) {
-          skipDepth += 1;
-        }
-        return segment;
-      }
-
-      if (skipDepth > 0) return segment;
-
-      return replaceMentions(
-        segment,
-        map,
-        (handle, id) =>
-          `<a href="/scholars/${encodeURIComponent(id)}" data-mention-link="true" class="font-semibold text-blue-600 hover:underline dark:text-blue-400 dark:hover:text-blue-300">@${handle}</a>`,
-      );
-    })
-    .join("");
+  // Only text nodes are rewritten: mentions inside attributes, existing links,
+  // or code blocks are left alone.
+  return replaceHtmlText(html, (text) =>
+    replaceMentions(
+      text,
+      map,
+      (handle, id) =>
+        `<a href="/scholars/${encodeURIComponent(id)}" data-mention-link="true" class="font-semibold text-blue-600 hover:underline dark:text-blue-400 dark:hover:text-blue-300">@${handle}</a>`,
+    ),
+  );
 }
 
 /**

@@ -18,15 +18,10 @@ import type { JournalWithAuthor } from "@/types/cards";
 import { stripHtmlTags } from "@/lib/html";
 
 const CHIP_BASE = "rounded-full px-3 py-1 text-xs font-semibold";
-const CHIP_COLORS = {
-  neutral: `${CHIP_BASE} bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-200`,
-  identifier: `${CHIP_BASE} bg-cyan-100 text-cyan-800 dark:bg-cyan-500/20 dark:text-cyan-200`,
-  blue: `${CHIP_BASE} bg-blue-100 text-blue-700 dark:bg-blue-500/20 dark:text-blue-300`,
-  purple: `${CHIP_BASE} bg-purple-100 text-purple-700 dark:bg-purple-500/20 dark:text-purple-300`,
-  green: `${CHIP_BASE} bg-green-100 text-green-700 dark:bg-green-500/20 dark:text-green-300`,
-  amber: `${CHIP_BASE} bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300`,
-  orange: `${CHIP_BASE} bg-orange-100 text-orange-700 dark:bg-orange-500/20 dark:text-orange-300`,
-};
+const CHIP_BLUE = `${CHIP_BASE} bg-blue-100 text-blue-700`;
+const CHIP_GREEN = `${CHIP_BASE} bg-green-100 text-green-700`;
+const CHIP_AMBER = `${CHIP_BASE} bg-amber-100 text-amber-700`;
+const CHIP_PURPLE = `${CHIP_BASE} bg-purple-100 text-purple-700`;
 
 export function JournalCard({
   journal,
@@ -79,6 +74,42 @@ export function JournalCard({
     `${journal.title}${journal.publisher ? ` by ${journal.publisher}` : ""}${
       journal.issn ? ` (ISSN ${journal.issn})` : ""
     }`;
+
+  const identifiers = [
+    journal.issn ? `ISSN-L ${journal.issn}` : null,
+    journal.printIssn ? `Print ISSN ${journal.printIssn}` : null,
+    journal.electronicIssn ? `e-ISSN ${journal.electronicIssn}` : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
+  // Only the highest-signal facts stay as chips (publisher, indexing, JCR
+  // quartile, ABDC). Everything else is one readable line below.
+  const metrics = [
+    journal.jcrImpactFactor != null
+      ? `JCR IF ${journal.jcrImpactFactor}${journal.jcrYear ? ` (${journal.jcrYear})` : ""}`
+      : journal.impactFactor != null
+        ? `IF ${journal.impactFactor}`
+        : null,
+    journal.scopusQuartile && journal.scopusQuartile !== "NONE"
+      ? `Scopus ${journal.scopusQuartile}`
+      : null,
+    journal.wosIndex && journal.wosIndex !== "NONE"
+      ? `WoS ${journal.wosIndex}`
+      : null,
+    journal.wosQuartile && journal.wosQuartile !== "NONE"
+      ? `WoS ${journal.wosQuartile}`
+      : null,
+    journal.sjrQuartile && journal.sjrQuartile !== "NONE"
+      ? `SJR ${journal.sjrQuartile}`
+      : null,
+    journal.sjrScore != null
+      ? `SJR ${journal.sjrScore}${journal.sjrYear ? ` (${journal.sjrYear})` : ""}`
+      : null,
+    journal.citeScore != null ? `CiteScore ${journal.citeScore}` : null,
+  ]
+    .filter((metric): metric is string => Boolean(metric))
+    .join(" · ");
 
   return (
     <ListPageCardShell
@@ -202,106 +233,53 @@ export function JournalCard({
             Best match {matchRank}
           </p>
         )}
+        <div className="mb-2 flex flex-wrap items-center gap-2">
+          {journal.publisher && (
+            <span className={`${CHIP_BLUE} max-w-full break-words [overflow-wrap:anywhere]`}>
+              {journal.publisher}
+            </span>
+          )}
+          {journal.openAlexDoajListed && (
+            <span className={CHIP_GREEN}>DOAJ listed</span>
+          )}
+          {journal.scopusIndexStatus === "VERIFIED" && (
+            <span className={CHIP_GREEN}>Scopus indexed</span>
+          )}
+          {journal.scopusIndexStatus === "STALE" && (
+            <span className={CHIP_AMBER}>Formerly covered by Scopus</span>
+          )}
+          {journal.jcrQuartile && journal.jcrQuartile !== "NONE" && (
+            <span className={CHIP_AMBER}>
+              JCR {journal.jcrQuartile}
+              {journal.jcrYear ? ` (${journal.jcrYear})` : ""}
+            </span>
+          )}
+          {journal.abdcRanking && journal.abdcRanking !== "NONE" && (
+            <span className={CHIP_PURPLE}>
+              ABDC {journal.abdcRanking.replace("_STAR", "*")}
+              {journal.abdcYear ? ` (${journal.abdcYear})` : ""}
+            </span>
+          )}
+        </div>
         <h2 className="mb-2 break-words [overflow-wrap:anywhere] text-lg font-semibold leading-tight text-slate-950 dark:text-slate-50">
           {journal.title}
         </h2>
 
-        <div className="mb-2 flex flex-wrap items-center gap-2 text-xs text-slate-500">
-          {journal.subjectArea && (
-            <span className={`${CHIP_COLORS.purple} max-w-full break-words [overflow-wrap:anywhere]`}>
-              {journal.subjectArea}
-            </span>
-          )}
-          {journal.publisher && (
-            <span className={`${CHIP_COLORS.blue} max-w-full break-words [overflow-wrap:anywhere]`}>
-              {journal.publisher}
-            </span>
-          )}
-          {journal.issn && (
-            <span className={CHIP_COLORS.identifier}>
-              ISSN-L: {journal.issn}
-            </span>
-          )}
-          {journal.printIssn && (
-            <span className={CHIP_COLORS.identifier}>
-              Print ISSN: {journal.printIssn}
-            </span>
-          )}
-          {journal.electronicIssn && (
-            <span className={CHIP_COLORS.identifier}>
-              e-ISSN: {journal.electronicIssn}
-            </span>
-          )}
-          {journal.openAlexDoajListed && (
-            <span className={CHIP_COLORS.green}>
-              DOAJ listed
-            </span>
-          )}
-          {journal.jcrImpactFactor != null ? (
-            <span className={CHIP_COLORS.amber}>
-              JCR IF: {journal.jcrImpactFactor}
-              {journal.jcrYear ? ` (${journal.jcrYear})` : ""}
-            </span>
-          ) : journal.impactFactor != null ? (
-            <span className={CHIP_COLORS.amber}>
-              IF: {journal.impactFactor}
-            </span>
-          ) : null}
-          {journal.jcrQuartile && journal.jcrQuartile !== "NONE" && (
-            <span className={CHIP_COLORS.amber}>
-              JCR Q: {journal.jcrQuartile}
-              {journal.jcrYear ? ` (${journal.jcrYear})` : ""}
-            </span>
-          )}
-          {journal.scopusQuartile && journal.scopusQuartile !== "NONE" && (
-            <span className={CHIP_COLORS.green}>
-              Scopus: {journal.scopusQuartile}
-            </span>
-          )}
-          {journal.scopusIndexStatus === "VERIFIED" && (
-            <span className={CHIP_COLORS.green}>
-              Scopus indexed
-            </span>
-          )}
-          {journal.scopusIndexStatus === "STALE" && (
-            <span className={CHIP_COLORS.amber}>
-              Formerly covered by Scopus
-            </span>
-          )}
-          {journal.abdcRanking && journal.abdcRanking !== "NONE" && (
-            <span className={CHIP_COLORS.purple}>
-              ABDC: {journal.abdcRanking.replace("_STAR", "*")}
-              {journal.abdcYear ? ` (${journal.abdcYear})` : ""}
-            </span>
-          )}
-          {journal.wosIndex && journal.wosIndex !== "NONE" && (
-            <span className={CHIP_COLORS.blue}>
-              WoS: {journal.wosIndex}
-            </span>
-          )}
-          {journal.wosQuartile && journal.wosQuartile !== "NONE" && (
-            <span className={CHIP_COLORS.blue}>
-              WoS Q: {journal.wosQuartile}
-            </span>
-          )}
-          {journal.sjrQuartile && journal.sjrQuartile !== "NONE" && (
-            <span className={CHIP_COLORS.orange}>
-              SJR Q: {journal.sjrQuartile}
-              {journal.sjrYear ? ` (${journal.sjrYear})` : ""}
-            </span>
-          )}
-          {journal.sjrScore != null && (
-            <span className={CHIP_COLORS.orange}>
-              SJR: {journal.sjrScore}
-              {journal.sjrYear ? ` (${journal.sjrYear})` : ""}
-            </span>
-          )}
-          {journal.citeScore != null && (
-            <span className={CHIP_COLORS.blue}>
-              CiteScore: {journal.citeScore}
-            </span>
-          )}
-        </div>
+        {journal.subjectArea && (
+          <p className="mb-1 text-sm text-slate-600 dark:text-slate-400">
+            {journal.subjectArea}
+          </p>
+        )}
+        {identifiers && (
+          <p className="mb-2 text-xs text-slate-500 dark:text-slate-400">
+            {identifiers}
+          </p>
+        )}
+        {metrics && (
+          <p className="mb-2 text-xs leading-5 text-slate-500 dark:text-slate-400">
+            {metrics}
+          </p>
+        )}
 
         <RichContent
           content={journal.about}

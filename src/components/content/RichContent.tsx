@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import ReactMarkdown from "react-markdown";
 import { sanitizeRichHtml } from "@/lib/sanitize";
-import { extractImageUrlsFromHtml } from "@/lib/html";
+import { extractImageUrlsFromHtml, linkifyUrlsInHtml } from "@/lib/html";
 import {
   linkifyMentionsInHtml,
   linkifyMentionsInMarkdown,
@@ -59,7 +59,7 @@ export function RichContent({
   // Linkify after sanitising: the only HTML added is our own fixed anchor
   // markup, and existing anchors/code blocks are skipped by the helper.
   const renderedHtml = useMemo(
-    () => linkifyMentionsInHtml(safeHtml, mentions),
+    () => linkifyUrlsInHtml(linkifyMentionsInHtml(safeHtml, mentions)),
     [safeHtml, mentions],
   );
 
@@ -100,21 +100,17 @@ export function RichContent({
           dangerouslySetInnerHTML={{ __html: renderedHtml }}
           onClick={(e) => {
             const target = e.target as HTMLElement;
-            // A mention sits inside card-wide <Link> wrappers, so navigate it
-            // explicitly instead of letting the outer card link win.
-            const mention = target.closest?.(
-              "a[data-mention-link]",
-            ) as HTMLAnchorElement | null;
-            if (mention) {
-              const href = mention.getAttribute("href");
-              if (!href) return;
-              // Keep modified clicks (new tab/window) native.
-              if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) {
-                e.stopPropagation();
-                return;
-              }
-              e.preventDefault();
+            // Content links sit inside card-wide <Link> wrappers, so stop the
+            // outer card handler. Mentions are routed explicitly; other links
+            // keep their native behaviour (the URL anchors open a new tab).
+            const anchor = target.closest?.("a") as HTMLAnchorElement | null;
+            if (anchor) {
               e.stopPropagation();
+              if (!anchor.hasAttribute("data-mention-link")) return;
+              const href = anchor.getAttribute("href");
+              if (!href) return;
+              if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+              e.preventDefault();
               router.push(href);
               return;
             }

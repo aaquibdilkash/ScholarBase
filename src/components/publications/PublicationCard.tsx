@@ -176,7 +176,7 @@ export function PublicationCard({
                       router.push(`/journal-finder/${publication.journal!.id}`);
                     }
                   }}
-                  className="cursor-pointer hover:underline"
+                  className="cursor-pointer text-blue-700 underline decoration-blue-300 underline-offset-2 hover:decoration-blue-700 dark:text-blue-300 dark:decoration-blue-500"
                 >
                   {publication.journal.title || publication.journalOrConference}
                 </span>

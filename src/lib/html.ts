@@ -35,6 +35,77 @@ export function getRichTextLength(html: string): number {
   return stripHtmlTags(html ?? "").length;
 }
 
+const HTML_TAG_PATTERN = /(<[^>]*>)/g;
+// Text inside these elements is not prose: linking or mentioning there would
+// break code samples and nest anchors.
+const NON_TEXT_TAGS = new Set(["a", "code", "pre"]);
+
+/**
+ * Applies `replace` to the text nodes of an HTML string, leaving tags and the
+ * contents of anchors/code blocks untouched. Shared by mention and URL
+ * linkification so both follow the same rules.
+ */
+export function replaceHtmlText(
+  html: string,
+  replace: (text: string) => string,
+): string {
+  let skipDepth = 0;
+
+  return html
+    .split(HTML_TAG_PATTERN)
+    .map((segment) => {
+      if (!segment) return segment;
+
+      if (segment.startsWith("<")) {
+        const closing = /^<\/([a-z0-9-]+)/i.exec(segment)?.[1]?.toLowerCase();
+        const opening = /^<([a-z0-9-]+)/i.exec(segment)?.[1]?.toLowerCase();
+        if (closing && NON_TEXT_TAGS.has(closing)) {
+          skipDepth = Math.max(0, skipDepth - 1);
+        } else if (
+          opening &&
+          NON_TEXT_TAGS.has(opening) &&
+          !/\/>\s*$/.test(segment)
+        ) {
+          skipDepth += 1;
+        }
+        return segment;
+      }
+
+      return skipDepth > 0 ? segment : replace(segment);
+    })
+    .join("");
+}
+
+const URL_PATTERN = /\bhttps?:\/\/[^\s<>"']+/gi;
+const URL_TRAILING_PUNCTUATION = /[.,;:!?]+$/;
+
+function splitUrlTrailing(url: string): [string, string] {
+  const punctuation = URL_TRAILING_PUNCTUATION.exec(url)?.[0] ?? "";
+  let clean = punctuation ? url.slice(0, -punctuation.length) : url;
+  let trailing = punctuation;
+
+  // A closing paren usually belongs to the surrounding sentence, unless the
+  // URL itself opened one (e.g. Wikipedia-style links).
+  while (clean.endsWith(")") && !clean.includes("(")) {
+    clean = clean.slice(0, -1);
+    trailing = `)${trailing}`;
+  }
+
+  return [clean, trailing];
+}
+
+export function linkifyUrlsInHtml(html: string): string {
+  if (!html) return html;
+
+  return replaceHtmlText(html, (text) =>
+    text.replace(URL_PATTERN, (match) => {
+      const [url, trailing] = splitUrlTrailing(match);
+      if (!url) return match;
+      return `<a href="${url}" target="_blank" rel="noreferrer noopener" class="font-medium text-blue-600 hover:underline dark:text-blue-400">${url}</a>${trailing}`;
+    }),
+  );
+}
+
 export function isRichTextOverLimit(
   html: string,
   maxLength: number,

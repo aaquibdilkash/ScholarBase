@@ -7,8 +7,10 @@ import {
   JOURNAL_FINDER_MIN_ABSTRACT_CHARACTERS,
 } from "@/constants/journal-finder";
 import { getJournalCardsByIds } from "@/app/actions/journals";
+import { useAuthModal } from "@/components/interactions/AuthModal";
 import { InfoTooltip } from "@/components/ui/InfoTooltip";
 import { useFormDraft } from "@/hooks/useFormDraft";
+import { useUser } from "@/hooks/useUser";
 import type { JournalFinderMatch } from "@/lib/semantic/journal-finder";
 import { useJournalFinderResults } from "./JournalFinderResultsContext";
 
@@ -23,11 +25,18 @@ export function JournalFinder() {
     useFormDraft("journal-finder-abstract-v1", { abstract: "" });
   const abstract = draftFields.abstract;
   const { setResults } = useJournalFinderResults();
+  const { user } = useUser();
+  const { openAuthModal } = useAuthModal();
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
   async function submitAbstract(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!user) {
+      openAuthModal();
+      return;
+    }
+
     setError(null);
     setResults(null);
     setIsLoading(true);
@@ -38,6 +47,10 @@ export function JournalFinder() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ abstract }),
       });
+      if (response.status === 401) {
+        openAuthModal();
+        return;
+      }
       const payload = (await response.json()) as FinderResponse;
 
       if (!response.ok || !payload.success || !Array.isArray(payload.results)) {

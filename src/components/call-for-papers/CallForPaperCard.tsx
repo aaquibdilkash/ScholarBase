@@ -1,6 +1,7 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
+import { useRouter } from "next/navigation";
 import { removeFromList } from "@/utils/cacheMutation";
 import OwnerActionsDropdown from "@/components/cards/OwnerActionsDropdown";
 import ListPageCardShell from "@/components/cards/ListPageCardShell";
@@ -31,6 +32,7 @@ export function CallForPaperCard({
   priority?: boolean;
 }) {
   const queryClient = useQueryClient();
+  const router = useRouter();
   const { toast } = useToast();
   const isOwner = currentUserId === callForPaper.authorId;
   const isFollowing = (callForPaper.author?.followers?.length ?? 0) > 0;
@@ -175,38 +177,56 @@ export function CallForPaperCard({
 
             <div className="mb-2 space-y-1">
               {callForPaper.eventDate && (
-                <div className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
-                  <Calendar className="h-4 w-4 shrink-0 text-slate-400" />
+                <div className="flex items-start gap-2 text-sm text-slate-600 dark:text-slate-300">
+                  <Calendar className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
                   <span className="font-medium">{formatDate(callForPaper.eventDate)}</span>
                 </div>
               )}
               {/* Journal and publisher are separate rows: they are different
                   things, and running them together reads as one string. */}
               {callForPaper.journal && (
-                <div className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
-                  <BookOpen className="h-4 w-4 shrink-0 text-slate-400" />
-                  <span className="break-words [overflow-wrap:anywhere]">
+                <div className="flex items-start gap-2 text-sm text-slate-600 dark:text-slate-300">
+                  <BookOpen className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
+                  {/* The card body is wrapped in its own Link, so this is a
+                      role="link" that stops propagation instead of a nested
+                      anchor. */}
+                  <span
+                    role="link"
+                    tabIndex={0}
+                    onClick={(event) => {
+                      event.preventDefault();
+                      event.stopPropagation();
+                      router.push(`/journal-finder/${callForPaper.journal!.id}`);
+                    }}
+                    onKeyDown={(event) => {
+                      if (event.key !== "Enter" && event.key !== " ") return;
+                      event.preventDefault();
+                      event.stopPropagation();
+                      router.push(`/journal-finder/${callForPaper.journal!.id}`);
+                    }}
+                    className="cursor-pointer break-words font-medium text-blue-600 hover:underline dark:text-blue-400 [overflow-wrap:anywhere]"
+                  >
                     {callForPaper.journal.title}
                   </span>
                 </div>
               )}
               {callForPaper.publisher && (
-                <div className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
-                  <Building2 className="h-4 w-4 shrink-0 text-slate-400" />
+                <div className="flex items-start gap-2 text-sm text-slate-600 dark:text-slate-300">
+                  <Building2 className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
                   <span className="break-words [overflow-wrap:anywhere]">
                     {callForPaper.publisher}
                   </span>
                 </div>
               )}
               {callForPaper.location && (
-                <div className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
-                  <MapPin className="h-4 w-4 shrink-0 text-slate-400" />
+                <div className="flex items-start gap-2 text-sm text-slate-600 dark:text-slate-300">
+                  <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
                   <span className="break-words [overflow-wrap:anywhere]">{callForPaper.location}</span>
                 </div>
               )}
               {callForPaper.deadline && (
-                <div className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
-                  <Clock className="h-4 w-4 shrink-0 text-slate-400" />
+                <div className="flex items-start gap-2 text-sm text-slate-600 dark:text-slate-300">
+                  <Clock className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
                   <span>
                     Deadline:{" "}
                     <span className="font-medium">

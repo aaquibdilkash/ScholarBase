@@ -4,12 +4,13 @@ import {
   JOURNAL_FINDER_MAX_ABSTRACT_CHARACTERS,
   JOURNAL_FINDER_MIN_ABSTRACT_CHARACTERS,
 } from "@/constants/journal-finder";
-import { checkRateLimit, getRequestIpKey } from "@/lib/rate-limit";
+import { checkRateLimit } from "@/lib/rate-limit";
 import {
   findJournalsForAbstract,
   JournalFinderEmbeddingError,
 } from "@/lib/semantic/journal-finder";
 import { stripHtmlTags } from "@/lib/html";
+import { createClient } from "@/utils/supabase/server";
 
 export const runtime = "nodejs";
 export const revalidate = 0;
@@ -24,6 +25,17 @@ function jsonResponse(body: unknown, status = 200) {
 }
 
 export async function POST(request: NextRequest) {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) {
+    return jsonResponse(
+      { success: false, error: "Please sign in to use Journal Finder." },
+      401,
+    );
+  }
+
   if (!request.headers.get("content-type")?.includes("application/json")) {
     return jsonResponse(
       { success: false, error: "Send the abstract as JSON." },
@@ -72,7 +84,7 @@ export async function POST(request: NextRequest) {
 
   const rateLimit = await checkRateLimit({
     namespace: "journal-finder",
-    key: getRequestIpKey(request.headers),
+    key: user.id,
     limit: RATE_LIMIT,
     window: "1 h",
     onDegraded: "closed",

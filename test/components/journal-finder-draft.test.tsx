@@ -6,9 +6,21 @@ import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 
 const getJournalCardsByIds = vi.hoisted(() => vi.fn());
+const auth = vi.hoisted(() => ({
+  user: { id: "user-1" } as { id: string } | null,
+  openAuthModal: vi.fn(),
+}));
 
 vi.mock("@/app/actions/journals", () => ({
   getJournalCardsByIds,
+}));
+
+vi.mock("@/hooks/useUser", () => ({
+  useUser: () => ({ user: auth.user, loading: false }),
+}));
+
+vi.mock("@/components/interactions/AuthModal", () => ({
+  useAuthModal: () => ({ openAuthModal: auth.openAuthModal }),
 }));
 
 import { JournalFinder } from "@/components/journals/JournalFinder";
@@ -35,6 +47,8 @@ describe("Journal Finder abstract draft", () => {
     ).IS_REACT_ACT_ENVIRONMENT = true;
     localStorage.clear();
     getJournalCardsByIds.mockReset();
+    auth.user = { id: "user-1" };
+    auth.openAuthModal.mockReset();
     container = document.createElement("div");
     document.body.appendChild(container);
     root = createRoot(container);
@@ -101,6 +115,40 @@ describe("Journal Finder abstract draft", () => {
         "#journal-finder-abstract",
       )?.value,
     ).toBe("");
+  });
+
+  it("opens the auth modal instead of matching when the visitor is signed out", async () => {
+    auth.user = null;
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+
+    await renderFinder();
+    const textarea = container.querySelector<HTMLTextAreaElement>(
+      "#journal-finder-abstract",
+    )!;
+    const setValue = Object.getOwnPropertyDescriptor(
+      HTMLTextAreaElement.prototype,
+      "value",
+    )!.set!;
+
+    await act(async () => {
+      setValue.call(
+        textarea,
+        "A sufficiently long abstract for matching.".repeat(4),
+      );
+      textarea.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+
+    await act(async () => {
+      container
+        .querySelector("form")!
+        .dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    expect(auth.openAuthModal).toHaveBeenCalledTimes(1);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(getJournalCardsByIds).not.toHaveBeenCalled();
   });
 
   it("publishes matches for the catalogue list instead of rendering a separate card stack", async () => {
