@@ -29,6 +29,17 @@ export const SITEMAP_MAX_URLS = 50_000;
 export const SITEMAP_WARN_THRESHOLD = 45_000;
 
 /**
+ * Journal sitemap shards.
+ *
+ * `generateSitemaps()` runs during `next build`, where the database is not
+ * available (Docker builds intentionally have no runtime secrets), so the shard
+ * count cannot be a live query. Four shards cover 200k journals; bump this when
+ * the catalogue outgrows it. The sitemap-index route uses the same constant, so
+ * it can never advertise a shard that does not exist.
+ */
+export const JOURNAL_SITEMAP_SHARDS = 4;
+
+/**
  * Number of 50k files needed for `total` URLs.
  *
  * Kept here so the sitemap route and the sitemap-index route agree on shard

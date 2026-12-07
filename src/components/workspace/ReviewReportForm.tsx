@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReviewDecision } from "@prisma/client";
-import { useActionState, useState } from "react";
+import { useActionState } from "react";
 
 import {
   submitReviewReportAction,
@@ -10,6 +10,7 @@ import {
 import { ActionResultMessage } from "@/components/workspace/ActionResultMessage";
 import { InfoTooltip } from "@/components/ui/InfoTooltip";
 import { SubmitBtn } from "@/components/ui/SubmitBtn";
+import { useFormDraft, useResetDraftOnSuccess } from "@/hooks/useFormDraft";
 import {
   MAX_REVIEW_COMMENTS,
   MAX_REVIEW_SCORE,
@@ -24,6 +25,8 @@ const DECISION_OPTIONS: { value: ReviewDecision; label: string }[] = [
   { value: "MAJOR_REVISION", label: "Major revision" },
   { value: "REJECT", label: "Reject" },
 ];
+
+type ReviewDraft = { score: string; decision: string; comments: string };
 
 /**
  * The reviewer's report form.
@@ -46,10 +49,19 @@ export function ReviewReportForm({
   };
 }) {
   const [state, formAction] = useActionState(submitReviewReportAction, EMPTY);
-  const [comments, setComments] = useState(initial?.comments ?? "");
-  const [score, setScore] = useState(
-    initial?.score ? String(initial.score) : "5",
+  // An already completed report is an edit: its values come from the database.
+  // An in-progress one is a create, so typed text survives a rejected submit or
+  // a remount until it is actually saved.
+  const [draft, updateDraftField, resetDraft] = useFormDraft<ReviewDraft>(
+    initial?.isCompleted ? null : `draft_review_report_${manuscriptId}`,
+    {
+      score: initial?.score ? String(initial.score) : "5",
+      decision: initial?.decision ?? "MINOR_REVISION",
+      comments: initial?.comments ?? "",
+    },
   );
+  useResetDraftOnSuccess(state, resetDraft);
+  const { score, decision, comments } = draft;
 
   return (
     <form action={formAction} className="space-y-3">
@@ -66,7 +78,7 @@ export function ReviewReportForm({
             max={MAX_REVIEW_SCORE}
             min={MIN_REVIEW_SCORE}
             name="score"
-            onChange={(event) => setScore(event.target.value)}
+            onChange={(event) => updateDraftField("score", event.target.value)}
             required
             type="number"
             value={score}
@@ -83,7 +95,8 @@ export function ReviewReportForm({
           </span>
           <select
             className="sb-input mt-1"
-            defaultValue={initial?.decision ?? "MINOR_REVISION"}
+            value={decision}
+            onChange={(event) => updateDraftField("decision", event.target.value)}
             name="decision"
             required
           >
@@ -105,7 +118,7 @@ export function ReviewReportForm({
           className="sb-input mt-1 min-h-40"
           maxLength={MAX_REVIEW_COMMENTS}
           name="comments"
-          onChange={(event) => setComments(event.target.value)}
+          onChange={(event) => updateDraftField("comments", event.target.value)}
           placeholder="Summarise the paper, its strengths, and the changes required."
           required
           value={comments}

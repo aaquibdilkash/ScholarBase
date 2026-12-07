@@ -13,6 +13,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
+  JOURNAL_SITEMAP_SHARDS,
   SITEMAP_MAX_URLS,
   SITEMAP_WARN_THRESHOLD,
   STATIC_PATHS,
@@ -148,6 +149,12 @@ describe("sitemapShardCount", () => {
 });
 
 describe("journalSitemapUrls", () => {
+  it("covers the current 180k journal catalogue", () => {
+    expect(JOURNAL_SITEMAP_SHARDS * SITEMAP_MAX_URLS).toBeGreaterThanOrEqual(
+      180_000,
+    );
+  });
+
   it("lists every shard on the canonical host", () => {
     expect(journalSitemapUrls(4)).toEqual([
       `${SITE_URL}/journal-finder/sitemap/0.xml`,

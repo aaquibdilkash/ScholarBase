@@ -1,8 +1,11 @@
 import { NextResponse } from "next/server";
 
 import { SITE_URL } from "@/constants/seo";
-import { getJournalSitemapShardCount } from "@/lib/journal-sitemap";
-import { journalSitemapUrls, sitemapIndexXml } from "@/lib/sitemap";
+import {
+  JOURNAL_SITEMAP_SHARDS,
+  journalSitemapUrls,
+  sitemapIndexXml,
+} from "@/lib/sitemap";
 
 export const dynamic = "force-dynamic";
 
@@ -12,10 +15,9 @@ export const dynamic = "force-dynamic";
  * `robots.ts` points crawlers here instead of at a single shard.
  */
 export async function GET() {
-  const shardCount = await getJournalSitemapShardCount();
   const xml = sitemapIndexXml([
     `${SITE_URL}/sitemap.xml`,
-    ...journalSitemapUrls(shardCount),
+    ...journalSitemapUrls(JOURNAL_SITEMAP_SHARDS),
   ]);
 
   return new NextResponse(xml, {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import type { FormDraftFields, UpdateFieldFn } from "@/types/form";
 
 /**
@@ -91,4 +91,25 @@ export function useFormDraft<T extends FormDraftFields>(
     }, [draftKey, initialValues]);
 
     return [fields, updateField, resetDraft, isRestored];
+}
+
+/**
+ * Clears a draft once, when a Server Action result reports success.
+ *
+ * `useActionState` returns a new state object for every result, so object
+ * identity is the signal: the same result re-rendered must not wipe a draft the
+ * user has already started typing into again. A boolean `success` flag cannot
+ * tell two consecutive successful creates apart.
+ */
+export function useResetDraftOnSuccess<State extends { success: boolean }>(
+    state: State,
+    resetDraft: () => void,
+) {
+    const handled = useRef<State | null>(null);
+
+    useEffect(() => {
+        if (!state.success || handled.current === state) return;
+        handled.current = state;
+        resetDraft();
+    }, [state, resetDraft]);
 }

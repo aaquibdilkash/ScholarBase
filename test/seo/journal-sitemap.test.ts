@@ -5,12 +5,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
-  count: vi.fn(),
   findMany: vi.fn(),
 }));
 
 vi.mock("@/lib/db", () => ({
-  default: { journal: { count: mocks.count, findMany: mocks.findMany } },
+  default: { journal: { findMany: mocks.findMany } },
 }));
 
 vi.mock("next/cache", () => ({
@@ -23,19 +22,17 @@ import { SITEMAP_MAX_URLS } from "@/lib/sitemap";
 
 describe("journal sitemap shards", () => {
   beforeEach(() => {
-    mocks.count.mockReset();
     mocks.findMany.mockReset();
   });
 
-  it("splits 180k journals into four sitemaps", async () => {
-    mocks.count.mockResolvedValue(180_000);
-
+  it("enumerates four sitemaps without touching the database", async () => {
     await expect(generateSitemaps()).resolves.toEqual([
       { id: 0 },
       { id: 1 },
       { id: 2 },
       { id: 3 },
     ]);
+    expect(mocks.findMany).not.toHaveBeenCalled();
   });
 
   it("reads only the requested shard", async () => {

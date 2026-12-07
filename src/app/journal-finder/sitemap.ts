@@ -2,8 +2,8 @@ import type { MetadataRoute } from "next";
 import { unstable_cache } from "next/cache";
 
 import prisma from "@/lib/db";
-import { getJournalSitemapShardCount } from "@/lib/journal-sitemap";
 import {
+  JOURNAL_SITEMAP_SHARDS,
   SITEMAP_MAX_URLS,
   contentEntries,
 } from "@/lib/sitemap";
@@ -32,9 +32,7 @@ const getJournalShard = unstable_cache(
 );
 
 export async function generateSitemaps() {
-  const shardCount = await getJournalSitemapShardCount();
-
-  return Array.from({ length: shardCount }, (_, id) => ({ id }));
+  return Array.from({ length: JOURNAL_SITEMAP_SHARDS }, (_, id) => ({ id }));
 }
 
 export default async function sitemap({

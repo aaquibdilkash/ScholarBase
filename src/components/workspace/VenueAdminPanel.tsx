@@ -19,6 +19,8 @@ import { Select } from "@/components/ui/Select";
 import { ContentImageUploadField } from "@/components/upload/ContentImageUploadField";
 import { SetupProgress, type SetupProgressStep } from "@/components/workspace/SetupProgress";
 import { useToast } from "@/components/ui/Toast";
+import { useFormDraft, useResetDraftOnSuccess } from "@/hooks/useFormDraft";
+import { formatDateTime } from "@/utils/date";
 import {
   MAX_VENUE_NAME,
   MAX_VENUE_SLUG,
@@ -37,6 +39,7 @@ export type VenueAdminRow = {
   slug: string;
   name: string;
   type: "JOURNAL" | "CONFERENCE";
+  createdAt: Date;
   isPublished: boolean;
   isDemo: boolean;
   issn: string | null;
@@ -87,30 +90,42 @@ function Counter({ value, max }: { value: number; max: number }) {
   );
 }
 
+type VenueDraft = {
+  name: string;
+  slug: string;
+  type: "JOURNAL" | "CONFERENCE";
+  coverImageUrl: string;
+  slugTouched: boolean;
+};
+
+const EMPTY_VENUE_DRAFT: VenueDraft = {
+  name: "",
+  slug: "",
+  type: "JOURNAL",
+  coverImageUrl: "",
+  slugTouched: false,
+};
+
 function CreateVenueCard() {
   const [state, formAction] = useActionState(createVenueAction, EMPTY_RESULT);
   const { toast } = useToast();
-  const [name, setName] = useState("");
-  const [slug, setSlug] = useState("");
-  const [type, setType] = useState<"JOURNAL" | "CONFERENCE">("JOURNAL");
-  const [coverImageUrl, setCoverImageUrl] = useState("");
-  const [slugTouched, setSlugTouched] = useState(false);
+  const [draft, updateDraftField, resetDraft] = useFormDraft<VenueDraft>(
+    "draft_create_venue",
+    EMPTY_VENUE_DRAFT,
+  );
+  const { name, slug, type, coverImageUrl, slugTouched } = draft;
   const [step, setStep] = useState<"identity" | "appearance" | "review">("identity");
   const [localError, setLocalError] = useState("");
+  useResetDraftOnSuccess(state, resetDraft);
 
   // A venue slug is a permanent public URL (`/sbj/<slug>`), so it is derived
   // from the name until the admin edits it deliberately.
   useEffect(() => {
-    if (!slugTouched) setSlug(normalizeVenueSlug(name));
-  }, [name, slugTouched]);
+    if (!slugTouched) updateDraftField("slug", normalizeVenueSlug(name));
+  }, [name, slugTouched, updateDraftField]);
 
   useEffect(() => {
     if (!state.success) return;
-    setName("");
-    setSlug("");
-    setType("JOURNAL");
-    setCoverImageUrl("");
-    setSlugTouched(false);
     setStep("identity");
     setLocalError("");
   }, [state]);
@@ -157,18 +172,18 @@ function CreateVenueCard() {
           <div className="grid gap-5 sm:grid-cols-2">
             <div className="sm:col-span-2">
               <label htmlFor="venue-name" className="sb-label">Name <InfoTooltip message="The title readers will see and the title that should match your ISSN application." /></label>
-              <input id="venue-name" type="text" value={name} onChange={(event) => setName(event.target.value)} maxLength={MAX_VENUE_NAME} className="sb-input" placeholder="Indian Journal of Optics" autoFocus />
+              <input id="venue-name" type="text" value={name} onChange={(event) => updateDraftField("name", event.target.value)} maxLength={MAX_VENUE_NAME} className="sb-input" placeholder="Indian Journal of Optics" autoFocus />
               <Counter value={name.length} max={MAX_VENUE_NAME} />
             </div>
             <div>
               <label htmlFor="venue-type" className="sb-label">Type <InfoTooltip message="Choose Journal for serial articles or Conference for event proceedings." /></label>
-              <Select id="venue-type" className="sb-select" value={type} onChange={(event) => setType(event.target.value as "JOURNAL" | "CONFERENCE")}>
+              <Select id="venue-type" className="sb-select" value={type} onChange={(event) => updateDraftField("type", event.target.value as "JOURNAL" | "CONFERENCE")}>
                 <option value="JOURNAL">Journal</option><option value="CONFERENCE">Conference</option>
               </Select>
             </div>
             <div>
               <label htmlFor="venue-slug" className="sb-label">Public URL <InfoTooltip message="Permanent URL segment. Keep it short and stable because it becomes part of citations." /></label>
-              <div className="flex items-center gap-2"><span className="shrink-0 text-xs text-slate-500 dark:text-slate-400">{type === "JOURNAL" ? "/sbj/" : "/sbc/"}</span><input id="venue-slug" type="text" value={slug} onChange={(event) => { setSlugTouched(true); setSlug(normalizeVenueSlug(event.target.value)); }} maxLength={MAX_VENUE_SLUG} className="sb-input" placeholder="indian-journal-of-optics" /></div>
+              <div className="flex items-center gap-2"><span className="shrink-0 text-xs text-slate-500 dark:text-slate-400">{type === "JOURNAL" ? "/sbj/" : "/sbc/"}</span><input id="venue-slug" type="text" value={slug} onChange={(event) => { updateDraftField("slugTouched", true); updateDraftField("slug", normalizeVenueSlug(event.target.value)); }} maxLength={MAX_VENUE_SLUG} className="sb-input" placeholder="indian-journal-of-optics" /></div>
               <Counter value={slug.length} max={MAX_VENUE_SLUG} />
             </div>
           </div>
@@ -176,7 +191,7 @@ function CreateVenueCard() {
 
         {step === "appearance" ? <section className="space-y-5">
           <header><h3 className="text-lg font-semibold text-slate-950 dark:text-slate-50">Add a recognizable cover</h3><p className="mt-1 text-sm leading-6 text-slate-600 dark:text-slate-400">This image appears on the public venue page. You can skip it and add one later.</p></header>
-          <div className="rounded-xl border border-dashed border-[var(--card-border)] p-5"><label className="sb-label inline-flex items-center gap-1.5">Venue cover image <InfoTooltip message="Optional cover image for the public journal or conference landing page." /></label><ContentImageUploadField kind="venue-cover" value={coverImageUrl} onChange={setCoverImageUrl} buttonLabel="Upload cover image" /></div>
+          <div className="rounded-xl border border-dashed border-[var(--card-border)] p-5"><label className="sb-label inline-flex items-center gap-1.5">Venue cover image <InfoTooltip message="Optional cover image for the public journal or conference landing page." /></label><ContentImageUploadField kind="venue-cover" value={coverImageUrl} onChange={(value) => updateDraftField("coverImageUrl", value)} buttonLabel="Upload cover image" /></div>
         </section> : null}
 
         {step === "review" ? <section className="space-y-5">
@@ -247,6 +262,9 @@ function VenueCard({ venue }: { venue: VenueAdminRow }) {
           <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
             {venue.isPublished ? <Link href={path} className="underline hover:text-slate-900 dark:hover:text-white">{path}</Link> : path}
             {identifier ? ` · ISSN ${identifier}` : " · no ISSN yet"}
+          </p>
+          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+            Created {formatDateTime(venue.createdAt)}
           </p>
         </div>
 
