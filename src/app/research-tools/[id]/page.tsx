@@ -113,7 +113,7 @@ const ResearchToolDetailPage = async ({
         />
       }
       relatedContent={
-        <RelatedContent title="Related research tools" items={related} />
+        <RelatedContent key="related-research-tools" title="Related research tools" items={related} />
       }
       isFrozen={tool.isFrozen ?? false}
       frozenEntityId={tool.id}

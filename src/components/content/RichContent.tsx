@@ -1,9 +1,15 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import ReactMarkdown from "react-markdown";
 import { sanitizeRichHtml } from "@/lib/sanitize";
 import { extractImageUrlsFromHtml } from "@/lib/html";
+import {
+  linkifyMentionsInHtml,
+  linkifyMentionsInMarkdown,
+  type MentionRef,
+} from "@/lib/mentions";
 import { ImageLightbox } from "@/components/ui/ImageLightbox";
 
 type RichContentProps = {
@@ -14,6 +20,11 @@ type RichContentProps = {
    * Detail pages use the default comfortable spacing.
    */
   compact?: boolean;
+  /**
+   * Stored mentions for this content. Known `@handle` text becomes a link to
+   * the scholar profile; unknown handles stay plain text.
+   */
+  mentions?: readonly MentionRef[] | null;
 };
 
 const htmlLikePattern =
@@ -23,7 +34,9 @@ export function RichContent({
   content,
   className = "",
   compact = false,
+  mentions,
 }: RichContentProps) {
+  const router = useRouter();
   const normalized = content?.trim();
   const [isHydrated, setIsHydrated] = useState(false);
   // Index of the inline image currently open in the lightbox, or null.
@@ -41,6 +54,19 @@ export function RichContent({
   const safeHtml = useMemo(
     () => (isHtml && normalized ? sanitizeRichHtml(normalized) : ""),
     [isHtml, normalized],
+  );
+
+  // Linkify after sanitising: the only HTML added is our own fixed anchor
+  // markup, and existing anchors/code blocks are skipped by the helper.
+  const renderedHtml = useMemo(
+    () => linkifyMentionsInHtml(safeHtml, mentions),
+    [safeHtml, mentions],
+  );
+
+  const renderedMarkdown = useMemo(
+    () =>
+      !isHtml ? linkifyMentionsInMarkdown(content ?? "", mentions) : "",
+    [isHtml, content, mentions],
   );
 
   // Every inline image in the body, in document order — the lightbox pages
@@ -71,11 +97,29 @@ export function RichContent({
       <>
         <div
           className={baseClass}
-          dangerouslySetInnerHTML={{ __html: safeHtml }}
+          dangerouslySetInnerHTML={{ __html: renderedHtml }}
           onClick={(e) => {
+            const target = e.target as HTMLElement;
+            // A mention sits inside card-wide <Link> wrappers, so navigate it
+            // explicitly instead of letting the outer card link win.
+            const mention = target.closest?.(
+              "a[data-mention-link]",
+            ) as HTMLAnchorElement | null;
+            if (mention) {
+              const href = mention.getAttribute("href");
+              if (!href) return;
+              // Keep modified clicks (new tab/window) native.
+              if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) {
+                e.stopPropagation();
+                return;
+              }
+              e.preventDefault();
+              e.stopPropagation();
+              router.push(href);
+              return;
+            }
             // Clicking an inline image opens the shared lightbox, so a scholar
             // can inspect a figure without losing their place in the article.
-            const target = e.target as HTMLElement;
             if (target.tagName !== "IMG") return;
             const src = target.getAttribute("src");
             if (!src) return;
@@ -99,7 +143,7 @@ export function RichContent({
 
   return (
     <div className={baseClass}>
-      <ReactMarkdown>{content}</ReactMarkdown>
+      <ReactMarkdown>{renderedMarkdown}</ReactMarkdown>
     </div>
   );
 }

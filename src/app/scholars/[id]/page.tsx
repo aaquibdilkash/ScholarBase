@@ -213,7 +213,11 @@ export default async function ScholarProfile({
         profileId={profile.id}
         currentUserId={currentUser?.id}
         relatedContent={
-          <RelatedContent title="Similar scholars" items={related} />
+          <RelatedContent
+            key="similar-scholars"
+            title="Similar scholars"
+            items={related}
+          />
         }
       />
     </main>

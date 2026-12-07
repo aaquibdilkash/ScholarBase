@@ -8,11 +8,13 @@ import { actionErrorMessage, friendlyActionError } from "@/lib/utils";
 import { ImageUploadField } from "@/components/upload/ImageUploadField";
 import { SubmitBtnWithAuth } from "@/components/ui/SubmitBtnWithAuth";
 import { useFormDraft } from "@/hooks/useFormDraft";
-import { MentionComposer, type MentionUser } from "@/components/interactions/MentionComposer";
+import { FeedPostEditor } from "@/components/feed/FeedPostEditor";
 import type { SocialPostWithAuthor } from "@/types/cards";
-import { FEED_CONTENT_TIP, FEED_IMAGE_TIP } from "@/constants/tooltips";
+import { type MentionUser } from "@/components/interactions/MentionComposer";
+import { FEED_IMAGE_TIP } from "@/constants/tooltips";
 import { MAX_SOCIAL_POST_CONTENT } from "@/lib/constants";
 import { useIsFrozen } from "@/components/interactions/FrozenUserProvider";
+import { getRichTextLength } from "@/lib/html";
 
 export function CreateSocialPostForm() {
   const formRef = useRef<HTMLFormElement>(null);
@@ -56,36 +58,40 @@ export function CreateSocialPostForm() {
     updateDraftField("imageUrl", imageUrl);
   }, [isRestored, draftFields.imageUrl, imageUrl, updateDraftField]);
 
-  // Save mentions to draft separately (useFormDraft only handles content and imageUrl)
   const draftMentionsKey = "draft_social_post_mentions";
   useEffect(() => {
     if (!isRestored) return;
     try {
       const saved = localStorage.getItem(draftMentionsKey);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed)) {
-          setMentionedUsers(parsed);
-        }
-      }
+      if (!saved) return;
+      const parsed: unknown = JSON.parse(saved);
+      if (Array.isArray(parsed)) setMentionedUsers(parsed as MentionUser[]);
     } catch {
-      // ignore parse errors
+      // Ignore malformed draft mentions; the content draft remains usable.
     }
   }, [isRestored]);
 
-  // Persist mentions to draft
   useEffect(() => {
     if (!isRestored) return;
     try {
       localStorage.setItem(draftMentionsKey, JSON.stringify(mentionedUsers));
     } catch {
-      // ignore storage errors
+      // The post content and image draft can still be saved if storage is full.
     }
-  }, [mentionedUsers, isRestored]);
+  }, [isRestored, mentionedUsers]);
 
   const handleSubmit = async (formData: FormData) => {
     if (isFrozen) {
       toast("Your account is frozen. Posting is disabled.", "error");
+      return;
+    }
+    const contentLength = getRichTextLength(draftFields.content);
+    if (contentLength === 0) {
+      toast("Post content cannot be empty.", "error");
+      return;
+    }
+    if (contentLength > MAX_SOCIAL_POST_CONTENT) {
+      toast(`Post content cannot exceed ${MAX_SOCIAL_POST_CONTENT} characters.`, "error");
       return;
     }
     if (imageBusy) {
@@ -93,10 +99,6 @@ export function CreateSocialPostForm() {
       return;
     }
     if (imageUrl) formData.append("imageUrl", imageUrl);
-    formData.append(
-      "mentions",
-      JSON.stringify(mentionedUsers.map((u) => ({ id: u.id, handle: u.handle }))),
-    );
     setSubmitting(true);
     try {
       const response = await createSocialPost(formData);
@@ -137,18 +139,12 @@ export function CreateSocialPostForm() {
         </p>
       ) : (
       <form ref={formRef} action={handleSubmit} className="flex flex-col gap-4">
-        <MentionComposer
-          name="content"
+        <input type="hidden" name="content" value={draftFields.content} />
+        <FeedPostEditor
           value={draftFields.content}
           onChange={(val) => updateDraftField("content", val)}
-          placeholder="What are you researching today? Type @ to mention a scholar"
           mentionedUsers={mentionedUsers}
           onMentionedUsersChange={setMentionedUsers}
-          label="Post Content"
-          tooltip={FEED_CONTENT_TIP}
-          maxLength={MAX_SOCIAL_POST_CONTENT}
-          rows={4}
-          showPreview={true}
         />
 
 

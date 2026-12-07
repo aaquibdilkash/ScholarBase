@@ -134,7 +134,7 @@ const SurveyDetailPage = async ({
         />
       }
       relatedContent={
-        <RelatedContent title="Related surveys" items={related} />
+        <RelatedContent key="related-surveys" title="Related surveys" items={related} />
       }
       isFrozen={survey.isFrozen ?? false}
       frozenEntityId={survey.id}

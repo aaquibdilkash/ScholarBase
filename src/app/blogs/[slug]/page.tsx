@@ -108,7 +108,7 @@ export default async function ArticlePage({
         />
       }
       relatedContent={
-        <RelatedContent title="Related articles" items={related} />
+        <RelatedContent key="related-articles" title="Related articles" items={related} />
       }
       isFrozen={a.isFrozen ?? false}
       frozenEntityId={a.id}

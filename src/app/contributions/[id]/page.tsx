@@ -140,7 +140,7 @@ const ContributionDetailPage = async ({
         />
       }
       relatedContent={
-        <RelatedContent title="Related contributions" items={related} />
+        <RelatedContent key="related-contributions" title="Related contributions" items={related} />
       }
       isFrozen={contribution.isFrozen ?? false}
       frozenEntityId={contribution.id}

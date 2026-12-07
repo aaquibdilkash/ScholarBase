@@ -160,7 +160,7 @@ const AcademicPositionDetailPage = async ({
         />
       }
       relatedContent={
-        <RelatedContent title="Related academic positions" items={related} />
+        <RelatedContent key="related-academic-positions" title="Related academic positions" items={related} />
       }
       isFrozen={academicPosition.isFrozen ?? false}
       frozenEntityId={academicPosition.id}

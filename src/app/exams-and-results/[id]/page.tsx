@@ -117,7 +117,7 @@ const ExamOrResultDetailPage = async ({
         />
       }
       relatedContent={
-        <RelatedContent title="Related exams and results" items={related} />
+        <RelatedContent key="related-exams-and-results" title="Related exams and results" items={related} />
       }
       isFrozen={result.isFrozen ?? false}
       frozenEntityId={result.id}

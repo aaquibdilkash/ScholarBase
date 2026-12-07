@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useEditor, EditorContent } from "@tiptap/react";
+import type { Editor as TiptapEditor } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
 import Image from "@tiptap/extension-image";
 import {
@@ -33,6 +34,7 @@ interface EditorProps {
   className?: string;
   scrollable?: boolean;
   onImageUpload?: (formData: FormData) => Promise<string | null>;
+  onEditorUpdate?: (editor: TiptapEditor) => void;
 }
 
 const Editor = ({
@@ -43,6 +45,7 @@ const Editor = ({
   className,
   scrollable = false,
   onImageUpload,
+  onEditorUpdate,
 }: EditorProps) => {
   const { toast } = useToast();
   const [pendingStates, setPendingStates] = useState({
@@ -111,6 +114,7 @@ const Editor = ({
     onUpdate: ({ editor }) => {
       isEditorDriven.current = true;
       onChange(editor.getHTML());
+      onEditorUpdate?.(editor);
     },
     editorProps: {
       attributes: {

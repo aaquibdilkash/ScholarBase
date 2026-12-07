@@ -17,6 +17,7 @@ import type { CommentWithAuthorAndVotes } from "@/types/comments";
 import { getCurrentUser } from "@/lib/auth";
 import { deleteSocialPost, getPost, getPostMetadata } from "@/app/actions/feed";
 import { isValidImageUrl } from "@/lib/image-constants";
+import type { MentionRef } from "@/lib/mentions";
 import OwnerActionsDropdown from "@/components/cards/OwnerActionsDropdown";
 
 import { buildMetadata, buildNoindexMetadata } from "@/lib/seo";
@@ -118,7 +119,7 @@ export default async function SinglePostPage({
           ]}
         />
       }
-      relatedContent={<RelatedContent title="Related posts" items={related} />}
+      relatedContent={<RelatedContent key="related-posts" title="Related posts" items={related} />}
       isFrozen={p.isFrozen ?? false}
       frozenEntityId={p.id}
       frozenModule="SOCIAL_FEED"
@@ -200,7 +201,10 @@ export default async function SinglePostPage({
         />
       }
     >
-      <PostContent content={p.content} mentions={p.mentions} />
+      <PostContent
+        content={p.content}
+        mentions={Array.isArray(p.mentions) ? (p.mentions as MentionRef[]) : null}
+      />
 
       {isValidImageUrl(p.imageUrl) && (
         <div className="mt-4 sm:mt-6">

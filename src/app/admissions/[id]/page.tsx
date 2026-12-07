@@ -142,7 +142,7 @@ const AdmissionDetailPage = async ({
         />
       }
       relatedContent={
-        <RelatedContent title="Related admissions" items={related} />
+        <RelatedContent key="related-admissions" title="Related admissions" items={related} />
       }
       isFrozen={admission.isFrozen ?? false}
       frozenEntityId={admission.id}

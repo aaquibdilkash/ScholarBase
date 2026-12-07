@@ -17,6 +17,7 @@ import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 
 import { SocialPostCard } from "@/components/feed/SocialPostCard";
+import { PostContent } from "@/components/feed/PostContent";
 import type { SocialPostWithAuthor } from "@/types/cards";
 
 vi.mock("next/navigation", () => ({
@@ -185,5 +186,23 @@ describe("SocialPostCard frozen state", () => {
 
     expect(container.querySelector('[data-testid="frozen-banner"]')).toBeNull();
     expect(container.textContent).toContain("testing frozen without image");
+  });
+
+  it("renders rich text in the feed list card", async () => {
+    await draw(makePost({ content: "<p><strong>formatted update</strong></p>" }));
+
+    expect(container.querySelector(".sb-rich-content strong")?.textContent).toBe(
+      "formatted update",
+    );
+  });
+
+  it("renders rich text in the feed detail card", async () => {
+    await act(async () => {
+      root.render(<PostContent content="<p><em>formatted detail</em></p>" />);
+    });
+
+    expect(container.querySelector(".sb-rich-content em")?.textContent).toBe(
+      "formatted detail",
+    );
   });
 });

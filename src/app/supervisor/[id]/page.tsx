@@ -143,7 +143,7 @@ export default async function SupervisorPage({
         />
       }
       relatedContent={
-        <RelatedContent title="Related supervisors" items={related} />
+        <RelatedContent key="related-supervisors" title="Related supervisors" items={related} />
       }
       preservedContent={
         <>

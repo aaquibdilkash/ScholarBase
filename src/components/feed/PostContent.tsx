@@ -1,11 +1,18 @@
-"use client";
+import { RichContent } from "@/components/content/RichContent";
+import type { MentionRef } from "@/lib/mentions";
 
-import { renderMentionContent } from "@/components/interactions/MentionComposer";
-
-export function PostContent({ content, mentions }: { content: string; mentions?: unknown }) {
+export function PostContent({
+  content,
+  mentions,
+}: {
+  content: string;
+  mentions?: readonly MentionRef[] | null;
+}) {
   return (
-    <span className="text-base break-words sm:text-lg whitespace-pre-wrap leading-relaxed text-slate-800 [overflow-wrap:anywhere]">
-      {renderMentionContent(content, mentions)}
-    </span>
+    <RichContent
+      content={content}
+      mentions={mentions}
+      className="text-base leading-relaxed sm:text-lg"
+    />
   );
 }

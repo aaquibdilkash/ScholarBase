@@ -111,7 +111,7 @@ export default async function HelpPostPage({
         />
       }
       relatedContent={
-        <RelatedContent title="Related help posts" items={related} />
+        <RelatedContent key="related-help-posts" title="Related help posts" items={related} />
       }
       isFrozen={post.isFrozen ?? false}
       frozenEntityId={post.id}

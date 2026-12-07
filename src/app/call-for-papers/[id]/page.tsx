@@ -125,7 +125,7 @@ const EventDetailPage = async ({
           ]}
         />
       }
-      relatedContent={<RelatedContent title="Related events" items={related} />}
+      relatedContent={<RelatedContent key="related-events" title="Related events" items={related} />}
       isFrozen={event.isFrozen ?? false}
       frozenEntityId={event.id}
       frozenModule="CALL_FOR_PAPER"

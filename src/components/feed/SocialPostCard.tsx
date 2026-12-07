@@ -1,7 +1,6 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { useRouter } from "next/navigation";
 import { useToast } from "@/components/ui/Toast";
 import { VoteButton } from "@/components/interactions/VoteButton";
 import { BookmarkButton } from "@/components/interactions/BookmarkButton";
@@ -11,8 +10,9 @@ import { ReportMenu } from "@/components/cards/ReportMenu";
 import { CollapsibleMediaBody } from "@/components/cards/CollapsibleMediaBody";
 import { deleteSocialPost } from "@/app/actions/feed";
 import { removeFromList } from "@/utils/cacheMutation";
-import { renderMentionContent } from "@/components/interactions/MentionComposer";
+import { RichContent } from "@/components/content/RichContent";
 import type { SocialPostWithAuthor as PostWithDetails } from "@/types/cards";
+import { stripHtmlTags } from "@/lib/html";
 
 export function SocialPostCard({
   post,
@@ -24,28 +24,12 @@ export function SocialPostCard({
   priority?: boolean;
 }) {
   const queryClient = useQueryClient();
-  const router = useRouter();
   const { toast } = useToast();
   const isOwner = currentUserId === post.authorId;
   const isFollowing = (post.author?.followers?.length ?? 0) > 0;
   const userVote: "UPVOTE" | "DOWNVOTE" | null = Array.isArray(post.votes)
     ? post.votes[0]?.voteType ?? null
     : null;
-
-  const renderedContent = renderMentionContent(
-    post.content ?? "",
-    post.mentions,
-    {
-      renderAsLink: false,
-      onMentionClick: (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        e.nativeEvent?.stopImmediatePropagation();
-        const mentionId = (e.currentTarget as HTMLElement).dataset?.mentionId;
-        if (mentionId) router.push(`/scholars/${mentionId}`);
-      },
-    },
-  );
 
   return (
     <ListPageCardShell
@@ -67,8 +51,8 @@ export function SocialPostCard({
       frozenHasActiveAppeal={post.hasActiveAppeal ?? false}
       // Share payload: mirror feed/[id]/page.tsx generateMetadata() — the
       // first 58 chars of the post body.
-      shareTitle={(post.content ?? "").replace(/\s+/g, " ").trim().slice(0, 58) || "Scholar Post"}
-      shareText={(post.content ?? "").replace(/\s+/g, " ").trim()}
+      shareTitle={stripHtmlTags(post.content ?? "").replace(/\s+/g, " ").trim().slice(0, 58) || "Scholar Post"}
+      shareText={stripHtmlTags(post.content ?? "").replace(/\s+/g, " ").trim()}
       managementControls={
         isOwner && (
           <OwnerActionsDropdown
@@ -137,7 +121,14 @@ export function SocialPostCard({
       <CollapsibleMediaBody
         href={`/feed/${post.id}`}
         imageUrl={post.imageUrl}
-        text={renderedContent}
+        text={
+          <RichContent
+            content={post.content}
+            mentions={post.mentions}
+            compact
+            className="text-sm sm:text-base"
+          />
+        }
         contentKey={`${post.content ?? ""}|${post.imageUrl ?? ""}`}
         priority={priority}
       />

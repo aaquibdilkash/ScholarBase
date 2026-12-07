@@ -195,7 +195,7 @@ const JournalDetailPage = async ({
           ]}
         />
       }
-      relatedContent={<RelatedContent title="Related journals" items={related} />}
+      relatedContent={<RelatedContent key="related-journals" title="Related journals" items={related} />}
       preservedContent={
         <>
           <JournalRatingSection

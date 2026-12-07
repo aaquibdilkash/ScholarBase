@@ -152,7 +152,7 @@ export default async function CourseDetailPage({
           ]}
         />
       }
-      relatedContent={<RelatedContent title="Related courses" items={related} />}
+      relatedContent={<RelatedContent key="related-courses" title="Related courses" items={related} />}
       isFrozen={course.isFrozen ?? false}
       frozenEntityId={course.id}
       frozenModule="COURSE"

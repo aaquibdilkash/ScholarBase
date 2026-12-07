@@ -14,7 +14,8 @@ import {
 import { isSearchableQuery } from "@/lib/search-guard";
 import { allowSearchRequest } from "@/lib/search-rate-limit";
 
-import { COMMENT_PAGE_SIZE } from "@/lib/constants";
+import { COMMENT_PAGE_SIZE, MAX_SOCIAL_POST_CONTENT } from "@/lib/constants";
+import { getRichTextLength } from "@/lib/html";
 import { VISIBLE_PARENT_COMMENT_WHERE } from "@/lib/comment-visibility";
 import {
   handleVoteTransaction,
@@ -279,8 +280,15 @@ export async function createSocialPost(formData: FormData) {
 
   const imageUrl = formData.get("imageUrl") as string | null;
 
-  if (!content) {
-    throw new Error("Content cannot be empty.");
+  const contentLength = getRichTextLength(content);
+  if (contentLength === 0) {
+    return { success: false, message: "Content cannot be empty." };
+  }
+  if (contentLength > MAX_SOCIAL_POST_CONTENT) {
+    return {
+      success: false,
+      message: `Post content cannot exceed ${MAX_SOCIAL_POST_CONTENT} characters.`,
+    };
   }
   if (!user) {
     throw new Error("User not found in database.");
@@ -383,7 +391,16 @@ export async function updateSocialPost(formData: FormData, postId: string) {
   }
 
   const content = readFormValue(formData, "content");
-  if (!content) return { success: false, message: "Content cannot be empty." };
+  const contentLength = getRichTextLength(content);
+  if (contentLength === 0) {
+    return { success: false, message: "Content cannot be empty." };
+  }
+  if (contentLength > MAX_SOCIAL_POST_CONTENT) {
+    return {
+      success: false,
+      message: `Post content cannot exceed ${MAX_SOCIAL_POST_CONTENT} characters.`,
+    };
+  }
 
   const hasImageField = formData.has("imageUrl");
   const requestedImageUrl = hasImageField

@@ -35,7 +35,9 @@ export default async function EditPostPage({
         initialValues={{
           content: post.content,
           imageUrl: post.imageUrl ?? "",
-          mentions: Array.isArray(post.mentions) ? (post.mentions as MentionUser[]) : null,
+          mentions: Array.isArray(post.mentions)
+            ? (post.mentions as MentionUser[])
+            : null,
         }}
       />
     </CreateOrEditPageShell>

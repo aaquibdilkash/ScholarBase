@@ -149,7 +149,7 @@ const PublicationDetailPage = async ({
         />
       }
       relatedContent={
-        <RelatedContent title="Related publications" items={related} />
+        <RelatedContent key="related-publications" title="Related publications" items={related} />
       }
       backHref={`/scholars/${p.authorId}?tab=about`}
       backLabel="Back to Scholar Profile"

@@ -1,18 +1,20 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { updateSocialPost } from "@/app/actions/feed";
-import { MentionComposer, type MentionUser } from "@/components/interactions/MentionComposer";
 import { ImageUploadField } from "@/components/upload/ImageUploadField";
 import { useToast } from "@/components/ui/Toast";
 import { FormCancelButton } from "@/components/ui/FormCancelButton";
 import { Loader2 } from "lucide-react";
-import { FEED_CONTENT_TIP, FEED_IMAGE_TIP } from "@/constants/tooltips";
+import { FEED_IMAGE_TIP } from "@/constants/tooltips";
 import { MAX_SOCIAL_POST_CONTENT } from "@/lib/constants";
 import { friendlyActionError } from "@/lib/utils";
 import type { SocialPostWithAuthor } from "@/types/cards";
+import { FeedPostEditor } from "@/components/feed/FeedPostEditor";
+import { getRichTextLength } from "@/lib/html";
+import type { MentionUser } from "@/components/interactions/MentionComposer";
 
 type PostEditFormProps = {
   postId: string;
@@ -27,10 +29,11 @@ export default function PostEditForm({ postId, initialValues }: PostEditFormProp
   const router = useRouter();
   const queryClient = useQueryClient();
   const { toast } = useToast();
-  const formRef = useRef<HTMLFormElement>(null);
   const [content, setContent] = useState(initialValues.content);
   const [imageUrl, setImageUrl] = useState(initialValues.imageUrl);
-  const [mentionedUsers, setMentionedUsers] = useState<MentionUser[]>(initialValues.mentions ?? []);
+  const [mentionedUsers, setMentionedUsers] = useState<MentionUser[]>(
+    initialValues.mentions ?? [],
+  );
   const [imageBusy, setImageBusy] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
@@ -43,8 +46,13 @@ export default function PostEditForm({ postId, initialValues }: PostEditFormProp
       return;
     }
 
-    if (!content.trim()) {
+    const contentLength = getRichTextLength(content);
+    if (contentLength === 0) {
       toast("Post content cannot be empty.", "error");
+      return;
+    }
+    if (contentLength > MAX_SOCIAL_POST_CONTENT) {
+      toast(`Post content cannot exceed ${MAX_SOCIAL_POST_CONTENT} characters.`, "error");
       return;
     }
 
@@ -56,13 +64,6 @@ export default function PostEditForm({ postId, initialValues }: PostEditFormProp
       // explicitly remove. The server treats an omitted field as preserve for
       // backwards compatibility with older clients.
       formData.append("imageUrl", imageUrl);
-      formData.append(
-        "mentions",
-        JSON.stringify(
-          mentionedUsers.map((u) => ({ id: u.id, handle: u.handle })),
-        ),
-      );
-
       const result = await updateSocialPost(formData, postId);
       if (result.success && result.data) {
         queryClient.setQueriesData(
@@ -85,22 +86,14 @@ export default function PostEditForm({ postId, initialValues }: PostEditFormProp
 
   return (
     <form
-      ref={formRef}
       onSubmit={handleSubmit}
       className="sb-surface-strong flex flex-col gap-4 p-4 sm:p-6 md:p-8"
     >
-      <MentionComposer
-        name="content"
+      <FeedPostEditor
         value={content}
         onChange={setContent}
-        placeholder="What's on your mind? Type @ to mention a scholar"
         mentionedUsers={mentionedUsers}
         onMentionedUsersChange={setMentionedUsers}
-        label="Post Content"
-        tooltip={FEED_CONTENT_TIP}
-        maxLength={MAX_SOCIAL_POST_CONTENT}
-        rows={4}
-        showPreview={true}
       />
 
       <ImageUploadField

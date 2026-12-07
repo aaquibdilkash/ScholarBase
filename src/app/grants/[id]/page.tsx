@@ -117,7 +117,7 @@ export default async function ResearchGrantDetailPage({
           ]}
         />
       }
-      relatedContent={<RelatedContent title="Related grants" items={related} />}
+      relatedContent={<RelatedContent key="related-grants" title="Related grants" items={related} />}
       isFrozen={grant.isFrozen ?? false}
       frozenEntityId={grant.id}
       frozenModule="RESEARCH_GRANT"
