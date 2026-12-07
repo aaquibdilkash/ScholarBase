@@ -28,6 +28,34 @@ export const SITEMAP_MAX_URLS = 50_000;
  */
 export const SITEMAP_WARN_THRESHOLD = 45_000;
 
+/**
+ * Number of 50k files needed for `total` URLs.
+ *
+ * Kept here so the sitemap route and the sitemap-index route agree on shard
+ * boundaries without a second calculation drifting from the first.
+ */
+export function sitemapShardCount(total: number): number {
+  return Math.max(1, Math.ceil(total / SITEMAP_MAX_URLS));
+}
+
+/** The sitemap index wraps every shard and the root sitemap in one document. */
+export function sitemapIndexXml(urls: readonly string[]): string {
+  return [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+    ...urls.map((url) => `  <sitemap><loc>${url}</loc></sitemap>`),
+    "</sitemapindex>",
+  ].join("\n");
+}
+
+/** Shard URLs for the journal sitemap (`generateSitemaps` output). */
+export function journalSitemapUrls(shardCount: number): string[] {
+  return Array.from(
+    { length: shardCount },
+    (_, id) => `${SITE_URL}/journal-finder/sitemap/${id}.xml`,
+  );
+}
+
 /** Indexable marketing and listing pages; the homepage is the empty string. */
 export const STATIC_PATHS = [
   "",

@@ -47,10 +47,6 @@ const getSitemapData = unstable_cache(
         where: { isDeleted: false },
         select: { id: true, createdAt: true, editedAt: true },
       }),
-      prisma.journal.findMany({
-        where: { isDeleted: false },
-        select: { id: true, createdAt: true, editedAt: true },
-      }),
       prisma.publication.findMany({
         where: { isDeleted: false },
         select: { id: true, createdAt: true, editedAt: true },
@@ -123,7 +119,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     researchTools,
     researchGrants,
     courses,
-    journals,
     publications,
     surveys,
     admissions,
@@ -147,7 +142,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...contentEntries(researchTools, (item) => `/research-tools/${item.id}`),
     ...contentEntries(researchGrants, (item) => `/grants/${item.id}`),
     ...contentEntries(courses, (item) => `/learn/${item.id}`),
-    ...contentEntries(journals, (item) => `/journal-finder/${item.id}`),
     ...contentEntries(publications, (item) => `/publications/${item.id}`),
     ...contentEntries(surveys, (item) => `/surveys/${item.id}`),
     ...contentEntries(admissions, (item) => `/admissions/${item.id}`),

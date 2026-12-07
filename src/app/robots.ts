@@ -26,6 +26,6 @@ export default function robots(): MetadataRoute.Robots {
       // allow rule wins over the `/api/` disallow.
       disallow: ["/admin", "/messages", "/notifications", "/api/", "/auth/"],
     },
-    sitemap: `${SITE_URL}/sitemap.xml`,
+    sitemap: `${SITE_URL}/sitemap-index.xml`,
   };
 }

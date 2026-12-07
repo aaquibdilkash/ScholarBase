@@ -5,7 +5,7 @@ export const MAX_ARTICLE_CONTENT = 8192;
 export const MAX_PUBLICATION_TITLE = 128;
 export const MAX_PUBLICATION_AUTHORS = 128;
 export const MAX_PUBLICATION_JOURNAL = 64;
-export const MAX_PUBLICATION_PUBLISHER = 64;
+export const MAX_PUBLICATION_PUBLISHER = 128;
 export const MAX_PUBLICATION_DOI = 32;
 export const MAX_PUBLICATION_ISBN = 16;
 export const MAX_PUBLICATION_URL = 128;
@@ -127,7 +127,7 @@ export const MAX_MATRIX_COLUMNS = 10;
  * pipeline already works. That is a larger change; this constant is the floor
  * that makes the current path safe in the meantime.
  */
-export const MAX_SURVEY_EXPORT_RESPONSES = 10_000;
+export const MAX_SURVEY_EXPORT_RESPONSES = 100_000;
 
 export const TEMPLATE_CONSENT_TEXT = `By participating in this survey, you consent to the collection and use of your responses for research purposes.
 

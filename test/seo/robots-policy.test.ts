@@ -17,8 +17,8 @@ const config = robots() as MetadataRoute.Robots & {
 };
 
 describe("robots.txt", () => {
-  it("advertises the sitemap on the canonical host", () => {
-    expect(config.sitemap).toBe(`${SITE_URL}/sitemap.xml`);
+  it("advertises the sitemap index on the canonical host", () => {
+    expect(config.sitemap).toBe(`${SITE_URL}/sitemap-index.xml`);
   });
 
   it("blocks private surfaces and non-page endpoints", () => {

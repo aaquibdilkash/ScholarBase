@@ -18,7 +18,10 @@ import {
   STATIC_PATHS,
   capSitemap,
   contentEntries,
+  journalSitemapUrls,
   lastModifiedOf,
+  sitemapIndexXml,
+  sitemapShardCount,
   staticEntries,
 } from "@/lib/sitemap";
 import { SITE_URL } from "@/constants/seo";
@@ -123,5 +126,51 @@ describe("capSitemap", () => {
 
     expect(capSitemap(input)).toHaveLength(SITEMAP_MAX_URLS);
     expect(warn).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("sitemapShardCount", () => {
+  it("always produces at least one shard", () => {
+    expect(sitemapShardCount(0)).toBe(1);
+  });
+
+  it("fits an exact file limit in one shard", () => {
+    expect(sitemapShardCount(SITEMAP_MAX_URLS)).toBe(1);
+  });
+
+  it("adds a shard past the limit", () => {
+    expect(sitemapShardCount(SITEMAP_MAX_URLS + 1)).toBe(2);
+  });
+
+  it("splits 180k journals into four shards", () => {
+    expect(sitemapShardCount(180_000)).toBe(4);
+  });
+});
+
+describe("journalSitemapUrls", () => {
+  it("lists every shard on the canonical host", () => {
+    expect(journalSitemapUrls(4)).toEqual([
+      `${SITE_URL}/journal-finder/sitemap/0.xml`,
+      `${SITE_URL}/journal-finder/sitemap/1.xml`,
+      `${SITE_URL}/journal-finder/sitemap/2.xml`,
+      `${SITE_URL}/journal-finder/sitemap/3.xml`,
+    ]);
+  });
+});
+
+describe("sitemapIndexXml", () => {
+  it("wraps each sitemap URL in a sitemapindex", () => {
+    const xml = sitemapIndexXml([
+      `${SITE_URL}/sitemap.xml`,
+      `${SITE_URL}/journal-finder/sitemap/0.xml`,
+    ]);
+
+    expect(xml).toContain(
+      '<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+    );
+    expect(xml).toContain(`<loc>${SITE_URL}/sitemap.xml</loc>`);
+    expect(xml).toContain(
+      `<loc>${SITE_URL}/journal-finder/sitemap/0.xml</loc>`,
+    );
   });
 });

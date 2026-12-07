@@ -320,6 +320,12 @@ export function ManuscriptSubmissionForm(props: ManuscriptSubmissionProps) {
   const [stage, setStage] = useState<UploadStage>("idle");
   const [error, setError] = useState("");
   const [step, setStep] = useState(1);
+  // Kept in state, not read from the form on submit: the edition select lives on
+  // step 1 and is unmounted by the review step, and `event.currentTarget` is
+  // null after the first await in an async submit handler.
+  const [editionId, setEditionId] = useState(
+    props.kind === "direct" ? (props.editionId ?? "") : "",
+  );
 
   const busy = stage !== "idle";
   const stageLabel = stage === "idle" ? "" : STAGE_LABELS[stage];
@@ -365,6 +371,9 @@ export function ManuscriptSubmissionForm(props: ManuscriptSubmissionProps) {
       if (!title.trim()) return setError("Add a title before continuing.");
       if (!abstractText.trim()) return setError("Add an abstract before continuing.");
       if (overLimit) return setError("Shorten the fields marked over their limit.");
+      if (!isInvitation && props.venueType === "CONFERENCE" && !editionId) {
+        return setError("Choose the conference edition receiving this paper.");
+      }
     }
     if (step === 2 && declarationsOverLimit) {
       return setError("Shorten the declarations marked over their limit.");
@@ -449,8 +458,7 @@ export function ManuscriptSubmissionForm(props: ManuscriptSubmissionProps) {
         formData.set("invitationId", props.invitationId);
       } else {
         formData.set("venueSlug", props.venueSlug);
-        const selectedEdition = new FormData(event.currentTarget).get("editionId");
-        if (typeof selectedEdition === "string" && selectedEdition) formData.set("editionId", selectedEdition);
+        if (editionId) formData.set("editionId", editionId);
       }
       formData.set("title", title.trim());
       formData.set("abstract", abstractText.trim());
@@ -562,7 +570,7 @@ export function ManuscriptSubmissionForm(props: ManuscriptSubmissionProps) {
 
         {!isInvitation && props.venueType === "CONFERENCE" ? (
           <Field id="submission-edition" label="Conference edition" tooltip="Every conference occurrence has its own CFP, review record, and proceedings volume.">
-            <select id="submission-edition" name="editionId" className="sb-input" defaultValue={props.editionId ?? ""} required>
+            <select id="submission-edition" name="editionId" className="sb-input" value={editionId} onChange={(event) => setEditionId(event.target.value)} required>
               <option value="">Choose an open edition</option>
               {(props.editions ?? []).map((edition) => <option key={edition.id} value={edition.id}>{edition.label}{edition.volume ? ` · Volume ${edition.volume}` : ""}</option>)}
             </select>
