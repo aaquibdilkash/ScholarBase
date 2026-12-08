@@ -380,15 +380,16 @@ export const MessageItem = React.memo(
               <Link
                 href={`/scholars/${message.sender.id}`}
                 prefetch={false}
+                title={
+                  message.sender.handle ? `@${message.sender.handle}` : undefined
+                }
                 className="min-w-0 truncate text-xs font-semibold text-slate-700 hover:text-blue-600 hover:underline dark:text-slate-200 dark:hover:text-blue-300"
               >
-                {message.sender.name || "Scholar"}
+                {message.sender.name ||
+                  (message.sender.handle
+                    ? `@${message.sender.handle}`
+                    : "Scholar")}
               </Link>
-              {message.sender.handle && (
-                <span className="shrink-0 text-[11px] text-slate-400 dark:text-slate-500">
-                  @{message.sender.handle}
-                </span>
-              )}
             </div>
           )}
           <div className="flex min-w-0 max-w-full items-center gap-0">
@@ -399,7 +400,7 @@ export const MessageItem = React.memo(
           {(!isMine || message.status === "sent" || !message.status) && !isEditing && (
             <div
               ref={actionBarRef}
-              className="relative z-menu order-3 flex h-7 w-7 shrink-0 self-center items-center justify-center opacity-100 transition-opacity"
+              className="relative order-3 flex h-7 w-7 shrink-0 self-center items-center justify-center opacity-100 transition-opacity"
             >
               <button
                 type="button"

@@ -46,6 +46,12 @@ import type { User, RealtimeChannel } from "@supabase/supabase-js";
 import type { SentMessage } from "@/components/messages/MessageInputForm";
 import type { MessageFailureCode } from "@/app/actions/messages";
 import { conversationTopic, privateChannel } from "@/lib/realtime";
+import {
+  activeGroupParticipants,
+  groupHeaderSubtitle,
+  groupPeerReadCutoff,
+  onlineGroupPeerCount,
+} from "@/lib/message-groups";
 
 type TypingPayload = {
   userId?: string;
@@ -59,6 +65,8 @@ type ReadReceiptPayload = {
 
 type Participant = {
   lastReadAt: string | Date | null;
+  /** Set when this scholar left or was removed: archive-only membership. */
+  leftAt: string | Date | null;
   role: "OWNER" | "MEMBER";
   user: {
     id: string;
@@ -401,23 +409,31 @@ export default function ConversationPage({
   const isOtherOnline = !isGroup && otherParticipant
     ? onlineUserIds.has(otherParticipant.id)
     : false;
+  const activeParticipants = useMemo(
+    () => activeGroupParticipants(conversation?.participants ?? []),
+    [conversation?.participants],
+  );
   const participantNamesById = useMemo(
     () => new Map(
-      (conversation?.participants ?? []).map((participant) => [
+      activeParticipants.map((participant) => [
         participant.user.id,
         participant.user.name,
       ]),
     ),
-    [conversation?.participants],
+    [activeParticipants],
   );
   const onlineGroupCount = isGroup
-    ? (conversation?.participants.filter((participant) => participant.user.id !== userId && onlineUserIds.has(participant.user.id)).length ?? 0)
+    ? onlineGroupPeerCount(
+        conversation?.participants ?? [],
+        userId,
+        onlineUserIds,
+      )
     : 0;
   const typingNames = isGroup
     ? [...typingUserIds].map((id) => participantNamesById.get(id) || "Scholar")
     : [];
   const groupReadCutoff = isGroup && conversation
-    ? Math.min(...conversation.participants.filter((participant) => participant.user.id !== userId).map((participant) => groupReadAt[participant.user.id] ?? 0))
+    ? groupPeerReadCutoff(conversation.participants, userId, groupReadAt)
     : otherParticipantLastReadAt.getTime();
 
   // ⚡ ONE private channel per conversation (see supabase/realtime/README.md).
@@ -829,7 +845,7 @@ export default function ConversationPage({
               {isGroup ? `${typingNames.slice(0, 2).join(", ") || "Someone"}${typingNames.length > 2 ? " and others" : ""} typing…` : "typing..."}
             </span>
           ) : isGroup ? (
-            <span>{onlineGroupCount > 0 ? `${onlineGroupCount} online` : `${conversation?.participants.length ?? 0} participants`}</span>
+            <span>{groupHeaderSubtitle(hasLeft, activeParticipants.length, onlineGroupCount)}</span>
           ) : isOtherOnline ? (
             <span className="text-green-500 font-medium">Online</span>
           ) : !isGroup && otherParticipant?.handle ? (

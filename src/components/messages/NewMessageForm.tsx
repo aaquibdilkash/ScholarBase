@@ -14,6 +14,7 @@ import { useFormSubmit } from "@/hooks/useFormSubmit";
 import { useScholarSearch } from "@/hooks/useScholarSearch";
 import { MAX_MESSAGE_BODY } from "@/lib/constants";
 import { InfoTooltip } from "@/components/ui/InfoTooltip";
+import { UserAvatar } from "@/components/ui/UserAvatar";
 import { MESSAGE_BODY_TIP, MESSAGE_SEARCH_TIP } from "@/constants/tooltips";
 
 type Recipient = {
@@ -180,12 +181,12 @@ export function NewMessageForm({
         </label>
         {selectedRecipient ? (
           <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50/50 p-3 dark:border-slate-700 dark:bg-slate-800/50">
-            <div className="h-10 w-10 shrink-0 rounded-full bg-slate-950 dark:bg-slate-800">
-              <div className="flex h-full w-full items-center justify-center text-sm font-semibold text-white dark:text-slate-300">
-                {selectedRecipient.name?.charAt(0).toUpperCase() ||
-                  selectedRecipient.handle?.charAt(0).toUpperCase() ||
-                  "@"}
-              </div>
+            <div className="h-10 w-10 shrink-0 overflow-hidden rounded-full bg-slate-950 dark:bg-slate-800">
+              <UserAvatar
+                src={selectedRecipient.avatarUrl}
+                name={selectedRecipient.name || selectedRecipient.handle}
+                fallbackClassName="text-sm font-semibold text-white dark:text-slate-300"
+              />
             </div>
             <div>
               <div className="font-semibold text-slate-800 dark:text-slate-200">
