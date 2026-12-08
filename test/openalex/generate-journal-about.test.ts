@@ -1,11 +1,25 @@
-import { describe, expect, it, vi } from "vitest";
+import type { Redis } from "@upstash/redis";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { fakeDb, resetFakeDb } from "../fake-prisma";
+
+vi.mock("@/lib/db", async () => {
+  const { fakeDb } = await import("../fake-prisma/instance");
+  return { default: fakeDb.client };
+});
+
+vi.mock("@/lib/tri-split/modules/registry", () => ({
+  revalidateContent: vi.fn(),
+}));
 
 import {
   clampJournalAboutLimit,
   fetchGeminiUrlJournalAbout,
   fetchJournalAboutWithFallback,
   fetchGroqSearchedJournalAbout,
+  journalAboutRetryDelayMinutes,
   parseGroqSearchedJournalAbout,
+  runJournalAboutGeneration,
 } from "@/lib/openalex/generate-journal-about";
 
 const journal = {
@@ -21,6 +35,7 @@ const journal = {
   subjectArea: "Virology",
   openAlexTopics: [],
   authorId: "catalog",
+  aboutAttempts: 0,
 };
 
 const sourceUrl = "https://journal.example/about";
@@ -581,3 +596,147 @@ describe("Journal About summaries", () => {
     });
   });
 });
+
+describe("Journal About retry handling", () => {
+  const redisStub = {
+    get: vi.fn(async () => null),
+    set: vi.fn(async () => "OK"),
+    del: vi.fn(async () => 1),
+  };
+  const redis = redisStub as unknown as Pick<Redis, "get" | "set" | "del">;
+  function seedJournal(overrides: Record<string, unknown> = {}) {
+    fakeDb.seed("journal", {
+      id: "journal-1",
+      title: "Journal of Virology",
+      issn: null,
+      publisher: null,
+      website: null,
+      aboutSourceUrl: null,
+      doajJournalUrl: null,
+      doajAuthorInstructionsUrl: null,
+      doajEditorialBoardUrl: null,
+      subjectArea: null,
+      openAlexTopics: [],
+      authorId: "catalog",
+      dataSource: "OPENALEX",
+      isDeleted: false,
+      isAnonymous: false,
+      about: null,
+      aboutFetchedAt: null,
+      aboutAttempts: 0,
+      aboutRetryAt: null,
+      createdAt: new Date("2026-01-01T00:00:00.000Z"),
+      ...overrides,
+    });
+  }
+
+  beforeEach(() => {
+    resetFakeDb();
+    redisStub.get.mockClear();
+    redisStub.set.mockClear();
+    redisStub.del.mockClear();
+    vi.stubEnv("GEMINI_API_KEY", "");
+    vi.stubEnv("GROQ_API_KEY", "groq-test-key");
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("backs off exponentially and caps at one day", () => {
+    expect(journalAboutRetryDelayMinutes(1)).toBe(30);
+    expect(journalAboutRetryDelayMinutes(2)).toBe(60);
+    expect(journalAboutRetryDelayMinutes(5)).toBe(480);
+    expect(journalAboutRetryDelayMinutes(20)).toBe(1_440);
+  });
+
+  it("defers a rejected journal so later journals are not blocked", async () => {
+    seedJournal({ id: "journal-stuck" });
+    seedJournal({
+      id: "journal-next",
+      createdAt: new Date("2026-01-02T00:00:00.000Z"),
+    });
+
+    const rejectedFetcher = vi.fn<typeof fetch>(async () =>
+      Response.json({
+        choices: [{ message: { content: "Unexpected Groq response" } }],
+      }),
+    );
+
+    const first = await runJournalAboutGeneration({
+      redis,
+      fetcher: rejectedFetcher,
+    });
+    expect(first).toMatchObject({
+      success: true,
+      processed: 0,
+      generated: 0,
+      retryable: 1,
+      retryReasons: ["malformed_json"],
+    });
+
+    const stuck = fakeDb.rows("journal").find((row) => row.id === "journal-stuck");
+    expect(stuck?.aboutAttempts).toBe(1);
+    expect((stuck?.aboutRetryAt as Date).getTime()).toBeGreaterThan(Date.now());
+
+    const acceptedFetcher = vi.fn<typeof fetch>(async () =>
+      Response.json(groqResponse("The journal publishes virology research.")),
+    );
+    const second = await runJournalAboutGeneration({
+      redis,
+      fetcher: acceptedFetcher,
+    });
+    expect(second).toMatchObject({ processed: 1, generated: 1, retryable: 0 });
+
+    const generated = fakeDb.rows("journal").find((row) => row.id === "journal-next");
+    expect(generated?.about).toBe("The journal publishes virology research.");
+
+    // Once the backoff passes the deferred journal is eligible again and its
+    // attempt count grows.
+    (stuck as Record<string, unknown>).aboutRetryAt = new Date(Date.now() - 1_000);
+    const third = await runJournalAboutGeneration({
+      redis,
+      fetcher: rejectedFetcher,
+    });
+    expect(third).toMatchObject({ retryable: 1 });
+    expect(
+      fakeDb.rows("journal").find((row) => row.id === "journal-stuck")
+        ?.aboutAttempts,
+    ).toBe(2);
+  });
+});
+
+describe("Journal About source URL matching", () => {
+  it("accepts citations that differ only by www, trailing slash, or tracking params", () => {
+    expect(
+      parseGroqSearchedJournalAbout({
+        choices: [
+          {
+            message: {
+              content: JSON.stringify({
+                about: "The journal publishes virology research.",
+                sourceUrl: "https://journal.example/about",
+              }),
+              executed_tools: [
+                {
+                  type: "browser_search",
+                  search_results: {
+                    results: [
+                      {
+                        url: "https://www.journal.example/about/?utm_source=groq#scope",
+                      },
+                    ],
+                  },
+                },
+              ],
+            },
+          },
+        ],
+      }),
+    ).toEqual({
+      about: "The journal publishes virology research.",
+      sourceUrl: "https://journal.example/about",
+    });
+  });
+});
+

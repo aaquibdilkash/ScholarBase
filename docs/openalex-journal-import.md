@@ -256,6 +256,20 @@ one minute unless observed usage and fallback rates show enough daily quota
 headroom. Generated text is labeled AI-generated in the journal UI. A catalog
 account can edit it later.
 
+A response that fails validation is not accepted blindly. The row records the
+attempt in `aboutAttempts` and a due time in `aboutRetryAt`, so it leaves the
+pending window until its exponential backoff (30 minutes doubling up to 24
+hours) expires. Selection takes due retries first and then never-attempted
+journals in creation order, so one journal that repeatedly returns an invalid
+response or triggers a provider error can no longer block every later journal,
+and a transient failure is retried promptly rather than waiting for the backlog
+to drain. The cron body reports the distinct rejection
+reasons for the run in `retryReasons` (for example
+`source_not_in_search_results`), which is the first thing to inspect when
+generation stalls. Source citations are compared after normalizing `www.`,
+trailing slashes, fragments, and tracking parameters, because providers often
+return a redirected form of the requested URL.
+
 To run a small one-time staging pilot, use the app URL and the staging app's
 `CRON_SECRET` as Coolify task environment variables, then call:
 

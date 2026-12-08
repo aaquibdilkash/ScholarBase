@@ -1981,6 +1981,11 @@ model Journal {
   aboutFetchedAt                DateTime?
   aboutGeneratedAt              DateTime?
   aboutGenerationModel          String?
+  /// Rejected About responses are deferred instead of re-selected forever.
+  /// `aboutAttempts` drives the exponential backoff; `aboutRetryAt` keeps a
+  /// failing journal out of the pending window until that backoff ends.
+  aboutAttempts                 Int                   @default(0)
+  aboutRetryAt                  DateTime?
   scopusIndexStatus             JournalIndexStatus @default(UNKNOWN)
   scopusCheckedAt               DateTime?
   scopusSourceUrl               String?

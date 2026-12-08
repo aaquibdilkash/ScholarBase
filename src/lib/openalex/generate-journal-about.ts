@@ -15,6 +15,9 @@ const LOCK_TTL_MS = 10 * 60 * 1_000;
 const DEFAULT_LIMIT = 1;
 const MAX_LIMIT = 1;
 const GROQ_REQUEST_TIMEOUT_MS = 60_000;
+const RETRY_BASE_MINUTES = 30;
+const RETRY_MAX_MINUTES = 24 * 60;
+const TRACKING_QUERY_PARAMS = /^(utm_.*|fbclid|gclid|ref|referrer|source)$/i;
 
 type GroqResponse = {
   choices?: Array<{
@@ -54,6 +57,7 @@ type JournalForAbout = {
   subjectArea: string | null;
   openAlexTopics: unknown;
   authorId: string;
+  aboutAttempts: number;
 };
 
 export type GroundedJournalAbout = {
@@ -83,6 +87,8 @@ export type JournalAboutImportResult =
       generated: number;
       unavailable: number;
       retryable: number;
+      /** Distinct rejection reasons from this run, mirrored in the cron body. */
+      retryReasons: string[];
     }
   | { success: false; reason: "locked" | "redis_unavailable" };
 
@@ -103,6 +109,16 @@ export function clampJournalAboutLimit(value: number | undefined): number {
   return Math.min(MAX_LIMIT, Math.max(1, Math.floor(value)));
 }
 
+/**
+ * Backoff for a rejected About response. Attempts are counted per journal, so
+ * a journal that keeps producing invalid output steps out of the pending window
+ * instead of blocking the queue head on every run.
+ */
+export function journalAboutRetryDelayMinutes(attempts: number): number {
+  const exponent = Math.max(0, attempts - 1);
+  return Math.min(RETRY_MAX_MINUTES, RETRY_BASE_MINUTES * 2 ** exponent);
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
@@ -116,11 +132,31 @@ export function parseGroqSearchedJournalAbout(
 
 function normalizeHttpsUrl(value: string): string | null {
   try {
-    const url = new URL(value);
-    return url.protocol === "https:" ? url.toString() : null;
+    const url = new URL(value.trim());
+    if (url.protocol !== "https:") return null;
+    url.hash = "";
+    return url.toString();
   } catch {
     return null;
   }
+}
+
+/**
+ * Comparison key for grounding checks. Redirects and model citations routinely
+ * differ only by a trailing slash, a `www.` prefix, a fragment, or a tracking
+ * query parameter; comparing raw URL strings rejected otherwise valid
+ * summaries and left the same journal retrying forever.
+ */
+function urlMatchKey(value: string): string | null {
+  const normalized = normalizeHttpsUrl(value);
+  if (!normalized) return null;
+  const url = new URL(normalized);
+  url.hostname = url.hostname.replace(/^www\./i, "");
+  url.pathname = url.pathname.replace(/\/+$/, "") || "/";
+  url.search = new URLSearchParams(
+    [...url.searchParams].filter(([key]) => !TRACKING_QUERY_PARAMS.test(key)),
+  ).toString();
+  return url.toString();
 }
 
 function inspectGroqSearchedJournalAbout(
@@ -137,10 +173,13 @@ function inspectGroqSearchedJournalAbout(
         const resultUrls = (tool.search_results?.results ?? [])
           .map((result) => result.url)
           .filter((url): url is string => typeof url === "string");
-        const outputUrls = [...(tool.output ?? "").matchAll(/https:\/\/[^\s)\]>,"']+/g)]
-          .map(([url]) => url.replace(/[.,;:]+$/, ""));
+        const outputUrls = [
+          ...(tool.output ?? "")
+            .replace(/\\\//g, "/")
+            .matchAll(/https:\/\/[^\s)\]>,"']+/g),
+        ].map(([url]) => url.replace(/[.,;:]+$/, ""));
         return [...resultUrls, ...outputUrls]
-          .map(normalizeHttpsUrl)
+          .map(urlMatchKey)
           .filter((url): url is string => url !== null);
       }),
   );
@@ -173,7 +212,9 @@ function parseJournalAboutJson(
   const rawAbout =
     typeof parsed.about === "string" ? parsed.about.trim() : "";
   const sourceUrl =
-    typeof parsed.sourceUrl === "string" ? parsed.sourceUrl.trim() : "";
+    typeof parsed.sourceUrl === "string"
+      ? parsed.sourceUrl.trim().replace(/[.,;:]+$/, "")
+      : "";
   if (!rawAbout && !sourceUrl) {
     return { status: "unavailable", reason: "no_official_scope_source" };
   }
@@ -189,11 +230,12 @@ function parseJournalAboutJson(
   }
 
   const normalizedSourceUrl = normalizeHttpsUrl(sourceUrl);
-  if (!normalizedSourceUrl) {
+  const sourceKey = normalizedSourceUrl ? urlMatchKey(normalizedSourceUrl) : null;
+  if (!normalizedSourceUrl || !sourceKey) {
     return { status: "retryable", reason: "invalid_source_url" };
   }
 
-  if (!sourceUrls.has(normalizedSourceUrl)) {
+  if (!sourceUrls.has(sourceKey)) {
     return { status: "retryable", reason: missingSourceReason };
   }
 
@@ -288,7 +330,7 @@ export async function fetchGeminiUrlJournalAbout(
     )
     .map((metadata) => metadata.retrievedUrl)
     .filter((url): url is string => typeof url === "string")
-    .map(normalizeHttpsUrl)
+    .map(urlMatchKey)
     .filter((url): url is string => url !== null);
   const text = (candidate?.content?.parts ?? [])
     .map((part) => part.text ?? "")
@@ -481,6 +523,28 @@ async function releaseLock(redis: RedisLike, token: string): Promise<void> {
   }
 }
 
+/**
+ * Record a rejected attempt and move the journal out of the pending window.
+ * The row stays eligible (`aboutFetchedAt` stays null); only `aboutRetryAt`
+ * changes, so a transient provider failure or a bad model response can be
+ * retried later without blocking newer journals.
+ */
+async function deferJournal(journal: JournalForAbout): Promise<void> {
+  const attempts = journal.aboutAttempts + 1;
+  const retryAt = new Date(
+    Date.now() + journalAboutRetryDelayMinutes(attempts) * 60_000,
+  );
+  await prisma.journal.updateMany({
+    where: {
+      id: journal.id,
+      dataSource: "OPENALEX",
+      about: null,
+      aboutFetchedAt: null,
+    },
+    data: { aboutAttempts: attempts, aboutRetryAt: retryAt },
+  });
+}
+
 export async function runJournalAboutGeneration(options?: {
   limit?: number;
   redis?: RedisLike;
@@ -521,6 +585,11 @@ export async function runJournalAboutGeneration(options?: {
         aboutFetchedAt: null,
         isDeleted: false,
         isAnonymous: false,
+        // Due retries run first; after that, journals with no retry time are
+        // taken in creation order. A rejected response sets `aboutRetryAt`, so
+        // the row leaves the pending window until its backoff ends instead of
+        // being re-selected on every run.
+        OR: [{ aboutRetryAt: null }, { aboutRetryAt: { lte: new Date() } }],
       },
       select: {
         id: true,
@@ -535,8 +604,14 @@ export async function runJournalAboutGeneration(options?: {
         subjectArea: true,
         openAlexTopics: true,
         authorId: true,
+        aboutAttempts: true,
       },
-      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+      // Due retries first (oldest due first), then never-attempted journals.
+      orderBy: [
+        { aboutRetryAt: { sort: "asc", nulls: "last" } },
+        { createdAt: "asc" },
+        { id: "asc" },
+      ],
       take: clampJournalAboutLimit(options?.limit),
     })).map(({ aboutSourceUrl, ...journal }) => ({
       ...journal,
@@ -547,32 +622,58 @@ export async function runJournalAboutGeneration(options?: {
     let unavailable = 0;
     let retryable = 0;
     let processed = 0;
+    const retryReasons: string[] = [];
     const updatedAuthorIds = new Set<string>();
     const now = new Date();
     for (const journal of journals) {
       stage = `requesting journal scope summary (${processed + 1}/${journals.length})`;
-      const { result: searchResult, model } = await fetchJournalAboutWithFallback(
-        journal,
-        { geminiApiKey, groqApiKey, fetcher: options?.fetcher },
-      );
-      if (searchResult.status === "retryable") {
-        retryable += 1;
-        console.warn("[journal-about] response rejected; journal left pending", {
-          journalId: journal.id,
-          reason: searchResult.reason,
-        });
-        continue;
-      }
       const where = {
         id: journal.id,
         dataSource: "OPENALEX" as const,
         about: null,
         aboutFetchedAt: null,
       };
+      let fetched: Awaited<ReturnType<typeof fetchJournalAboutWithFallback>>;
+      try {
+        fetched = await fetchJournalAboutWithFallback(journal, {
+          geminiApiKey,
+          groqApiKey,
+          fetcher: options?.fetcher,
+        });
+      } catch (error) {
+        // Provider/network failures are usually transient, but a journal that
+        // triggers a permanent provider error must not pin the queue head.
+        await deferJournal(journal).catch((deferError) => {
+          console.warn("[journal-about] failed to defer provider error", {
+            journalId: journal.id,
+            error:
+              deferError instanceof Error
+                ? deferError.message
+                : String(deferError),
+          });
+        });
+        throw error;
+      }
+      const { result: searchResult, model } = fetched;
+      if (searchResult.status === "retryable") {
+        retryable += 1;
+        retryReasons.push(searchResult.reason);
+        console.warn("[journal-about] response rejected; journal deferred", {
+          journalId: journal.id,
+          reason: searchResult.reason,
+          attempts: journal.aboutAttempts + 1,
+        });
+        await deferJournal(journal);
+        continue;
+      }
       if (searchResult.status === "unavailable") {
         const result = await prisma.journal.updateMany({
           where,
-          data: { aboutFetchedAt: now },
+          data: {
+            aboutFetchedAt: now,
+            aboutAttempts: 0,
+            aboutRetryAt: null,
+          },
         });
         if (result.count === 0) continue;
         processed += 1;
@@ -592,6 +693,8 @@ export async function runJournalAboutGeneration(options?: {
           aboutFetchedAt: now,
           aboutGeneratedAt: now,
           aboutGenerationModel: model,
+          aboutAttempts: 0,
+          aboutRetryAt: null,
         },
       });
       if (result.count === 0) continue;
@@ -615,6 +718,7 @@ export async function runJournalAboutGeneration(options?: {
       generated,
       unavailable,
       retryable,
+      retryReasons: [...new Set(retryReasons)],
     });
     return {
       success: true,
@@ -622,6 +726,7 @@ export async function runJournalAboutGeneration(options?: {
       generated,
       unavailable,
       retryable,
+      retryReasons: [...new Set(retryReasons)],
     };
   } catch (error) {
     console.error("[journal-about] failed", {
