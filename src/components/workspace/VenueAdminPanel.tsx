@@ -2,7 +2,8 @@
 
 import { useActionState, useEffect, useState } from "react";
 import { useFormStatus } from "react-dom";
-import { Loader2, Pencil, Trash2 } from "lucide-react";
+import Image from "next/image";
+import { Image as ImageIcon, Loader2, Pencil, Trash2 } from "lucide-react";
 import Link from "next/link";
 
 import {
@@ -45,8 +46,11 @@ export type VenueAdminRow = {
   issn: string | null;
   eissn: string | null;
   editorName: string | null;
+  coverImageUrl: string | null;
   boardCount: number;
   manuscriptCount: number;
+  /** Why this draft cannot be published yet; empty for published venues. */
+  missingForPublish: string[];
   roles: VenueAdminRole[];
 };
 
@@ -257,15 +261,34 @@ function VenueCard({ venue }: { venue: VenueAdminRow }) {
   return (
     <article className="sb-card">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h3 className="sb-heading text-lg">{venue.name}</h3>
-          <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
-            {venue.isPublished ? <Link href={path} className="underline hover:text-slate-900 dark:hover:text-white">{path}</Link> : path}
-            {identifier ? ` · ISSN ${identifier}` : " · no ISSN yet"}
-          </p>
-          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-            Created {formatDateTime(venue.createdAt)}
-          </p>
+        <div className="flex min-w-0 items-start gap-3">
+          {venue.coverImageUrl ? (
+            <Image
+              src={venue.coverImageUrl}
+              alt=""
+              width={96}
+              height={64}
+              unoptimized
+              className="h-16 w-24 shrink-0 rounded-lg border border-[var(--card-border)] object-cover"
+            />
+          ) : (
+            <span
+              aria-hidden
+              className="flex h-16 w-24 shrink-0 items-center justify-center rounded-lg border border-dashed border-[var(--card-border)] text-slate-400 dark:text-slate-500"
+            >
+              <ImageIcon className="h-5 w-5" />
+            </span>
+          )}
+          <div className="min-w-0">
+            <h3 className="sb-heading text-lg">{venue.name}</h3>
+            <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
+              {venue.isPublished ? <Link href={path} className="underline hover:text-slate-900 dark:hover:text-white">{path}</Link> : path}
+              {identifier ? ` · ISSN ${identifier}` : " · no ISSN yet"}
+            </p>
+            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+              Created {formatDateTime(venue.createdAt)}
+            </p>
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -315,6 +338,17 @@ function VenueCard({ venue }: { venue: VenueAdminRow }) {
           <dd className="mt-1 font-medium text-slate-900 dark:text-slate-100">{venue.eissn ?? "—"}</dd>
         </div>
       </dl>
+
+      {!venue.isPublished && venue.missingForPublish.length > 0 && (
+        <div className="mt-4 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2.5 text-sm text-amber-800 dark:text-amber-200">
+          <p className="font-medium">
+            Not listed for authors or search until published.
+          </p>
+          <p className="mt-1">
+            Add {venue.missingForPublish.join(", ")} before publishing.
+          </p>
+        </div>
+      )}
 
       <form action={publishAction} className="mt-4 mb-4">
         <input type="hidden" name="venueId" value={venue.id} />

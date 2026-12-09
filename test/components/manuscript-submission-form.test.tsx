@@ -148,4 +148,59 @@ describe("ManuscriptSubmissionForm direct submission", () => {
     expect(formData.get("venueSlug")).toBe("second26");
     expect(formData.get("editionId")).toBe("edition-1");
   });
+
+  it("shows the PDF as chosen instead of an empty drop target", async () => {
+    await act(async () => {
+      root.render(
+        <ManuscriptSubmissionForm
+          kind="direct"
+          venueSlug="second26"
+          venueName="second26"
+          venueType="CONFERENCE"
+          editions={[{ id: "edition-1", label: "2026", slug: "2026", volume: null }]}
+          defaultAuthor={{ name: "Ada Author", email: "ada@example.com", orcid: null }}
+          initialCorrespondingAuthor={null}
+        />,
+      );
+    });
+
+    await act(async () => {
+      setValue(container.querySelector<HTMLSelectElement>("#submission-edition")!, "edition-1");
+      setValue(container.querySelector<HTMLInputElement>("#manuscript-title")!, "A paper");
+      setValue(container.querySelector<HTMLTextAreaElement>("#manuscript-abstract")!, "An abstract");
+    });
+
+    // Advance to the upload step without choosing a file.
+    for (let step = 1; step <= 3; step += 1) {
+      await act(async () => {
+        button(container, "Continue")!.click();
+      });
+    }
+
+    const dropzone = () =>
+      container.querySelector<HTMLLabelElement>('label[for="manuscript-file"]')!;
+    expect(dropzone().textContent).toContain("Drop your PDF here, or browse");
+    expect(dropzone().className).toContain("border-dashed");
+
+    await act(async () => {
+      const file = {
+        name: "paper.pdf",
+        type: "application/pdf",
+        size: 3,
+        arrayBuffer: async () => new Uint8Array([1, 2, 3]).buffer,
+      } as unknown as File;
+      const input = container.querySelector<HTMLInputElement>("#manuscript-file")!;
+      Object.defineProperty(input, "files", {
+        value: { 0: file, length: 1, item: () => file },
+        configurable: true,
+      });
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+
+    expect(dropzone().textContent).toContain("paper.pdf");
+    expect(dropzone().textContent).toContain("PDF selected");
+    expect(dropzone().textContent).toContain("Choose a different PDF");
+    expect(dropzone().textContent).not.toContain("Drop your PDF here");
+    expect(dropzone().className).toContain("border-solid");
+  });
 });

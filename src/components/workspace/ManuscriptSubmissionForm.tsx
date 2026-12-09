@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Loader2, Plus, Upload, X } from "lucide-react";
+import { FileText, Loader2, Plus, Upload, X } from "lucide-react";
 
 import {
   createDirectSubmissionAction,
@@ -867,10 +867,12 @@ export function ManuscriptSubmissionForm(props: ManuscriptSubmissionProps) {
             setDragging(false);
             if (!busy) acceptFile(event.dataTransfer.files?.[0] ?? null);
           }}
-          className={`mt-4 flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed px-4 py-8 text-center transition ${
+          className={`mt-4 flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 px-4 py-8 text-center transition ${
             dragging
-              ? "border-blue-500 bg-blue-50 dark:bg-blue-950/30"
-              : "border-[var(--card-border)] hover:border-slate-400 dark:hover:border-slate-500"
+              ? "border-dashed border-blue-500 bg-blue-50 dark:bg-blue-950/30"
+              : file
+                ? "border-solid border-emerald-500/60 bg-emerald-50/60 hover:border-emerald-500 dark:bg-emerald-950/20"
+                : "border-dashed border-[var(--card-border)] hover:border-slate-400 dark:hover:border-slate-500"
           } ${busy ? "pointer-events-none opacity-60" : ""}`}
         >
           <input
@@ -883,18 +885,22 @@ export function ManuscriptSubmissionForm(props: ManuscriptSubmissionProps) {
             className="sr-only"
             required
           />
-          <Upload className="h-6 w-6 text-slate-500 dark:text-slate-400" aria-hidden="true" />
           {file ? (
             <>
-              <span className="mt-3 break-all text-sm font-medium text-slate-900 dark:text-slate-100">
+              <FileText className="h-6 w-6 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+              <span className="mt-3 break-all text-sm font-semibold text-slate-900 dark:text-slate-100">
                 {file.name}
               </span>
-              <span className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                {formatFileSize(file.size)} · click to replace
+              <span className="mt-1 text-xs text-slate-600 dark:text-slate-300">
+                {formatFileSize(file.size)} · PDF selected
+              </span>
+              <span className="mt-3 text-xs font-medium text-emerald-700 underline underline-offset-2 dark:text-emerald-300">
+                Choose a different PDF
               </span>
             </>
           ) : (
             <>
+              <Upload className="h-6 w-6 text-slate-500 dark:text-slate-400" aria-hidden="true" />
               <span className="mt-3 text-sm font-medium text-slate-900 dark:text-slate-100">
                 Drop your PDF here, or browse
               </span>

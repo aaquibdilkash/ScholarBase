@@ -65,8 +65,8 @@ const uploadContentImage = vi.fn(
 
 const deleteContentImagePaths = vi.fn(async (_paths: string[]) => { });
 const publishContentImage = vi.fn(
-  async ({ userId, draftPath, kind }: { userId: string; draftPath: string; kind: string }) =>
-    `${SUPABASE_URL}/storage/v1/object/public/content-images/users/${userId}/published/${kind}/${draftPath.split("/").slice(-2).join("/")}`,
+  async ({ userId, draftPath, kind, ownerId }: { userId: string; draftPath: string; kind: string; ownerId?: string }) =>
+    `${SUPABASE_URL}/storage/v1/object/public/content-images/users/${ownerId ?? userId}/published/${kind}/${draftPath.split("/").slice(-2).join("/")}`,
 );
 
 vi.mock("@/lib/supabase-storage", () => ({
@@ -459,6 +459,50 @@ describe("promoteContentImages", () => {
       imageUrl: foreignCover,
       html: "<p>hello</p>",
       userId: USER,
+    });
+
+    expect(publishContentImage).not.toHaveBeenCalled();
+    expect(result.ok).toBe(false);
+    errorSpy.mockRestore();
+  });
+
+  it("promotes a draft that is already stored on the row, even for another uploader", async () => {
+    // Venues are co-edited: an admin provisions the venue and uploads the
+    // cover, the Editor-in-Chief later saves an unrelated field. The value
+    // comes from the database row, not the form, so it is trusted.
+    const storedDraft = `${SUPABASE_URL}/storage/v1/object/public/content-images/users/${OTHER}/drafts/venue-cover/uuid/cover.png`;
+
+    const result = await promoteOrFail({
+      coverKind: "venue-cover",
+      imageUrl: storedDraft,
+      html: "",
+      userId: USER,
+      storedImageUrl: storedDraft,
+    });
+
+    expect(publishContentImage).toHaveBeenCalledWith({
+      userId: USER,
+      draftPath: `users/${OTHER}/drafts/venue-cover/uuid/cover.png`,
+      kind: "venue-cover",
+      ownerId: OTHER,
+    });
+    expect(result.coverUrl).toContain(`/users/${OTHER}/published/venue-cover/`);
+  });
+
+  it("still refuses a foreign draft that is not the value stored on the row", async () => {
+    // The stored-url exemption must not become "any draft is allowed": a
+    // crafted form can pick a path, but it cannot make that path equal to the
+    // row's existing cover unless the row already referenced it.
+    const storedDraft = `${SUPABASE_URL}/storage/v1/object/public/content-images/users/${OTHER}/drafts/venue-cover/uuid/mine.png`;
+    const crafted = `${SUPABASE_URL}/storage/v1/object/public/content-images/users/${OTHER}/drafts/avatar/uuid/victim.png`;
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => { });
+
+    const result = await promoteContentImages({
+      coverKind: "venue-cover",
+      imageUrl: crafted,
+      html: "",
+      userId: USER,
+      storedImageUrl: storedDraft,
     });
 
     expect(publishContentImage).not.toHaveBeenCalled();

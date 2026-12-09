@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 
 import { getCurrentUser, isUserAdmin } from "@/lib/auth";
 import prisma from "@/lib/db";
+import { venuePublishRequirements } from "@/lib/publishing/venue-readiness";
 import { buildNoindexMetadata } from "@/lib/seo";
 import {
   VenueAdminPanel,
@@ -30,7 +31,10 @@ export default async function WorkspaceAdminPage() {
 
   const [venues, roles] = await Promise.all([
     prisma.venue.findMany({
-      orderBy: [{ type: "asc" }, { createdAt: "desc" }],
+      // Newest first across both types: sorting by `type` put every journal
+      // ahead of every conference, so a newly provisioned conference landed
+      // below the whole journal list.
+      orderBy: { createdAt: "desc" },
       select: {
         id: true,
         slug: true,
@@ -42,6 +46,7 @@ export default async function WorkspaceAdminPage() {
         issn: true,
         eissn: true,
         editorName: true,
+        coverImageUrl: true,
         _count: { select: { board: true, manuscripts: true } },
       },
     }),
@@ -55,6 +60,21 @@ export default async function WorkspaceAdminPage() {
       },
     }),
   ]);
+
+  // Draft readiness. `aimsAndScope` is a large text column, so it is read only
+  // for venues that can actually be blocked on it — a published venue cannot.
+  const draftIds = venues
+    .filter((venue) => !venue.isPublished)
+    .map((venue) => venue.id);
+  const draftScopes = draftIds.length
+    ? await prisma.venue.findMany({
+        where: { id: { in: draftIds } },
+        select: { id: true, aimsAndScope: true },
+      })
+    : [];
+  const scopeByVenue = new Map(
+    draftScopes.map((venue) => [venue.id, venue.aimsAndScope]),
+  );
 
   // One pass, so each venue row does not filter the whole role list.
   const rolesByVenue = new Map<string, VenueAdminRole[]>();
@@ -80,8 +100,17 @@ export default async function WorkspaceAdminPage() {
     issn: venue.issn,
     eissn: venue.eissn,
     editorName: venue.editorName,
+    coverImageUrl: venue.coverImageUrl,
     boardCount: venue._count.board,
     manuscriptCount: venue._count.manuscripts,
+    missingForPublish: venue.isPublished
+      ? []
+      : venuePublishRequirements({
+          editorName: venue.editorName,
+          aimsAndScope: scopeByVenue.get(venue.id) ?? null,
+          slug: venue.slug,
+          boardMemberCount: venue._count.board,
+        }),
     roles: rolesByVenue.get(venue.id) ?? [],
   }));
 

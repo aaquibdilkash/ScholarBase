@@ -72,6 +72,16 @@ export async function promoteContentImages(args: {
   imageUrl?: string | null;
   html: string;
   userId: string;
+  /**
+   * The cover URL already stored on the row being edited, if any.
+   *
+   * Required for venue-owned covers (venue, edition, journal issue), where the
+   * person saving is not always the person who uploaded: a platform admin
+   * provisions a conference, its Editor-in-Chief adds the cover, and either may
+   * later edit the other's record. A draft that is already referenced by the
+   * row is therefore trusted even though `userId` did not upload it.
+   */
+  storedImageUrl?: string | null;
 }): Promise<PromoteContentImagesResult> {
   try {
     const { coverUrl, publishedHtml } = await promoteContentImagesOrThrow(args);
@@ -102,12 +112,14 @@ async function promoteContentImagesOrThrow({
   imageUrl,
   html,
   userId,
+  storedImageUrl,
 }: {
   coverKind: ContentImageKind;
   inlineKind?: ContentImageKind;
   imageUrl?: string | null;
   html: string;
   userId: string;
+  storedImageUrl?: string | null;
 }): Promise<{
   coverUrl: string | null;
   publishedHtml: string;
@@ -121,17 +133,29 @@ async function promoteContentImagesOrThrow({
     // kept as-is: re-copying it onto its own published path fails with
     // "The resource already exists".
     if (coverPath && coverPath.includes("/drafts/")) {
-      // Only the owner's own draft may be promoted — the cover URL is client
-      // supplied, so without this a crafted form could try to publish (and
-      // then read back) somebody else's draft object. Row-level security
-      // would reject the copy, but the invariant belongs in the code.
-      if (!coverPath.startsWith(`users/${userId}/drafts/`)) {
+      // Two draft sources are allowed: the actor's own upload, and the object
+      // the row already points at. The second is what lets a venue be
+      // co-edited (admin provisions, Editor-in-Chief adds the cover, either
+      // saves later). Anything else is a client-supplied path to somebody
+      // else's draft, which must never be copied out and made public — and it
+      // would also delete the victim's draft on success.
+      //
+      // The stored URL comes from the database row, not from the form, so
+      // trusting it does not widen the rule: a crafted form cannot make a
+      // stranger's draft equal to it.
+      const storedPath = extractCoverImagePath(storedImageUrl);
+      if (!coverPath.startsWith(`users/${userId}/drafts/`) && coverPath !== storedPath) {
         throw new Error("Cover image is not owned by the current user.");
       }
+      // The object still belongs to whoever uploaded it, so the published copy
+      // lands in that user's folder; a copy across owners needs the service
+      // role, since RLS hides another user's draft from the actor.
+      const draftOwner = coverPath.match(/^users\/([^/]+)\/drafts\//)?.[1];
       coverUrl = await publishContentImage({
         userId,
         draftPath: coverPath,
         kind: coverKind,
+        ...(draftOwner && draftOwner !== userId ? { ownerId: draftOwner } : {}),
       });
     } else {
       // Already a published URL, a non-Supabase URL, or an unparseable one —

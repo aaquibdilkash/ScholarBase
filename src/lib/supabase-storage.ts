@@ -101,34 +101,44 @@ export async function uploadContentImage({
  * Copies a draft image to the published folder and removes the draft object.
  * Called when an article is published: draft -> published.
  *
- * Path: `users/{userId}/published/{kind}/{uuid}/{fileName}`
+ * Path: `users/{ownerId}/published/{kind}/{uuid}/{fileName}`
  *
  * The uuid segment is PRESERVED. Dropping it would map every upload called
  * `photo.png` onto the same published path, so a second upload would collide
  * with the first ("The resource already exists") and silently overwrite it.
  *
- * @param userId - Owner of the image.
+ * @param userId - The signed-in actor performing the promotion.
  * @param draftPath - Full storage path of the draft object.
  * @param kind - "cover" or "inline".
+ * @param ownerId - The user the draft belongs to, when it is not the actor.
+ *   Venue covers are co-edited: an Editor-in-Chief uploads the cover and a
+ *   platform admin publishes the venue. The actor cannot read another user's
+ *   draft through RLS, so such a copy runs as the service role and lands in
+ *   the OWNER's published folder. Callers only pass this for a path already
+ *   stored on the row being saved, never for a path taken from a form.
  * @returns The public URL of the published object.
  */
 export async function publishContentImage({
   userId,
   draftPath,
   kind,
+  ownerId,
 }: {
   userId: string;
   draftPath: string;
   kind: ContentImageKind;
+  ownerId?: string;
 }): Promise<string> {
-  const supabase = await getSupabase();
+  const crossOwner = Boolean(ownerId && ownerId !== userId);
+  const supabase = crossOwner ? createServiceClient() : await getSupabase();
+  const publishedOwner = crossOwner ? ownerId! : userId;
 
   const fileName = draftPath.split("/").pop()!;
-  // The draft path is `users/{userId}/drafts/{kind}/{uuid}/{fileName}`; the
+  // The draft path is `users/{ownerId}/drafts/{kind}/{uuid}/{fileName}`; the
   // published path swaps `drafts` for `published` and keeps the uuid.
   const segments = draftPath.split("/");
   const uuid = segments.length >= 2 ? segments[segments.length - 2] : fileName;
-  const publishedPath = `users/${userId}/published/${kind}/${uuid}/${fileName}`;
+  const publishedPath = `users/${publishedOwner}/published/${kind}/${uuid}/${fileName}`;
 
   const { error: copyError } = await supabase.storage
     .from(CONTENT_IMAGE_BUCKET)

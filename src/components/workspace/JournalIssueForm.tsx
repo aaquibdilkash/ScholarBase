@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { useFormStatus } from "react-dom";
 
 import { createJournalIssueAction, updateJournalIssueAction, type VenueActionResult } from "@/app/actions/publishing";
@@ -63,6 +63,13 @@ export function JournalIssueStatusForm({ issueId, status, isPublished, title = n
   const [state, action] = useActionState(updateJournalIssueAction, EMPTY);
   const [descriptionValue, setDescriptionValue] = useState(description ?? "");
   const [coverValue, setCoverValue] = useState(coverImageUrl ?? "");
+  // Keep the hidden input in sync with the promoted URL the action returns;
+  // otherwise the next save re-submits a draft path that has already been moved.
+  useEffect(() => {
+    if (state.success && state.coverImageUrl !== undefined) {
+      setCoverValue(state.coverImageUrl ?? "");
+    }
+  }, [state.success, state.coverImageUrl]);
   const date = publicationDate ? (publicationDate instanceof Date ? publicationDate.toISOString() : publicationDate).slice(0, 10) : "";
   return <form action={action} className="space-y-3"><input type="hidden" name="issueId" value={issueId} /><div className="flex flex-wrap items-center gap-2"><select name="status" defaultValue={status} className="sb-input w-auto py-1.5 text-sm">{STATUSES.map((value) => <option key={value} value={value}>{value}</option>)}</select><label className="inline-flex items-center gap-1.5 text-sm"><input type="checkbox" name="isPublished" value="true" defaultChecked={isPublished} /> Public</label></div><div className="grid gap-3 sm:grid-cols-2"><TextField id={`${issueId}-title`} name="title" label="Issue title" tip="Optional theme or special issue title shown in the archive." maxLength={160} defaultValue={title ?? ""} className="sb-input text-sm" placeholder="Issue title" /><div><label htmlFor={`${issueId}-publication-date`} className="sb-label inline-flex items-center gap-1.5">Publication date <InfoTooltip message="The date the issue is formally released to readers." /></label><input id={`${issueId}-publication-date`} name="publicationDate" type="date" defaultValue={date} className="sb-input" /></div><TextField id={`${issueId}-doi`} name="doi" label="Issue DOI" tip="The DOI for the complete issue, if assigned by a DOI agency." maxLength={256} defaultValue={doi ?? ""} className="sb-input text-sm" placeholder="Issue DOI" /><div className="sm:col-span-2"><ContentImageUploadField kind="journal-cover" value={coverValue} onChange={setCoverValue} buttonLabel="Upload cover image" /><input type="hidden" name="coverImageUrl" value={coverValue} /></div><div className="sm:col-span-2"><label className="sb-label inline-flex items-center gap-1.5">Issue description <InfoTooltip message="A short editorial description explaining the issue theme and scope." /></label><Editor value={descriptionValue} onChange={setDescriptionValue} maxLength={4000} /><input type="hidden" name="description" value={descriptionValue} /></div></div><div className="flex flex-wrap items-center gap-2"><Submit>Save</Submit>{state.message ? <span className="text-xs text-slate-500">{state.message}</span> : null}</div></form>;
 }

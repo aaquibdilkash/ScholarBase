@@ -175,7 +175,14 @@ export function VenueSettingsForm({ venue, section = "general", onContinue, cont
     } catch {
       // Draft cleanup is best effort; the saved server state remains canonical.
     }
-  }, [draftKey, state.success]);
+    // A cover uploaded in this form is promoted from `drafts/` to `published/`
+    // by the action, which returns the URL now stored on the row. Without this
+    // the form would keep submitting the draft path, and the next save (for
+    // example from the policies step) would try to copy a deleted object.
+    if (state.coverImageUrl !== undefined) {
+      updateDraftField("coverImageUrl", state.coverImageUrl ?? "");
+    }
+  }, [draftKey, state.success, state.coverImageUrl, updateDraftField]);
 
   const updateBoard = (index: number, key: keyof BoardRow, value: string) => {
     updateDraftField(

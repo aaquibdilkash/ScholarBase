@@ -34,6 +34,7 @@ import {
   normalizeEditionSlug,
 } from "@/lib/publishing/editions";
 import { isValidIsbn13, normalizeIsbn } from "@/lib/publishing/identifiers";
+import { venuePublishRequirements } from "@/lib/publishing/venue-readiness";
 import { promoteContentImages } from "@/lib/content-images";
 
 /**
@@ -51,6 +52,13 @@ import { promoteContentImages } from "@/lib/content-images";
 export type VenueActionResult = {
   success: boolean;
   message: string;
+  /**
+   * Cover URL after promotion. A cover edited from a form is uploaded to the
+   * actor's draft folder and moved to `published/` on save; the form holds the
+   * old draft URL in local state, so it needs the persisted one back or its
+   * next submit would try to copy an object that no longer exists.
+   */
+  coverImageUrl?: string | null;
 };
 
 export async function createConferenceEditionAction(
@@ -91,6 +99,14 @@ export async function createConferenceEditionAction(
   const timezone = readOptionalTimezone(formData, "timezone");
   if (readFormValue(formData, "timezone").trim() && !timezone) return fail("Enter a valid IANA timezone, such as Asia/Kolkata.");
 
+  const promoted = await promoteContentImages({
+    coverKind: "conference-cover",
+    imageUrl: coverImageUrl,
+    html: "",
+    userId: auth.user.id,
+  });
+  if (!promoted.ok) return fail(promoted.error);
+
   try {
     await prisma.conferenceEdition.create({
       data: {
@@ -111,7 +127,7 @@ export async function createConferenceEditionAction(
         notificationAt: readOptionalIsoDate(formData, "notificationAt"),
         cameraReadyAt: readOptionalIsoDate(formData, "cameraReadyAt"),
         proceedingsDoi,
-        coverImageUrl,
+        coverImageUrl: promoted.coverUrl,
         status: "DRAFT",
       },
     });
@@ -168,7 +184,7 @@ export async function updateConferenceEditionAction(
   const startsAt = readOptionalIsoDate(formData, "startsAt");
   const endsAt = readOptionalIsoDate(formData, "endsAt");
   if (startsAt && endsAt && endsAt < startsAt) return fail("The end date cannot be before the start date.");
-  const promoted = await promoteContentImages({ coverKind: "conference-cover", imageUrl: coverImageUrl, html: "", userId: auth.user.id });
+  const promoted = await promoteContentImages({ coverKind: "conference-cover", imageUrl: coverImageUrl, html: "", userId: auth.user.id, storedImageUrl: edition.coverImageUrl });
   if (!promoted.ok) return fail(promoted.error);
   await prisma.conferenceEdition.update({ where: { id: edition.id }, data: {
     status: nextStatus, isPublished, startsAt, endsAt,
@@ -181,7 +197,7 @@ export async function updateConferenceEditionAction(
   } });
   revalidatePath("/workspace/editorial/settings");
   revalidatePath(`/sbc/${edition.venue.slug}`);
-  return { success: true, message: "Edition status saved." };
+  return { success: true, message: "Edition status saved.", coverImageUrl: promoted.coverUrl };
 }
 
 export async function createConferenceProgramItemAction(
@@ -248,8 +264,10 @@ export async function createJournalIssueAction(
   try { assertRichTextWithinLimit(description, 4000, "Issue description"); } catch (error) { return fail(error instanceof Error ? error.message : "Issue description is too long."); }
   if (readFormValue(formData, "coverImageUrl").trim() && !coverImageUrl) return fail("The cover image must be a valid HTTPS URL.");
   if (doi && !/^10\.\d{4,9}\/\S+$/i.test(doi)) return fail("Enter a valid issue DOI.");
+  const promoted = await promoteContentImages({ coverKind: "journal-cover", imageUrl: coverImageUrl, html: description, userId: auth.user.id });
+  if (!promoted.ok) return fail(promoted.error);
   try {
-    await prisma.journalIssue.create({ data: { venueId, volume, number, title: title || null, description: description || null, publicationDate, coverImageUrl, doi, status: "DRAFT" } });
+    await prisma.journalIssue.create({ data: { venueId, volume, number, title: title || null, description: description || null, publicationDate, coverImageUrl: promoted.coverUrl, doi, status: "DRAFT" } });
   } catch (error) {
     if (typeof error === "object" && error !== null && "code" in error && (error as { code?: string }).code === "P2002") return fail("That journal issue already exists.");
     throw error;
@@ -270,7 +288,7 @@ export async function updateJournalIssueAction(
   const allowed = ["DRAFT", "OPEN", "LOCKED", "PUBLISHED", "ARCHIVED"] as const;
   if (!allowed.includes(status as (typeof allowed)[number])) return fail("Choose a valid issue status.");
   if (status === "DRAFT" && readFormValue(formData, "isPublished") === "true") return fail("A draft issue cannot be public. Open or publish it first.");
-  const issue = await prisma.journalIssue.findUnique({ where: { id: issueId }, select: { id: true, venueId: true, venue: { select: { slug: true } } } });
+  const issue = await prisma.journalIssue.findUnique({ where: { id: issueId }, select: { id: true, venueId: true, coverImageUrl: true, venue: { select: { slug: true } } } });
   if (!issue) return fail("That issue no longer exists.");
   const [admin, role] = await Promise.all([
     isUserAdmin(auth.user.id),
@@ -286,13 +304,13 @@ export async function updateJournalIssueAction(
   try { assertRichTextWithinLimit(description, 4000, "Issue description"); } catch (error) { return fail(error instanceof Error ? error.message : "Issue description is too long."); }
   if (readFormValue(formData, "coverImageUrl").trim() && !coverImageUrl) return fail("The cover image must be a valid HTTPS URL.");
   if (doi && !/^10\.\d{4,9}\/\S+$/i.test(doi)) return fail("Enter a valid issue DOI.");
-  const promoted = await promoteContentImages({ coverKind: "journal-cover", imageUrl: coverImageUrl, html: description, userId: auth.user.id });
+  const promoted = await promoteContentImages({ coverKind: "journal-cover", imageUrl: coverImageUrl, html: description, userId: auth.user.id, storedImageUrl: issue.coverImageUrl });
   if (!promoted.ok) return fail(promoted.error);
   await prisma.journalIssue.update({ where: { id: issue.id }, data: { status: status as (typeof allowed)[number], isPublished, title: title || null, description: description || null, publicationDate, coverImageUrl: promoted.coverUrl, doi } });
   revalidatePath("/workspace/editorial/settings");
   revalidatePath(`/sbj/${issue.venue.slug}`);
   revalidatePath(`/sbj/${issue.venue.slug}/archive`);
-  return { success: true, message: "Issue status saved." };
+  return { success: true, message: "Issue status saved.", coverImageUrl: promoted.coverUrl };
 }
 
 function readBounded(formData: FormData, key: string, max: number, label: string): string | null {
@@ -377,12 +395,20 @@ export async function createVenueAction(
   });
   if (existing) return fail(`The slug "${slug}" is already used by another venue.`);
 
+  const promoted = await promoteContentImages({
+    coverKind: "venue-cover",
+    imageUrl: coverImageUrl,
+    html: "",
+    userId: admin.id,
+  });
+  if (!promoted.ok) return fail(promoted.error);
+
   const venue = await prisma.venue.create({
     data: {
       name,
       slug,
       type: type as (typeof VENUE_TYPES)[number],
-      coverImageUrl,
+      coverImageUrl: promoted.coverUrl,
       // Never published on creation: indexing is a separate, deliberate action
       // that has to pass the readiness checks below.
       isPublished: false,
@@ -443,11 +469,12 @@ export async function setVenuePublishedAction(
       select: { id: true },
     });
 
-    const missing: string[] = [];
-    if (!venue.editorName?.trim()) missing.push("a named editor-in-chief");
-    if (!venue.aimsAndScope?.trim()) missing.push("aims & scope");
-    if (boardMember.length === 0) missing.push("at least one editorial board member");
-    if (venue.slug.length < 3) missing.push("a valid slug");
+    const missing = venuePublishRequirements({
+      editorName: venue.editorName,
+      aimsAndScope: venue.aimsAndScope,
+      slug: venue.slug,
+      boardMemberCount: boardMember.length,
+    });
 
     if (missing.length > 0) {
       return fail(`Add ${missing.join(", ")} before publishing ${venue.name}.`);
@@ -456,7 +483,7 @@ export async function setVenuePublishedAction(
 
   let coverImageUrl = venue.coverImageUrl;
   if (published && coverImageUrl) {
-    const promoted = await promoteContentImages({ coverKind: "venue-cover", imageUrl: coverImageUrl, html: "", userId: admin.id });
+    const promoted = await promoteContentImages({ coverKind: "venue-cover", imageUrl: coverImageUrl, html: "", userId: admin.id, storedImageUrl: venue.coverImageUrl });
     if (!promoted.ok) return fail(promoted.error);
     coverImageUrl = promoted.coverUrl;
   }
@@ -670,7 +697,7 @@ export async function updateVenueSettingsAction(
   const venueId = readFormValue(formData, "venueId");
   const venue = await prisma.venue.findUnique({
     where: { id: venueId },
-    select: { id: true, name: true, slug: true, type: true },
+    select: { id: true, name: true, slug: true, type: true, coverImageUrl: true },
   });
   if (!venue) return fail("That venue no longer exists.");
 
@@ -769,7 +796,7 @@ export async function updateVenueSettingsAction(
     return fail(error instanceof Error ? error.message : "Invalid editorial board.");
   }
 
-  const promoted = await promoteContentImages({ coverKind: "venue-cover", imageUrl: coverImageUrl, html: "", userId: user.id });
+  const promoted = await promoteContentImages({ coverKind: "venue-cover", imageUrl: coverImageUrl, html: "", userId: user.id, storedImageUrl: venue.coverImageUrl });
   if (!promoted.ok) return fail(promoted.error);
 
   try {
@@ -796,5 +823,5 @@ export async function updateVenueSettingsAction(
   revalidatePath("/workspace/editorial/settings");
   revalidatePath("/workspace/admin");
   revalidatePath(`/${venue.type === "JOURNAL" ? "sbj" : "sbc"}/${venue.slug}`);
-  return { success: true, message: `${venue.name} settings saved.` };
+  return { success: true, message: `${venue.name} settings saved.`, coverImageUrl: promoted.coverUrl };
 }
