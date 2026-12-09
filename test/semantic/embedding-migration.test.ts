@@ -59,6 +59,13 @@ const MIGRATION = (
       "prisma/migrations/20261205202000_journal_finder_embeddings/migration.sql",
     ),
     "utf8",
+  ) +
+  readFileSync(
+    join(
+      process.cwd(),
+      "prisma/migrations/20261209130000_journal_embedding_wos_categories/migration.sql",
+    ),
+    "utf8",
   )
 )
   // The original migrations are intentionally immutable; the forward migrations

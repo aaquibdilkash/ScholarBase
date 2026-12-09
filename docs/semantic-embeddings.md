@@ -150,6 +150,21 @@ row whose vector is still `NULL`), so it is cheap compared with embedding. The
 worker then drains the queue at its configured batch size. Re-running is safe;
 clear the `embedding` column first if you intentionally want a full rebuild.
 
+Journals need a second, narrower pass. Their text projection gained Web of
+Science categories in `20261209130000_journal_embedding_wos_categories`. The
+trigger covers future enrichment, but journals enriched before that migration
+still have vectors without WoS terms, and WoS-only profiles have no vector yet.
+The script above only handles `embedding IS NULL`, so queue just the affected
+journals after the trigger migration is deployed:
+
+```bash
+psql "$DIRECT_URL" -f scripts/backfill-journal-wos-embeddings.sql
+```
+
+It enqueues only rows with a non-empty `wosCategories` (the rest of the
+catalogue is unchanged), never clears vectors, and is safe to re-run. Its
+version bump coalesces with jobs the trigger already queued.
+
 ## Matching queries
 
 Helpers live in `src/lib/semantic/matching.ts`:

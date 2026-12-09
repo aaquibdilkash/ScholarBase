@@ -197,4 +197,44 @@ describe("OpenAlex journal import helpers", () => {
     );
     expect(revalidateContent).toHaveBeenCalledWith("JOURNAL", "catalog-user");
   });
+
+  it("resets an expired completed scan before fetching the first page", async () => {
+    const requestedUrls: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        requestedUrls.push(String(input));
+        return new Response(
+          JSON.stringify({ meta: { next_cursor: null }, results: [] }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      }),
+    );
+
+    const values = new Map<string, unknown>([
+      ["openalex:journals:cursor", "done"],
+      ["openalex:journals:done-at", "0"],
+    ]);
+    const redis = {
+      get: async <TData>(key: string): Promise<TData | null> =>
+        values.has(key) ? (values.get(key) as TData) : null,
+      set: async (key: string, value: unknown, options?: { nx?: boolean }) => {
+        if (options?.nx && values.has(key)) return null;
+        values.set(key, value);
+        return "OK";
+      },
+      del: async (key: string) => Number(values.delete(key)),
+    };
+
+    const result = await runOpenAlexJournalImport({
+      limit: 5,
+      redis,
+      sourceIndex: new Map(),
+    });
+
+    expect(result).toMatchObject({ success: true, fetched: 0 });
+    expect(requestedUrls).toHaveLength(1);
+    expect(requestedUrls[0]).toContain("cursor=*");
+    expect(requestedUrls[0]).not.toContain("cursor=done");
+  });
 });

@@ -419,7 +419,7 @@ export async function runOpenAlexJournalImport(options?: {
   let stage = "reading cursor";
   try {
     const limit = clampImportLimit(options?.limit);
-    const cursor = (await redis.get<string>(CURSOR_KEY)) ?? "*";
+    let cursor = (await redis.get<string>(CURSOR_KEY)) ?? "*";
     if (cursor === "done") {
       const doneAt = Number(await redis.get<string>(DONE_AT_KEY));
       if (Number.isFinite(doneAt) && Date.now() - doneAt < RESCAN_INTERVAL_MS) {
@@ -435,6 +435,7 @@ export async function runOpenAlexJournalImport(options?: {
         };
       }
       await redis.set(CURSOR_KEY, "*");
+      cursor = "*";
     }
     stage = "fetching OpenAlex page";
     const page = await fetchPage(cursor, limit);

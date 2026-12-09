@@ -93,6 +93,7 @@ export const EMBEDDING_TRIGGER_FIELDS = {
     "doajKeywords",
     "scopusSubjectAreas",
     "jcrDisciplines",
+    "wosCategories",
     "scimagoCategories",
     "scimagoAreas",
     "publisher",
@@ -185,6 +186,7 @@ export type JournalTextSource = {
   doajKeywords: string | null;
   scopusSubjectAreas: string[];
   jcrDisciplines: string[];
+  wosCategories: string[];
   scimagoCategories: string[];
   scimagoAreas: string[];
 };
@@ -317,6 +319,7 @@ export function buildJournalText(source: JournalTextSource): string {
     ["DOAJ keywords", source.doajKeywords, 400],
     ["Scopus subject areas", source.scopusSubjectAreas, 300],
     ["JCR disciplines", source.jcrDisciplines, 240],
+    ["Web of Science categories", source.wosCategories, 240],
     ["SCImago categories", source.scimagoCategories, 240],
     ["SCImago subject areas", source.scimagoAreas, 240],
     ["Publisher", source.publisher, 160],

@@ -17,4 +17,12 @@ describe("error boundary retry action", () => {
     expect(errorBoundary).not.toContain("dark:bg-white");
     expect(globalErrorBoundary).not.toContain("bg-white");
   });
+
+  it("offers a full reload and the Sentry digest when a retry cannot help", () => {
+    // Retrying re-renders the route; a deterministic server failure accepts the
+    // click and returns the same screen, which reads as a dead button.
+    expect(errorBoundary).toContain("Retrying re-renders this page");
+    expect(errorBoundary).toContain("window.location.reload()");
+    expect(errorBoundary).toContain("Reference {error.digest}");
+  });
 });

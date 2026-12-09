@@ -97,6 +97,7 @@ describe("journal finder matching", () => {
       jcrYear: 2026,
       jcrQuartile: "Q1",
       jcrDisciplines: ["MATHEMATICS"],
+      wosCategories: ["Mathematics"],
       sjrScore: 1.2,
       sjrYear: 2025,
       sjrQuartile: "Q1",
@@ -119,6 +120,7 @@ describe("journal finder matching", () => {
     expect(query).toContain('journal."isDeleted" = false');
     expect(query).toContain('journal."embedding" IS NOT NULL');
     expect(query).toContain('journal."jcrDisciplines"');
+    expect(query).toContain('journal."wosCategories"');
     expect(query).toContain('journal."scopusSubjectAreas"');
     expect(query).toContain('journal."doajKeywords"');
     expect(query).toContain("ORDER BY journal.");

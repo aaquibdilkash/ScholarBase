@@ -52,6 +52,30 @@ export default function Error({
         >
           {staleAction ? "Reload" : "Try again"}
         </button>
+
+        {/* A retry re-renders the same page, so a persistent failure — a missing
+            column, a bad deploy — accepts the click and shows this screen again.
+            Say so instead of leaving the button looking broken, and give the
+            reference Sentry recorded so a report can be matched to the event. */}
+        {staleAction ? null : (
+          <p className="mt-4 text-xs text-slate-500 dark:text-slate-400">
+            Retrying re-renders this page. If it keeps landing here,{" "}
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="font-semibold underline underline-offset-2 hover:text-slate-900 dark:hover:text-slate-200"
+            >
+              reload it
+            </button>
+            .
+          </p>
+        )}
+
+        {error.digest ? (
+          <p className="mt-3 font-mono text-[11px] text-slate-400 dark:text-slate-500">
+            Reference {error.digest}
+          </p>
+        ) : null}
       </section>
     </main>
   );

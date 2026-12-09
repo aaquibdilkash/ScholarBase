@@ -206,6 +206,7 @@ export async function loadEmbeddingSources(
           doajKeywords: true,
           scopusSubjectAreas: true,
           jcrDisciplines: true,
+          wosCategories: true,
           scimagoCategories: true,
           scimagoAreas: true,
         },

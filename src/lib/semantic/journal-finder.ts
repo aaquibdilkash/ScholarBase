@@ -29,6 +29,7 @@ export type JournalFinderMatch = {
   jcrYear: number | null;
   jcrQuartile: string;
   jcrDisciplines: string[];
+  wosCategories: string[];
   sjrScore: number | null;
   sjrYear: number | null;
   sjrQuartile: string;
@@ -81,6 +82,7 @@ export async function findJournalsForAbstract(
       journal."jcrYear",
       journal."jcrQuartile"::text AS "jcrQuartile",
       journal."jcrDisciplines",
+      journal."wosCategories",
       journal."sjrScore",
       journal."sjrYear",
       journal."sjrQuartile"::text AS "sjrQuartile",
@@ -101,6 +103,7 @@ export async function findJournalsForAbstract(
         OR NULLIF(BTRIM(journal."doajKeywords"), '') IS NOT NULL
         OR cardinality(journal."scopusSubjectAreas") > 0
         OR cardinality(journal."jcrDisciplines") > 0
+        OR cardinality(journal."wosCategories") > 0
         OR cardinality(journal."scimagoCategories") > 0
         OR cardinality(journal."scimagoAreas") > 0
       )
