@@ -66,6 +66,13 @@ const MIGRATION = (
       "prisma/migrations/20261209130000_journal_embedding_wos_categories/migration.sql",
     ),
     "utf8",
+  ) +
+  readFileSync(
+    join(
+      process.cwd(),
+      "prisma/migrations/20261210130000_journal_embedding_trigger_on_change/migration.sql",
+    ),
+    "utf8",
   )
 )
   // The original migrations are intentionally immutable; the forward migrations
@@ -89,7 +96,7 @@ const ENTITY_ENTRIES = Object.entries(EMBEDDING_TABLES) as Array<
 function triggerColumns(triggerName: string): string[] {
   const matches = [...MIGRATION.matchAll(
     new RegExp(
-      `CREATE TRIGGER "${triggerName}"\\s+BEFORE INSERT OR UPDATE OF\\s+([\\s\\S]*?)\\s+ON "public"\\."`,
+      `CREATE TRIGGER "${triggerName}"\\s+BEFORE (?:INSERT OR )?UPDATE OF\\s+([\\s\\S]*?)\\s+ON "public"\\."`,
       "g",
     ),
   )];
@@ -189,6 +196,33 @@ describe("semantic embedding migration", () => {
     }
   });
 
+  it("enqueues a journal re-embedding only when a watched column changes", () => {
+    const journalTrigger =
+      [...MIGRATION.matchAll(
+        /CREATE TRIGGER "Journal_embedding_enqueue_trg"([\s\S]*?)EXECUTE FUNCTION/g,
+      )].at(-1)?.[1] ?? "";
+
+    const guard = journalTrigger.split("WHEN (")[1];
+
+    // `UPDATE OF` fires on the SET list, not on changed values. Without this
+    // guard the importer's no-op refreshes queue the whole catalogue again.
+    expect(guard, "Journal trigger needs a WHEN change guard").toBeDefined();
+
+    const guarded = [...guard.matchAll(/OLD\."([^"]+)"/g)]
+      .map((match) => match[1])
+      .sort();
+
+    expect(guarded).toEqual(
+      [...EMBEDDING_TRIGGER_FIELDS.JOURNAL, "isDeleted"].sort(),
+    );
+  });
+
+  it("still enqueues newly inserted journals", () => {
+    expect(MIGRATION).toMatch(
+      /CREATE TRIGGER "Journal_embedding_insert_trg"\s+BEFORE INSERT ON "public"\."Journal"/,
+    );
+  });
+
   it("requeues active journals after the Journal Finder projection changes", () => {
     expect(MIGRATION).toContain(
       'SET "embedding" = NULL\nWHERE "isDeleted" = false',
@@ -198,13 +232,18 @@ describe("semantic embedding migration", () => {
     );
   });
 
-  it("creates exactly one trigger per entity table", () => {
+  it("creates one enqueue trigger per entity table plus the journal insert trigger", () => {
     const triggers = [...MIGRATION.matchAll(/CREATE TRIGGER "([^"]+)"/g)].map(
       (match) => match[1],
     );
 
+    // Journal splits insert from update: the update trigger needs a WHEN
+    // clause, and an INSERT trigger's condition cannot reference OLD.
     expect([...new Set(triggers)].sort()).toEqual(
-      ENTITY_ENTRIES.map(([, table]) => `${table}_embedding_enqueue_trg`).sort(),
+      [
+        ...ENTITY_ENTRIES.map(([, table]) => `${table}_embedding_enqueue_trg`),
+        "Journal_embedding_insert_trg",
+      ].sort(),
     );
   });
 });

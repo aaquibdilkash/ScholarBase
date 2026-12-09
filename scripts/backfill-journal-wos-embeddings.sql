@@ -17,7 +17,7 @@
 -- replaces them. The version bump coalesces with job rows queued by the
 -- trigger, and re-running the script is safe.
 
-\echo 'Enqueuing WoS-categorised journals (Journal)'
+-- Enqueuing WoS-categorised journals (Journal)
 INSERT INTO "public"."EmbeddingJob" AS job (
     "id",
     "entityType",

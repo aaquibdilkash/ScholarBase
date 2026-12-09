@@ -92,6 +92,12 @@ The request path never embeds:
    queued job. Account recovery (`isDeleted` back to `false`) re-enqueues.
 5. Triggers watch content columns only, not `updatedAt`. Vote/counter updates
    bump `updatedAt` and must not cause an embedding.
+6. `Journal` updates are guarded by a `WHEN` clause that compares the watched
+   columns, so a statement that rewrites them with unchanged values queues
+   nothing. Imports refresh `title`, `publisher` and `subjectArea` on every
+   scan tick; without the guard they would re-enqueue the whole catalogue and
+   hold the queue at a constant backlog. Inserts keep their own unconditional
+   trigger because an `INSERT` trigger's condition cannot reference `OLD`.
 
 `User` inserts are also enqueued. Signups without a name/handle/bio/interests
 produce no job because the trigger skips empty text.
