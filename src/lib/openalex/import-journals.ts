@@ -84,6 +84,10 @@ const SOURCE_DATA_SELECT = {
   scimagoOpenAccessDiamond: true,
   scimagoCategories: true,
   scimagoAreas: true,
+  wosIndexStatus: true,
+  wosDataVersion: true,
+  wosCategories: true,
+  wosIndexes: true,
 } as const;
 
 type OpenAlexTopic = {

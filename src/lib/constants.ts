@@ -30,7 +30,7 @@ export const MAX_POSITION_APPLY_LINK = 512;
 export const MAX_POSITION_DESCRIPTION = 2048;
 
 export const MAX_EVENT_TITLE = 128;
-export const MAX_EVENT_PUBLISHER = 64;
+export const MAX_EVENT_PUBLISHER = 128;
 export const MAX_EVENT_LOCATION = 128;
 export const MAX_EVENT_NOTIFICATION_LINK = 512;
 export const MAX_EVENT_APPLY_LINK = 512;
@@ -43,7 +43,7 @@ export const MAX_HELP_POST_MESSAGE = 256;
 export const MAX_JOURNAL_TITLE = 128;
 export const MAX_JOURNAL_ISSN = 16;
 export const MAX_JOURNAL_DESCRIPTION = 2048;
-export const MAX_JOURNAL_PUBLISHER = 64;
+export const MAX_JOURNAL_PUBLISHER = 128;
 export const MAX_JOURNAL_WEBSITE = 128;
 export const MAX_JOURNAL_SUBJECT_AREA = 64;
 

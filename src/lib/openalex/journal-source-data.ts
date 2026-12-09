@@ -63,6 +63,9 @@ export type JournalSourceData = {
   scimagoOpenAccessDiamond?: boolean;
   scimagoCategories?: string[];
   scimagoAreas?: string[];
+  wosIndexes?: Array<"SCIE" | "SSCI" | "AHCI" | "ESCI">;
+  wosCategories?: string[];
+  wosDataVersion?: string;
 };
 
 export type JournalSourceIndex = Map<string, JournalSourceData>;
@@ -73,6 +76,7 @@ const DATA_FILE_PATTERNS = {
   scopus: /^ext_list_.*\.xlsx$/i,
   scimago: /^scimagojr.*\.csv$/i,
   jcr: /^JCR_Journal_20\d{2}\.xlsx$/i,
+  wos: /^wos-core_masterlistJournals-.*\.csv$/i,
 } as const;
 
 function findSingleFile(
@@ -284,6 +288,19 @@ function addRecord(
         ]),
       ];
     }
+    if (patch.wosCategories) {
+      merged.wosCategories = [
+        ...new Set([
+          ...(current.wosCategories ?? []),
+          ...patch.wosCategories,
+        ]),
+      ];
+    }
+    if (patch.wosIndexes) {
+      merged.wosIndexes = [
+        ...new Set([...(current.wosIndexes ?? []), ...patch.wosIndexes]),
+      ];
+    }
     if (current.jcrQuartile && patch.jcrQuartile) {
       merged.jcrQuartile = bestJcrQuartile(
         current.jcrQuartile,
@@ -439,6 +456,63 @@ async function loadJcr(
           : {}),
         jcrYear: year,
         jcrSourceUrl: sourceUrl,
+      },
+    );
+  }
+}
+
+const WOS_INDEX_VALUES = ["SCIE", "SSCI", "AHCI", "ESCI"] as const;
+type WosIndexValue = (typeof WOS_INDEX_VALUES)[number];
+
+function wosIndexValues(value: string): WosIndexValue[] {
+  return splitValues(value.toUpperCase()).filter((token): token is WosIndexValue =>
+    (WOS_INDEX_VALUES as readonly string[]).includes(token),
+  );
+}
+
+async function loadWos(
+  filePath: string,
+  filename: string,
+  index: JournalSourceIndex,
+): Promise<void> {
+  const rows = readDelimitedRows(filePath, ",");
+  const header = await rows.next();
+  if (header.done) throw new Error("Web of Science CSV is empty");
+  const headers = headerColumnsFromValues(header.value);
+  const printIssnColumn = column(headers, "ISSN");
+  const onlineIssnColumn = column(headers, "eISSN");
+  const categoriesColumn = column(headers, "Web of Science Categories");
+  const indexesColumn = column(headers, "Web of Science Index");
+  if (!printIssnColumn || !onlineIssnColumn || !categoriesColumn) {
+    throw new Error("Web of Science CSV has an unexpected column layout");
+  }
+  const dataVersion = filename.match(/(\d{4}-\d{2})/)?.[1];
+
+  for await (const row of rows) {
+    const printIssn = firstValidIssn(rowText(row, printIssnColumn));
+    const electronicIssn = firstValidIssn(rowText(row, onlineIssnColumn));
+    const categories = [
+      ...new Set(
+        rowText(row, categoriesColumn)
+          .split("|")
+          .map((category) => category.trim())
+          .filter(Boolean),
+      ),
+    ];
+    const indexes = indexesColumn ? wosIndexValues(rowText(row, indexesColumn)) : [];
+
+    addRecord(
+      index,
+      [
+        ...issnIdentifiers(rowText(row, printIssnColumn)),
+        ...issnIdentifiers(rowText(row, onlineIssnColumn)),
+      ],
+      {
+        ...(printIssn ? { printIssn } : {}),
+        ...(electronicIssn ? { electronicIssn } : {}),
+        ...(categories.length > 0 ? { wosCategories: categories } : {}),
+        ...(indexes.length > 0 ? { wosIndexes: indexes } : {}),
+        ...(dataVersion ? { wosDataVersion: dataVersion } : {}),
       },
     );
   }
@@ -860,6 +934,7 @@ export function getJournalSourceIndex(): Promise<JournalSourceIndex> {
       const scopus = findSingleFile(files, DATA_FILE_PATTERNS.scopus, "Scopus");
       const scimago = findSingleFile(files, DATA_FILE_PATTERNS.scimago, "SCImago");
       const jcr = findSingleFile(files, DATA_FILE_PATTERNS.jcr, "JCR");
+      const wos = findSingleFile(files, DATA_FILE_PATTERNS.wos, "Web of Science");
       const index: JournalSourceIndex = new Map();
 
       await loadAbdc(join(dataDirectory, abdc), index);
@@ -867,6 +942,7 @@ export function getJournalSourceIndex(): Promise<JournalSourceIndex> {
       await loadScimago(join(dataDirectory, scimago), scimago, index);
       await loadScopus(join(dataDirectory, scopus), scopus, index);
       await loadJcr(join(dataDirectory, jcr), jcr, index);
+      await loadWos(join(dataDirectory, wos), wos, index);
 
       console.info("[journal-source-data] loaded ISSN records", {
         durationMs: Math.round(performance.now() - startedAt),
@@ -876,6 +952,7 @@ export function getJournalSourceIndex(): Promise<JournalSourceIndex> {
         scopus,
         scimago,
         jcr,
+        wos,
       });
       return index;
     };
@@ -904,7 +981,22 @@ export function findJournalSourceData(
     const previousJcrDisciplines = result.jcrDisciplines ?? [];
     const previousJcrCategoryQuartiles = result.jcrCategoryQuartiles ?? [];
     const previousJcrQuartile = result.jcrQuartile;
+    const previousWosCategories = result.wosCategories ?? [];
+    const previousWosIndexes = result.wosIndexes ?? [];
     Object.assign(result, candidate);
+    if (previousWosCategories.length || candidate.wosCategories?.length) {
+      result.wosCategories = [
+        ...new Set([
+          ...previousWosCategories,
+          ...(candidate.wosCategories ?? []),
+        ]),
+      ];
+    }
+    if (previousWosIndexes.length || candidate.wosIndexes?.length) {
+      result.wosIndexes = [
+        ...new Set([...previousWosIndexes, ...(candidate.wosIndexes ?? [])]),
+      ];
+    }
     if (previousJcrDisciplines.length || candidate.jcrDisciplines?.length) {
       result.jcrDisciplines = [
         ...new Set([

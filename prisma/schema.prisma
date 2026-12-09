@@ -2012,6 +2012,9 @@ model Journal {
   wosIndexStatus                JournalIndexStatus @default(UNKNOWN)
   wosCheckedAt                  DateTime?
   wosSourceUrl                  String?
+  wosIndexes                    WosIndex[]         @default([])
+  wosCategories                 String[]           @default([])
+  wosDataVersion                String?
 
   // ZERO-COMPUTE FIELDS
   totalVotes     Int                         @default(0)

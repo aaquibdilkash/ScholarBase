@@ -54,6 +54,10 @@ export type ExistingJournalSourceFields = {
   scimagoOpenAccessDiamond?: boolean | null;
   scimagoCategories?: string[];
   scimagoAreas?: string[];
+  wosIndexStatus?: string;
+  wosDataVersion?: string | null;
+  wosCategories?: string[];
+  wosIndexes?: string[];
 };
 
 type JournalSourcePatch = Pick<
@@ -117,7 +121,24 @@ type JournalSourcePatch = Pick<
   | "scimagoOpenAccessDiamond"
   | "scimagoCategories"
   | "scimagoAreas"
+  | "wosIndex"
+  | "wosIndexStatus"
+  | "wosCheckedAt"
+  | "wosSourceUrl"
+  | "wosIndexes"
+  | "wosCategories"
+  | "wosDataVersion"
 >;
+
+const WOS_INDEX_PRECEDENCE = ["SCIE", "SSCI", "AHCI", "ESCI"] as const;
+
+function primaryWosIndex(
+  indexes: NonNullable<JournalSourceData["wosIndexes"]>,
+): NonNullable<JournalSourcePatch["wosIndex"]> {
+  return (
+    WOS_INDEX_PRECEDENCE.find((index) => indexes.includes(index)) ?? "NONE"
+  );
+}
 
 export function journalSourceFieldPatch(
   sourceData: JournalSourceData,
@@ -383,6 +404,31 @@ export function journalSourceFieldPatch(
   }
   if (sourceData.scimagoAreas?.length && !existing?.scimagoAreas?.length) {
     patch.scimagoAreas = sourceData.scimagoAreas;
+  }
+  const wosCategories = sourceData.wosCategories?.length
+    ? sourceData.wosCategories
+    : undefined;
+  const wosIndexes = sourceData.wosIndexes?.length
+    ? sourceData.wosIndexes
+    : undefined;
+  if (wosCategories || wosIndexes) {
+    const alreadyVerified = existing?.wosIndexStatus === "VERIFIED";
+    const versionChanged =
+      Boolean(sourceData.wosDataVersion) &&
+      sourceData.wosDataVersion !== existing?.wosDataVersion;
+    if (!alreadyVerified || versionChanged) {
+      patch.wosIndexStatus = "VERIFIED";
+      patch.wosCheckedAt = checkedAt;
+      patch.wosSourceUrl = "https://mjl.clarivate.com/";
+      if (sourceData.wosDataVersion) {
+        patch.wosDataVersion = sourceData.wosDataVersion;
+      }
+      if (wosCategories) patch.wosCategories = wosCategories;
+      if (wosIndexes) {
+        patch.wosIndexes = wosIndexes;
+        patch.wosIndex = primaryWosIndex(wosIndexes);
+      }
+    }
   }
 
   return patch;

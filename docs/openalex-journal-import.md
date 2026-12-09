@@ -49,7 +49,7 @@ environment. The importer does not sign in, store a password, or create that
 account. If the email form is used, the server resolves the email to its user ID
 before writing.
 
-The five downloaded data files must be committed under `data/` before building
+The six downloaded data files must be committed under `data/` before building
 the Docker image. Next.js includes them in the standalone image for the
 OpenAlex import route. The current expected file patterns are:
 
@@ -59,6 +59,7 @@ data/doaj_journalcsv_*.csv
 data/ext_list_*.xlsx
 data/scimagojr*.csv
 data/JCR_Journal_2026.xlsx
+data/wos-core_masterlistJournals-*.csv
 ```
 
 The chosen 2026 JCR workbook should be the normalized Excel file named above.
@@ -73,7 +74,8 @@ spreadsheets on every cron call. Existing-journal backfills run in one bounded
 database transaction instead of one database round trip per journal.
 Replacing a source file requires a new deployment so each app process reloads
 the crosswalk. The source editions in the current data directory are ABDC 2025,
-DOAJ export dated 2026-11-04, Scopus October 2026, SCImago 2025, and JCR 2026.
+DOAJ export dated 2026-11-04, Scopus October 2026, SCImago 2025, JCR 2026, and a
+Web of Science Master Journal List snapshot dated 2024-03.
 Deploy pending Prisma migrations before enabling either task: the importer
 needs the source provenance and journal-information columns, and the About
 worker needs its partial index so it can quickly select journals still
@@ -81,7 +83,7 @@ awaiting a summary. The journal source metadata migration resets
 `sourceDataCheckedAt` for existing OpenAlex rows so the importer can populate
 the new fields in bounded batches (up to 100 rows per invocation). This
 backfill uses the already bundled files and does not issue extra requests to
-DOAJ, Scopus, ABDC, or SCImago.
+DOAJ, Scopus, ABDC, SCImago, or Clarivate.
 
 ## Coolify task
 
@@ -206,12 +208,20 @@ electronic ISSNs—not title alone:
   journal can have a different quartile across disciplines. Non-numeric JIF
   values (for example `<0.1`) are skipped rather than coerced. The separate
   manually curated Impact Factor field is preserved.
-- No WoS Master Journal List or Scopus CiteScore data is included. Web of
-  Science status and CiteScore remain unset.
+- Web of Science Master Journal List entries set the WoS index status to
+  `VERIFIED`, retain the subject categories and the snapshot version, and are
+  linked to the Clarivate Master Journal List. The snapshot in `data/` is a
+  merged Core Collection export without per-index files, so indices remain
+  empty and the primary WoS index stays `NONE` until the four per-index
+  downloads are merged with `scripts/merge-wos-lists.py`.
+- No Scopus CiteScore data is included. CiteScore remains unset.
 
 External metadata fills empty/default fields on new or previously imported
 OpenAlex records; it does not overwrite existing curated metrics, scope text,
-or index assessments. The source-data marker lets the regular importer advance
+or index assessments. Web of Science categories and index membership are the
+exception: they are refreshed when the bundled snapshot version changes, so
+promotions and delistings do not freeze at the first import. The source-data
+marker lets the regular importer advance
 through existing rows in bounded batches without rescanning the files or
 reapplying overrides. Source edition dates/years and source URLs are stored
 alongside the values. The journal detail page shows the imported practical

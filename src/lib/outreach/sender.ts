@@ -30,9 +30,9 @@ export type OutreachSendCandidate = {
 
 export type OutreachDeliveryResult =
   | {
-      success: true;
-      data: { id: string; status: string; emailSentAt: Date | null };
-    }
+    success: true;
+    data: { id: string; status: string; emailSentAt: Date | null };
+  }
   | { success: false; error: string };
 
 /**
@@ -167,10 +167,10 @@ const DOMAIN_TTL_SECONDS = 24 * 60 * 60;
  * invocation from sending. The daily/domain caps provide a second safety
  * layer, while eligible contacts are retried on later runs.
  */
-const DAILY_LIMIT = 20;
+const DAILY_LIMIT = 40;
 const SEND_PROBABILITY = 0.4;
 const WINDOW_START_UTC = 7;
-const WINDOW_END_UTC = 21;
+const WINDOW_END_UTC = 23;
 // A contact explicitly added by an admin is already intentional. The cron
 // cadence and caps provide pacing, so a hidden 24-hour delay should not leave
 // a visible PENDING contact unexplained.
@@ -527,7 +527,7 @@ export async function runOutreachCron(
 
       const variant =
         SCHOLAR_OUTREACH_VARIANTS[
-          (rotation - 1) % SCHOLAR_OUTREACH_VARIANTS.length
+        (rotation - 1) % SCHOLAR_OUTREACH_VARIANTS.length
         ] ?? SCHOLAR_OUTREACH_VARIANTS[0]!;
 
       lastContactId = candidate.id;

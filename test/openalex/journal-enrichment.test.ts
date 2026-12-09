@@ -4,6 +4,7 @@ import { journalSourceFieldPatch } from "@/lib/openalex/journal-enrichment";
 import {
   findJournalSourceData,
   getJournalSourceIndex,
+  type JournalSourceData,
   type JournalSourceIndex,
 } from "@/lib/openalex/journal-source-data";
 
@@ -41,6 +42,13 @@ describe("journal source enrichment", () => {
       scimagoCategories: expect.any(Array),
       scimagoAreas: expect.any(Array),
     });
+    expect(index.get("00280836")).toMatchObject({
+      printIssn: "0028-0836",
+      electronicIssn: "1476-4687",
+      wosCategories: ["Multidisciplinary Sciences"],
+      wosDataVersion: "2024-03",
+    });
+    expect(index.get("00280836")?.wosIndexes).toBeUndefined();
     expect(index.get("00079235")).toMatchObject({
       printIssn: "0007-9235",
       electronicIssn: "1542-4863",
@@ -104,7 +112,7 @@ describe("journal source enrichment", () => {
   });
 
   it("maps source metrics while preserving already curated journal values", () => {
-    const sourceData = {
+    const sourceData: JournalSourceData = {
       printIssn: "2049-3630",
       electronicIssn: "2049-3631",
       impactFactor: 4.1,
@@ -159,6 +167,9 @@ describe("journal source enrichment", () => {
       scimagoOpenAccessDiamond: false,
       scimagoCategories: ["Virology", "Infectious Diseases"],
       scimagoAreas: ["Medicine"],
+      wosIndexes: ["SSCI", "ESCI"],
+      wosCategories: ["Multidisciplinary Sciences"],
+      wosDataVersion: "2024-03",
     };
 
     expect(journalSourceFieldPatch(sourceData)).toMatchObject({
@@ -217,6 +228,13 @@ describe("journal source enrichment", () => {
       scimagoOpenAccessDiamond: false,
       scimagoCategories: ["Virology", "Infectious Diseases"],
       scimagoAreas: ["Medicine"],
+      wosIndexStatus: "VERIFIED",
+      wosIndexes: ["SSCI", "ESCI"],
+      wosIndex: "SSCI",
+      wosCategories: ["Multidisciplinary Sciences"],
+      wosDataVersion: "2024-03",
+      wosSourceUrl: "https://mjl.clarivate.com/",
+      wosCheckedAt: expect.any(Date),
     });
 
     expect(
@@ -246,6 +264,8 @@ describe("journal source enrichment", () => {
         scimagoHIndex: 120,
         scimagoOpenAccess: false,
         scimagoCategories: ["Curated category"],
+        wosIndexStatus: "VERIFIED",
+        wosDataVersion: "2024-03",
       }),
     ).not.toMatchObject({
       aboutSourceUrl: "https://journal.example/aims",
@@ -270,6 +290,8 @@ describe("journal source enrichment", () => {
       scimagoHIndex: 75,
       scimagoOpenAccess: true,
       scimagoCategories: ["Virology", "Infectious Diseases"],
+      wosIndex: "SSCI",
+      wosCategories: ["Multidisciplinary Sciences"],
     });
 
     expect(
@@ -288,5 +310,50 @@ describe("journal source enrichment", () => {
       sjrScore: 2.4,
       sjrYear: 2025,
     });
+  });
+
+  it("marks Web of Science membership and refreshes a newer snapshot", () => {
+    const sourceData: JournalSourceData = {
+      wosCategories: ["History"],
+      wosIndexes: ["ESCI"],
+      wosDataVersion: "2024-03",
+    };
+    const existing = {
+      openAlexDoajListed: false,
+      aboutSourceUrl: null,
+      subjectArea: null,
+      scopusIndexStatus: "UNKNOWN",
+      abdcIndexStatus: "UNKNOWN",
+      sjrScore: null,
+      sjrQuartile: "NONE",
+      sjrSourceUrl: null,
+    };
+
+    expect(journalSourceFieldPatch(sourceData)).toMatchObject({
+      wosIndexStatus: "VERIFIED",
+      wosIndex: "ESCI",
+      wosIndexes: ["ESCI"],
+      wosCategories: ["History"],
+      wosDataVersion: "2024-03",
+      wosSourceUrl: "https://mjl.clarivate.com/",
+      wosCheckedAt: expect.any(Date),
+    });
+    expect(
+      journalSourceFieldPatch({ wosIndexes: ["ESCI", "SCIE", "SSCI"] }),
+    ).toMatchObject({ wosIndex: "SCIE" });
+    expect(
+      journalSourceFieldPatch(sourceData, {
+        ...existing,
+        wosIndexStatus: "VERIFIED",
+        wosDataVersion: "2023-01",
+      }),
+    ).toMatchObject({ wosDataVersion: "2024-03", wosIndex: "ESCI" });
+    expect(
+      journalSourceFieldPatch(sourceData, {
+        ...existing,
+        wosIndexStatus: "VERIFIED",
+        wosDataVersion: "2024-03",
+      }),
+    ).not.toHaveProperty("wosIndexStatus");
   });
 });
