@@ -11,7 +11,8 @@ import {
   createManuscriptUploadUrlAction,
   type ManuscriptSubmitResult,
 } from "@/app/actions/manuscripts";
-import { InfoTooltip } from "@/components/ui/InfoTooltip";
+import { FieldLabel } from "@/components/ui/FieldLabel";
+import { CharacterCounter } from "@/components/ui/CharacterCounter";
 import { RorOrganizationPicker } from "@/components/workspace/RorOrganizationPicker";
 import {
   MAX_CO_AUTHORS,
@@ -189,20 +190,6 @@ function serializeCoAuthors(rows: readonly CoAuthorRow[]): string {
   );
 }
 
-function Counter({ value, max }: { value: number; max: number }) {
-  const over = value > max;
-  return (
-    <div
-      className={
-        over
-          ? "mt-1 text-xs text-red-600 dark:text-red-400"
-          : "mt-1 text-xs text-slate-500 dark:text-slate-400"
-      }
-    >
-      {value}/{max} characters
-    </div>
-  );
-}
 
 function CreditRolePicker({
   idPrefix,
@@ -253,23 +240,24 @@ function Field({
   id,
   label,
   tooltip,
+  optional = false,
   counter,
   children,
 }: {
   id: string;
   label: string;
   tooltip: string;
+  optional?: boolean;
   counter?: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
     <div>
-      <label htmlFor={id} className="sb-label inline-flex items-center gap-1.5">
+      <FieldLabel htmlFor={id} optional={optional} tip={tooltip}>
         {label}
-        <InfoTooltip message={tooltip} />
-      </label>
+      </FieldLabel>
       {children}
-      {counter ? <div className="mt-1">{counter}</div> : null}
+      {counter}
     </div>
   );
 }
@@ -581,7 +569,7 @@ export function ManuscriptSubmissionForm(props: ManuscriptSubmissionProps) {
           id="manuscript-title"
           label="Title"
           tooltip={`The full title of the ${noun}. It appears in the archive, the citation, and the PDF metadata.`}
-          counter={<Counter value={title.length} max={MAX_MANUSCRIPT_TITLE} />}
+          counter={<CharacterCounter value={title.length} max={MAX_MANUSCRIPT_TITLE} />}
         >
           <input
             id="manuscript-title"
@@ -598,7 +586,7 @@ export function ManuscriptSubmissionForm(props: ManuscriptSubmissionProps) {
           id="manuscript-abstract"
           label="Abstract"
           tooltip="A self-contained summary: question, method, results, conclusion. Reviewers are assigned against this text and it is shown on the public article page."
-          counter={<Counter value={abstractText.length} max={MAX_MANUSCRIPT_ABSTRACT} />}
+          counter={<CharacterCounter value={abstractText.length} max={MAX_MANUSCRIPT_ABSTRACT} />}
         >
           <textarea
             id="manuscript-abstract"
@@ -614,8 +602,9 @@ export function ManuscriptSubmissionForm(props: ManuscriptSubmissionProps) {
         <Field
           id="manuscript-keywords"
           label="Keywords"
+          optional
           tooltip="Comma-separated, up to 8. They feed reviewer matching and the article metadata; keep them specific to the paper."
-          counter={<Counter value={keywords.length} max={MAX_MANUSCRIPT_KEYWORDS} />}
+          counter={<CharacterCounter value={keywords.length} max={MAX_MANUSCRIPT_KEYWORDS} />}
         >
           <input
             id="manuscript-keywords"
@@ -631,8 +620,9 @@ export function ManuscriptSubmissionForm(props: ManuscriptSubmissionProps) {
         <Field
           id="manuscript-jel-codes"
           label="JEL classifications"
+          optional
           tooltip="Optional economics classifications used by RePEc and other scholarly indexes. Enter up to five standard codes, such as M12 or O33, separated by commas."
-          counter={<Counter value={jelCodes.length} max={MAX_MANUSCRIPT_JEL_CODES * (MAX_MANUSCRIPT_JEL_CODE_LENGTH + 1)} />}
+          counter={<CharacterCounter value={jelCodes.length} max={MAX_MANUSCRIPT_JEL_CODES * (MAX_MANUSCRIPT_JEL_CODE_LENGTH + 1)} />}
         >
           <input
             id="manuscript-jel-codes"
@@ -655,19 +645,19 @@ export function ManuscriptSubmissionForm(props: ManuscriptSubmissionProps) {
             State what applies to this work. Use “None” or “Not applicable” when appropriate; the accepted declarations appear with the published record.
           </p>
         </header>
-        <Field id="funding-statement" label="Funding" tooltip="List every funder and grant number, or state that no specific funding supported this work." counter={<Counter value={declarations.fundingStatement.length} max={MAX_MANUSCRIPT_DECLARATION} />}>
+        <Field id="funding-statement" optional label="Funding" tooltip="List every funder and grant number, or state that no specific funding supported this work." counter={<CharacterCounter value={declarations.fundingStatement.length} max={MAX_MANUSCRIPT_DECLARATION} />}>
           <textarea id="funding-statement" className="sb-textarea min-h-20" maxLength={MAX_MANUSCRIPT_DECLARATION} value={declarations.fundingStatement} onChange={(event) => setDeclarations((current) => ({ ...current, fundingStatement: event.target.value }))} placeholder="Example: This work received no specific funding." />
         </Field>
-        <Field id="data-availability-statement" label="Data and code availability" tooltip="Tell readers where the data, code, materials, or preregistration can be accessed, or why they cannot be shared." counter={<Counter value={declarations.dataAvailabilityStatement.length} max={MAX_MANUSCRIPT_DECLARATION} />}>
+        <Field id="data-availability-statement" optional label="Data and code availability" tooltip="Tell readers where the data, code, materials, or preregistration can be accessed, or why they cannot be shared." counter={<CharacterCounter value={declarations.dataAvailabilityStatement.length} max={MAX_MANUSCRIPT_DECLARATION} />}>
           <textarea id="data-availability-statement" className="sb-textarea min-h-20" maxLength={MAX_MANUSCRIPT_DECLARATION} value={declarations.dataAvailabilityStatement} onChange={(event) => setDeclarations((current) => ({ ...current, dataAvailabilityStatement: event.target.value }))} placeholder="Example: Data and analysis code are available at…" />
         </Field>
-        <Field id="ethics-statement" label="Ethics approval and consent" tooltip="Give the approving body and reference, consent details, or state why approval and consent were not required." counter={<Counter value={declarations.ethicsStatement.length} max={MAX_MANUSCRIPT_DECLARATION} />}>
+        <Field id="ethics-statement" optional label="Ethics approval and consent" tooltip="Give the approving body and reference, consent details, or state why approval and consent were not required." counter={<CharacterCounter value={declarations.ethicsStatement.length} max={MAX_MANUSCRIPT_DECLARATION} />}>
           <textarea id="ethics-statement" className="sb-textarea min-h-20" maxLength={MAX_MANUSCRIPT_DECLARATION} value={declarations.ethicsStatement} onChange={(event) => setDeclarations((current) => ({ ...current, ethicsStatement: event.target.value }))} placeholder="Example: Ethics approval was not required for this study." />
         </Field>
-        <Field id="competing-interests" label="Competing interests" tooltip="Disclose financial, personal, professional, or intellectual conflicts, or state that the authors have none." counter={<Counter value={declarations.competingInterests.length} max={MAX_MANUSCRIPT_DECLARATION} />}>
+        <Field id="competing-interests" optional label="Competing interests" tooltip="Disclose financial, personal, professional, or intellectual conflicts, or state that the authors have none." counter={<CharacterCounter value={declarations.competingInterests.length} max={MAX_MANUSCRIPT_DECLARATION} />}>
           <textarea id="competing-interests" className="sb-textarea min-h-20" maxLength={MAX_MANUSCRIPT_DECLARATION} value={declarations.competingInterests} onChange={(event) => setDeclarations((current) => ({ ...current, competingInterests: event.target.value }))} placeholder="Example: The authors declare no competing interests." />
         </Field>
-        <Field id="ai-use-statement" label="AI use" tooltip="Disclose generative AI or automated tools used in research, analysis, writing, editing, or image creation, or state that none were used." counter={<Counter value={declarations.aiUseStatement.length} max={MAX_MANUSCRIPT_DECLARATION} />}>
+        <Field id="ai-use-statement" optional label="AI use" tooltip="Disclose generative AI or automated tools used in research, analysis, writing, editing, or image creation, or state that none were used." counter={<CharacterCounter value={declarations.aiUseStatement.length} max={MAX_MANUSCRIPT_DECLARATION} />}>
           <textarea id="ai-use-statement" className="sb-textarea min-h-20" maxLength={MAX_MANUSCRIPT_DECLARATION} value={declarations.aiUseStatement} onChange={(event) => setDeclarations((current) => ({ ...current, aiUseStatement: event.target.value }))} placeholder="Example: No generative AI tools were used in preparing this manuscript." />
         </Field>
       </section> : null}
@@ -701,6 +691,7 @@ export function ManuscriptSubmissionForm(props: ManuscriptSubmissionProps) {
           <div className="mt-3">
             <RorOrganizationPicker
               idPrefix="corresponding-author-affiliation"
+              optional
               value={correspondingAffiliation}
               rorId={correspondingRorId}
               onChange={({ name, rorId }) => {
@@ -709,7 +700,7 @@ export function ManuscriptSubmissionForm(props: ManuscriptSubmissionProps) {
               }}
               disabled={busy}
             />
-            <Counter value={correspondingAffiliation.length} max={MAX_CO_AUTHOR_AFFILIATION} />
+            <CharacterCounter value={correspondingAffiliation.length} max={MAX_CO_AUTHOR_AFFILIATION} />
           </div>
           <CreditRolePicker
             idPrefix="corresponding-author-role"
@@ -752,13 +743,12 @@ export function ManuscriptSubmissionForm(props: ManuscriptSubmissionProps) {
 
                 <div className="mt-3 grid gap-3 sm:grid-cols-2">
                   <div>
-                    <label
+                    <FieldLabel
                       htmlFor={`coauthor-name-${row.key}`}
-                      className="sb-label inline-flex items-center gap-1.5"
+                      tip="The name exactly as it should appear in the published byline. Use initials if that is how the author publishes."
                     >
                       Name
-                      <InfoTooltip message="The name exactly as it should appear in the published byline. Use initials if that is how the author publishes." />
-                    </label>
+                    </FieldLabel>
                     <input
                       id={`coauthor-name-${row.key}`}
                       className="sb-input"
@@ -769,28 +759,29 @@ export function ManuscriptSubmissionForm(props: ManuscriptSubmissionProps) {
                       }
                       placeholder="Asha Rao"
                     />
-                    <Counter value={row.name.length} max={MAX_CO_AUTHOR_NAME} />
+                    <CharacterCounter value={row.name.length} max={MAX_CO_AUTHOR_NAME} />
                   </div>
 
                   <div>
                     <RorOrganizationPicker
                       idPrefix={`coauthor-affiliation-${row.key}`}
+                      optional
                       value={row.affiliation}
                       rorId={row.rorId}
                       onChange={({ name, rorId }) => updateCoAuthor(row.key, { affiliation: name, rorId })}
                       disabled={busy}
                     />
-                    <Counter value={row.affiliation.length} max={MAX_CO_AUTHOR_AFFILIATION} />
+                    <CharacterCounter value={row.affiliation.length} max={MAX_CO_AUTHOR_AFFILIATION} />
                   </div>
 
                   <div>
-                    <label
+                    <FieldLabel
                       htmlFor={`coauthor-orcid-${row.key}`}
-                      className="sb-label inline-flex items-center gap-1.5"
+                      optional
+                      tip="Persistent researcher identifier in the form 0000-0002-1825-0097. It links the byline to the author's ORCID record."
                     >
-                      ORCID iD (optional)
-                      <InfoTooltip message="Persistent researcher identifier in the form 0000-0002-1825-0097. It links the byline to the author's ORCID record." />
-                    </label>
+                      ORCID iD
+                    </FieldLabel>
                     <input
                       id={`coauthor-orcid-${row.key}`}
                       className="sb-input"
@@ -801,20 +792,20 @@ export function ManuscriptSubmissionForm(props: ManuscriptSubmissionProps) {
                       }
                       placeholder="0000-0002-1825-0097"
                     />
-                    <Counter
+                    <CharacterCounter
                       value={row.orcid.length}
                       max={MAX_CO_AUTHOR_ORCID}
                     />
                   </div>
 
                   <div>
-                    <label
+                    <FieldLabel
                       htmlFor={`coauthor-email-${row.key}`}
-                      className="sb-label inline-flex items-center gap-1.5"
+                      optional
+                      tip="Used only for editorial correspondence about this manuscript. It is never shown on the published article."
                     >
-                      Email (optional)
-                      <InfoTooltip message="Used only for editorial correspondence about this manuscript. It is never shown on the published article." />
-                    </label>
+                      Email
+                    </FieldLabel>
                     <input
                       id={`coauthor-email-${row.key}`}
                       className="sb-input"
@@ -826,7 +817,7 @@ export function ManuscriptSubmissionForm(props: ManuscriptSubmissionProps) {
                       }
                       placeholder="asha@example.edu"
                     />
-                    <Counter
+                    <CharacterCounter
                       value={row.email.length}
                       max={MAX_CO_AUTHOR_EMAIL}
                     />

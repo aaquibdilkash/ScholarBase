@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { forgotPassword, verifyRecoveryOtp } from "@/app/actions/auth";
 import { OtpInput } from "@/components/auth/OtpInput";
-import { InfoTooltip } from "@/components/ui/InfoTooltip";
+import { TextField } from "@/components/ui/TextField";
 import { SubmitBtn } from "@/components/ui/SubmitBtn";
 import { AUTH_EMAIL_TIP } from "@/constants/tooltips";
 import { MAX_AUTH_EMAIL } from "@/lib/constants";
@@ -102,26 +102,18 @@ export function ForgotPasswordForm({ callbackUrl }: { callbackUrl: string }) {
   return (
     <form onSubmit={handleSendCode} className="flex flex-col gap-4">
       <input type="hidden" name="callbackUrl" value={callbackUrl} />
-      <div>
-        <label className="sb-label inline-flex items-center gap-1.5" htmlFor="email-forgot">
-          Email
-          <InfoTooltip message={AUTH_EMAIL_TIP} />
-        </label>
-        <input
-          className="sb-input"
-          id="email-forgot"
-          name="email"
-          type="email"
-          placeholder="scholar@university.edu"
-          required
-          maxLength={MAX_AUTH_EMAIL}
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-        />
-        <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-          {email.length}/{MAX_AUTH_EMAIL} characters
-        </div>
-      </div>
+      <TextField
+        id="email-forgot"
+        name="email"
+        label="Email"
+        tip={AUTH_EMAIL_TIP}
+        type="email"
+        placeholder="scholar@university.edu"
+        required
+        maxLength={MAX_AUTH_EMAIL}
+        value={email}
+        onValueChange={setEmail}
+      />
       {error && (
         <p className="text-sm text-red-600" role="alert">{error}</p>
       )}

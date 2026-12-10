@@ -28,6 +28,8 @@ import { getRichTextLength } from "@/lib/html";
 import type { AdmissionWithAuthor } from "@/types/cards";
 import { ADMISSION_LEVELS } from "@/lib/admissions";
 import { InfoTooltip } from "@/components/ui/InfoTooltip";
+import { FieldLabel } from "@/components/ui/FieldLabel";
+import { TextField } from "@/components/ui/TextField";
 import {
   ADMISSION_UNIVERSITY_TIP,
   ADMISSION_DEPARTMENT_TIP,
@@ -132,67 +134,45 @@ export default function AdmissionForm({
       className="sb-surface-strong flex flex-col gap-5 p-4 sm:p-6 md:p-10"
     >
       <CautionNote />
-      <div>
-        <label className="sb-label inline-flex items-center gap-1.5">
-          University / Institute
-          <InfoTooltip message={ADMISSION_UNIVERSITY_TIP} />
-        </label>
-        <input
-          name="university"
-          placeholder="e.g., Jamia Millia Islamia"
-          className="sb-input"
-          required
-          maxLength={MAX_ADMISSION_UNIVERSITY}
-          value={draftFields.university}
-          onChange={(e) => updateDraftField("university", e.target.value)}
-        />
-        <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-          {draftFields.university.length}/{MAX_ADMISSION_UNIVERSITY} characters
-        </div>
-      </div>
+      <TextField
+        id="admission-university"
+        name="university"
+        label="University / Institute"
+        tip={ADMISSION_UNIVERSITY_TIP}
+        placeholder="e.g., Jamia Millia Islamia"
+        required
+        maxLength={MAX_ADMISSION_UNIVERSITY}
+        value={draftFields.university}
+        onValueChange={(value) => updateDraftField("university", value)}
+      />
 
-      <div>
-        <label className="sb-label inline-flex items-center gap-1.5">
-          Department / Faculty (Optional)
-          <InfoTooltip message={ADMISSION_DEPARTMENT_TIP} />
-        </label>
-        <input
-          name="department"
-          placeholder="e.g., Department of Management Studies or multiple departments"
-          className="sb-input"
-          maxLength={MAX_ADMISSION_DEPARTMENT}
-          value={draftFields.department}
-          onChange={(e) => updateDraftField("department", e.target.value)}
-        />
-        <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-          {draftFields.department.length}/{MAX_ADMISSION_DEPARTMENT} characters
-        </div>
-      </div>
+      <TextField
+        id="admission-department"
+        name="department"
+        label="Department / Faculty"
+        optional
+        tip={ADMISSION_DEPARTMENT_TIP}
+        placeholder="e.g., Department of Management Studies or multiple departments"
+        maxLength={MAX_ADMISSION_DEPARTMENT}
+        value={draftFields.department}
+        onValueChange={(value) => updateDraftField("department", value)}
+      />
 
-      <div>
-        <label className="sb-label inline-flex items-center gap-1.5">
-          Location of Institution (Optional)
-          <InfoTooltip message={ADMISSION_LOCATION_TIP} />
-        </label>
-        <input
-          name="location"
-          placeholder="e.g., New Delhi, India"
-          className="sb-input"
-          maxLength={MAX_ADMISSION_LOCATION}
-          value={draftFields.location}
-          onChange={(e) => updateDraftField("location", e.target.value)}
-        />
-        <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-          {draftFields.location.length}/{MAX_ADMISSION_LOCATION} characters
-        </div>
-      </div>
+      <TextField
+        id="admission-location"
+        name="location"
+        label="Location of Institution"
+        optional
+        tip={ADMISSION_LOCATION_TIP}
+        placeholder="e.g., New Delhi, India"
+        maxLength={MAX_ADMISSION_LOCATION}
+        value={draftFields.location}
+        onValueChange={(value) => updateDraftField("location", value)}
+      />
 
 
       <div>
-        <label className="sb-label inline-flex items-center gap-1.5">
-          Degree Level
-          <InfoTooltip message={ADMISSION_LEVEL_TIP} />
-        </label>
+        <FieldLabel tip={ADMISSION_LEVEL_TIP}>Degree Level</FieldLabel>
         <Select
           name="level"
           className="sb-input"
@@ -208,11 +188,11 @@ export default function AdmissionForm({
       </div>
 
       <div>
-        <label className="sb-label inline-flex items-center gap-1.5">
+        <FieldLabel htmlFor="admission-deadline" tip={ADMISSION_DEADLINE_TIP}>
           Last Date to Apply
-          <InfoTooltip message={ADMISSION_DEADLINE_TIP} />
-        </label>
+        </FieldLabel>
         <input
+          id="admission-deadline"
           type="date"
           name="deadline"
           className="sb-input"
@@ -241,10 +221,9 @@ export default function AdmissionForm({
       </label>
 
       <div>
-        <label className="sb-label inline-flex items-center gap-1.5">
-          Cover Image (Optional)
-          <InfoTooltip message="Main image shown on the admission list card and detail page header." />
-        </label>
+        <FieldLabel optional tip="Main image shown on the admission list card and detail page header.">
+          Cover Image
+        </FieldLabel>
         <ContentImageUploadField
           kind="admission-cover"
           value={draftFields.imageUrl}
@@ -254,10 +233,9 @@ export default function AdmissionForm({
       </div>
 
       <div>
-        <label className="sb-label inline-flex items-center gap-1.5">
+        <FieldLabel tip={ADMISSION_DESCRIPTION_TIP}>
           Seat Matrix / Eligibility Notes
-          <InfoTooltip message={ADMISSION_DESCRIPTION_TIP} />
-        </label>
+        </FieldLabel>
         <Editor
           value={draftFields.description}
           onChange={(data) => updateDraftField("description", data)}
@@ -270,46 +248,32 @@ export default function AdmissionForm({
         />
       </div>
 
-      <div>
-        <label className="sb-label inline-flex items-center gap-1.5">
-          Notification Circular URL
-          <InfoTooltip message={ADMISSION_NOTIFICATION_LINK_TIP} />
-        </label>
-        <input
-          type="url"
-          pattern="https?://.+"
-          name="notificationLink"
-          placeholder="https://university.edu/admission-notice.pdf"
-          className="sb-input"
-          required
-          maxLength={MAX_ADMISSION_NOTIFICATION_LINK}
-          value={draftFields.notificationLink}
-          onChange={(e) => updateDraftField("notificationLink", e.target.value)}
-        />
-        <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-          {draftFields.notificationLink.length}/{MAX_ADMISSION_NOTIFICATION_LINK} characters
-        </div>
-      </div>
+      <TextField
+        id="admission-notification-link"
+        name="notificationLink"
+        label="Notification Circular URL"
+        tip={ADMISSION_NOTIFICATION_LINK_TIP}
+        type="url"
+        pattern="https?://.+"
+        placeholder="https://university.edu/admission-notice.pdf"
+        required
+        maxLength={MAX_ADMISSION_NOTIFICATION_LINK}
+        value={draftFields.notificationLink}
+        onValueChange={(value) => updateDraftField("notificationLink", value)}
+      />
 
-      <div>
-        <label className="sb-label inline-flex items-center gap-1.5">
-          Application Portal URL / Email
-          <InfoTooltip message={ADMISSION_APPLY_LINK_TIP} />
-        </label>
-        <input
-          type="text"
-          name="applyLink"
-          placeholder="https://jmicoe.in or admissions@university.edu"
-          className="sb-input"
-          required
-          maxLength={MAX_ADMISSION_APPLY_LINK}
-          value={draftFields.applyLink}
-          onChange={(e) => updateDraftField("applyLink", e.target.value)}
-        />
-        <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-          {draftFields.applyLink.length}/{MAX_ADMISSION_APPLY_LINK} characters
-        </div>
-      </div>
+      <TextField
+        id="admission-apply-link"
+        name="applyLink"
+        label="Application Portal URL / Email"
+        tip={ADMISSION_APPLY_LINK_TIP}
+        type="text"
+        placeholder="https://jmicoe.in or admissions@university.edu"
+        required
+        maxLength={MAX_ADMISSION_APPLY_LINK}
+        value={draftFields.applyLink}
+        onValueChange={(value) => updateDraftField("applyLink", value)}
+      />
 
       <div className="mt-2 flex justify-end gap-3">
         <FormCancelButton />

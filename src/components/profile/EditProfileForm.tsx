@@ -25,7 +25,8 @@ import {
   MAX_PROFILE_INTEREST_LENGTH,
 } from "@/lib/constants";
 import { getRichTextLength } from "@/lib/html";
-import { InfoTooltip } from "@/components/ui/InfoTooltip";
+import { FieldLabel } from "@/components/ui/FieldLabel";
+import { TextField } from "@/components/ui/TextField";
 import {
   PROFILE_NAME_TIP,
   PROFILE_HANDLE_TIP,
@@ -204,41 +205,37 @@ export default function EditProfileForm({ user }: { user: UserData }) {
       )}
 
        <div>
-         <label className="sb-label !mb-1 inline-flex items-center gap-1.5">
-           Full Name
-           <InfoTooltip message={PROFILE_NAME_TIP} />
-         </label>
-        <input
-          name="name"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          required
-          className={`sb-input px-3 py-2 sm:px-3 sm:py-2 ${
-            isNameTooShort ? "border-red-500" : ""
-          }`}
-          placeholder="e.g. Dr. Jane Smith"
-          maxLength={MAX_PROFILE_NAME}
-        />
-        <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-          {name.length}/{MAX_PROFILE_NAME} characters
-          {isNameTooShort && (
-            <span className="text-red-500 ml-1">
-              (minimum {MIN_PROFILE_NAME})
-            </span>
-          )}
-        </div>
+         <TextField
+           id="name"
+           name="name"
+           label="Full Name"
+           tip={PROFILE_NAME_TIP}
+           maxLength={MAX_PROFILE_NAME}
+           placeholder="e.g. Dr. Jane Smith"
+           required
+           value={name}
+           onValueChange={setName}
+           className={`px-3 py-2 sm:px-3 sm:py-2 ${
+             isNameTooShort ? "border-red-500" : ""
+           }`}
+           error={
+             isNameTooShort
+               ? `Name must be at least ${MIN_PROFILE_NAME} characters.`
+               : undefined
+           }
+         />
       </div>
 
        <div>
-         <label className="sb-label !mb-1 inline-flex items-center gap-1.5">
+         <FieldLabel htmlFor="handle" optional tip={PROFILE_HANDLE_TIP}>
            Scholar Handle
-           <InfoTooltip message={PROFILE_HANDLE_TIP} />
-         </label>
+         </FieldLabel>
         <div className="relative">
           <span className="absolute left-2.5 top-1/2 -translate-y-1/2 font-medium text-slate-400">
             @
           </span>
           <input
+            id="handle"
             name="handle"
             value={handle}
             onChange={(e) => setHandle(e.target.value)}
@@ -285,10 +282,9 @@ export default function EditProfileForm({ user }: { user: UserData }) {
       </div>
 
        <div>
-         <label className="sb-label !mb-1 inline-flex items-center gap-1.5">
+         <FieldLabel optional tip={PROFILE_BIO_TIP}>
            Bio / About Me
-           <InfoTooltip message={PROFILE_BIO_TIP} />
-         </label>
+         </FieldLabel>
         <Editor
           maxLength={MAX_PROFILE_BIO}
           value={bio}
@@ -298,10 +294,9 @@ export default function EditProfileForm({ user }: { user: UserData }) {
       </div>
 
        <div>
-         <label className="sb-label !mb-1 inline-flex items-center gap-1.5">
+         <FieldLabel optional tip={PROFILE_INTERESTS_TIP}>
            Research Interests
-           <InfoTooltip message={PROFILE_INTERESTS_TIP} />
-         </label>
+         </FieldLabel>
         <KeywordChipsInput
           value={interests}
           onChange={(joined) => setInterests(joined)}
@@ -314,10 +309,9 @@ export default function EditProfileForm({ user }: { user: UserData }) {
       </div>
 
        <div className="border-t border-slate-200/70 pt-6 dark:border-slate-800">
-         <label className="sb-label !mb-1 inline-flex items-center gap-1.5">
+         <FieldLabel optional tip={PROFILE_AVATAR_TIP}>
            Avatar
-           <InfoTooltip message={PROFILE_AVATAR_TIP} />
-         </label>
+         </FieldLabel>
         <div className="mt-1">
           <ImageUploadField
             kind="avatar"
@@ -342,82 +336,62 @@ export default function EditProfileForm({ user }: { user: UserData }) {
           profile page.
         </p>
         <div className="space-y-4">
-           <div>
-             <label className="mb-1 block text-xs font-semibold text-slate-600 inline-flex items-center gap-1.5">
-               GitHub Profile URL
-               <InfoTooltip message={PROFILE_GITHUB_TIP} />
-             </label>
-            <input
-              name="githubUrl"
-              type="url"
-              pattern="https?://.+"
-              value={githubUrl}
-              onChange={(e) => setGithubUrl(e.target.value)}
-              className="sb-input px-3 py-2 sm:px-3 sm:py-2"
-              placeholder="https://github.com/janesmith"
-              maxLength={MAX_PROFILE_URL}
-            />
-            <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-              {githubUrl.length}/{MAX_PROFILE_URL} characters
-            </div>
-          </div>
-           <div>
-             <label className="mb-1 block text-xs font-semibold text-slate-600 inline-flex items-center gap-1.5">
-               ORCID Profile URL
-               <InfoTooltip message={PROFILE_ORCID_TIP} />
-             </label>
-            <input
-              name="orcidUrl"
-              type="url"
-              pattern="https?://.+"
-              value={orcidUrl}
-              onChange={(e) => setOrcidUrl(e.target.value)}
-              className="sb-input px-3 py-2 sm:px-3 sm:py-2"
-              placeholder="https://orcid.org/0000-0001-2345-6789"
-              maxLength={MAX_PROFILE_URL}
-            />
-            <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-              {orcidUrl.length}/{MAX_PROFILE_URL} characters
-            </div>
-          </div>
-           <div>
-             <label className="mb-1 block text-xs font-semibold text-slate-600 inline-flex items-center gap-1.5">
-               LinkedIn Profile URL
-               <InfoTooltip message={PROFILE_LINKEDIN_TIP} />
-             </label>
-            <input
-              name="linkedinUrl"
-              type="url"
-              pattern="https?://.+"
-              value={linkedinUrl}
-              onChange={(e) => setLinkedinUrl(e.target.value)}
-              className="sb-input px-3 py-2 sm:px-3 sm:py-2"
-              placeholder="https://www.linkedin.com/in/janesmith"
-              maxLength={MAX_PROFILE_URL}
-            />
-            <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-              {linkedinUrl.length}/{MAX_PROFILE_URL} characters
-            </div>
-          </div>
-           <div>
-             <label className="mb-1 block text-xs font-semibold text-slate-600 inline-flex items-center gap-1.5">
-               Google Scholar Profile URL
-               <InfoTooltip message={PROFILE_GOOGLE_SCHOLAR_TIP} />
-             </label>
-            <input
-              name="googleScholarUrl"
-              type="url"
-              pattern="https?://.+"
-              value={googleScholarUrl}
-              onChange={(e) => setGoogleScholarUrl(e.target.value)}
-              className="sb-input px-3 py-2 sm:px-3 sm:py-2"
-              placeholder="https://scholar.google.com/citations?user=..."
-              maxLength={MAX_PROFILE_URL}
-            />
-            <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-              {googleScholarUrl.length}/{MAX_PROFILE_URL} characters
-            </div>
-          </div>
+           <TextField
+             id="githubUrl"
+             name="githubUrl"
+             label="GitHub Profile URL"
+             optional
+             tip={PROFILE_GITHUB_TIP}
+             type="url"
+             pattern="https?://.+"
+             value={githubUrl}
+             onValueChange={setGithubUrl}
+             className="px-3 py-2 sm:px-3 sm:py-2"
+             placeholder="https://github.com/janesmith"
+             maxLength={MAX_PROFILE_URL}
+           />
+           <TextField
+             id="orcidUrl"
+             name="orcidUrl"
+             label="ORCID Profile URL"
+             optional
+             tip={PROFILE_ORCID_TIP}
+             type="url"
+             pattern="https?://.+"
+             value={orcidUrl}
+             onValueChange={setOrcidUrl}
+             className="px-3 py-2 sm:px-3 sm:py-2"
+             placeholder="https://orcid.org/0000-0001-2345-6789"
+             maxLength={MAX_PROFILE_URL}
+           />
+           <TextField
+             id="linkedinUrl"
+             name="linkedinUrl"
+             label="LinkedIn Profile URL"
+             optional
+             tip={PROFILE_LINKEDIN_TIP}
+             type="url"
+             pattern="https?://.+"
+             value={linkedinUrl}
+             onValueChange={setLinkedinUrl}
+             className="px-3 py-2 sm:px-3 sm:py-2"
+             placeholder="https://www.linkedin.com/in/janesmith"
+             maxLength={MAX_PROFILE_URL}
+           />
+           <TextField
+             id="googleScholarUrl"
+             name="googleScholarUrl"
+             label="Google Scholar Profile URL"
+             optional
+             tip={PROFILE_GOOGLE_SCHOLAR_TIP}
+             type="url"
+             pattern="https?://.+"
+             value={googleScholarUrl}
+             onValueChange={setGoogleScholarUrl}
+             className="px-3 py-2 sm:px-3 sm:py-2"
+             placeholder="https://scholar.google.com/citations?user=..."
+             maxLength={MAX_PROFILE_URL}
+           />
         </div>
       </div>
 

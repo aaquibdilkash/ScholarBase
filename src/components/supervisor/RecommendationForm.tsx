@@ -21,6 +21,7 @@ import type { RecommendationWithAuthor } from "@/types/cards";
 import { MAX_RECOMMENDATION_FEEDBACK } from "@/lib/constants";
 import { getRichTextLength } from "@/lib/html";
 import { InfoTooltip } from "@/components/ui/InfoTooltip";
+import { FieldLabel } from "@/components/ui/FieldLabel";
 import {
   RECOMMENDATION_RATING_TIP,
   RECOMMENDATION_TURNAROUND_TIP,
@@ -135,10 +136,9 @@ export default function RecommendationForm({
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-6">
       <div>
-        <label className="block text-sm font-semibold text-slate-700 mb-2 inline-flex items-center gap-1.5">
+        <FieldLabel tip={RECOMMENDATION_RATING_TIP}>
           Mentorship Rating
-          <InfoTooltip message={RECOMMENDATION_RATING_TIP} />
-        </label>
+        </FieldLabel>
         <Select
           name="rating"
           value={draftFields.rating}
@@ -156,10 +156,9 @@ export default function RecommendationForm({
 
       <div className="grid gap-4 md:grid-cols-2">
       <div>
-        <label className="block text-sm font-semibold text-slate-700 mb-2 inline-flex items-center gap-1.5">
+        <FieldLabel tip={RECOMMENDATION_TURNAROUND_TIP}>
           Feedback Turnaround Time (days)
-          <InfoTooltip message={RECOMMENDATION_TURNAROUND_TIP} />
-        </label>
+        </FieldLabel>
           <input
             type="number"
             name="turnaroundTimeDays"
@@ -176,10 +175,9 @@ export default function RecommendationForm({
         </div>
 
         <div>
-          <label className="block text-sm font-semibold text-slate-700 mb-2 inline-flex items-center gap-1.5">
+          <FieldLabel tip={RECOMMENDATION_RESPONSIVENESS_TIP}>
             Responsiveness (1-5)
-            <InfoTooltip message={RECOMMENDATION_RESPONSIVENESS_TIP} />
-          </label>
+          </FieldLabel>
           <Select
             name="responsivenessScore"
             value={draftFields.responsivenessScore}
@@ -198,10 +196,9 @@ export default function RecommendationForm({
         </div>
 
         <div className="md:col-span-2">
-          <label className="block text-sm font-semibold text-slate-700 mb-2 inline-flex items-center gap-1.5">
+          <FieldLabel tip={RECOMMENDATION_GUIDANCE_TIP}>
             Guidance Quality (1-5)
-            <InfoTooltip message={RECOMMENDATION_GUIDANCE_TIP} />
-          </label>
+          </FieldLabel>
           <Select
             name="guidanceScore"
             value={draftFields.guidanceScore}
@@ -219,10 +216,9 @@ export default function RecommendationForm({
       </div>
 
       <div>
-        <label className="block text-sm font-semibold text-slate-700 mb-2 inline-flex items-center gap-1.5">
+        <FieldLabel tip={RECOMMENDATION_FEEDBACK_TIP}>
           Your Feedback
-          <InfoTooltip message={RECOMMENDATION_FEEDBACK_TIP} />
-        </label>
+        </FieldLabel>
         <Editor
           maxLength={MAX_RECOMMENDATION_FEEDBACK}
           value={draftFields.feedback}

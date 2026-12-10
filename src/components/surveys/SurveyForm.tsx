@@ -40,6 +40,8 @@ import {
 import { getRichTextLength } from "@/lib/html";
 import { scrollToElementTop } from "@/lib/scroll";
 import { InfoTooltip } from "@/components/ui/InfoTooltip";
+import { FieldLabel } from "@/components/ui/FieldLabel";
+import { TextField } from "@/components/ui/TextField";
 import { ChevronDown, ChevronUp, Trash2 } from "lucide-react";
 import { ConfirmationModal } from "@/components/ui/ConfirmationModal";
 import {
@@ -574,31 +576,22 @@ export default function SurveyForm({
       <div className="space-y-5">
         <h2 className="text-lg font-semibold text-slate-900">Survey Details</h2>
 
-         <div>
-           <label className="mb-1 block text-sm font-semibold text-slate-700 inline-flex items-center gap-1.5">
-             Survey Title
-             <InfoTooltip message={SURVEY_TITLE_TIP} />
-           </label>
-          <input
-            type="text"
-            name="title"
-            value={title}
-            onChange={(e) => updateDraft("title", e.target.value)}
-            className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-            placeholder="Enter survey title"
-            required
-            maxLength={MAX_SURVEY_TITLE}
-          />
-          <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-            {title.length}/{MAX_SURVEY_TITLE} characters
-          </div>
-        </div>
+        <TextField
+          id="survey-title"
+          name="title"
+          label="Survey Title"
+          tip={SURVEY_TITLE_TIP}
+          maxLength={MAX_SURVEY_TITLE}
+          placeholder="Enter survey title"
+          required
+          value={title}
+          onValueChange={(value) => updateDraft("title", value)}
+        />
 
          <div>
-           <label className="mb-1 block text-sm font-semibold text-slate-700 inline-flex items-center gap-1.5">
+           <FieldLabel optional tip={SURVEY_DESCRIPTION_TIP}>
              Description
-             <InfoTooltip message={SURVEY_DESCRIPTION_TIP} />
-           </label>
+           </FieldLabel>
           <Editor
             maxLength={MAX_SURVEY_DESCRIPTION}
             value={description ?? ""}

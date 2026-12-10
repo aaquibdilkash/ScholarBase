@@ -21,7 +21,8 @@ import {
 } from "@/lib/constants";
 import { getRichTextLength } from "@/lib/html";
 import type { CourseWithAuthor } from "@/types/cards";
-import { InfoTooltip } from "@/components/ui/InfoTooltip";
+import { FieldLabel } from "@/components/ui/FieldLabel";
+import { TextField } from "@/components/ui/TextField";
 import {
   COURSE_CURRENCIES,
   COURSE_PRICING_OPTIONS,
@@ -161,65 +162,43 @@ export default function CourseForm({
       className="sb-surface-strong flex flex-col gap-5 p-4 sm:p-6 md:p-10"
     >
       <CautionNote />
-      <div>
-        <label className="sb-label inline-flex items-center gap-1.5">
-          Course Title
-          <InfoTooltip message={COURSE_TITLE_TIP} />
-        </label>
-        <input
-          name="title"
-          placeholder="e.g., Research Methodology for Beginners"
-          className="sb-input"
-          required
-          maxLength={MAX_COURSE_TITLE}
-          value={draftFields.title}
-          onChange={(e) => updateDraftField("title", e.target.value)}
-        />
-        <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-          {draftFields.title.length}/{MAX_COURSE_TITLE} characters
-        </div>
-      </div>
+      <TextField
+        id="course-title"
+        name="title"
+        label="Course Title"
+        tip={COURSE_TITLE_TIP}
+        placeholder="e.g., Research Methodology for Beginners"
+        required
+        maxLength={MAX_COURSE_TITLE}
+        value={draftFields.title}
+        onValueChange={(value) => updateDraftField("title", value)}
+      />
 
       <div className="grid gap-5 md:grid-cols-3">
+        <TextField
+          id="course-provider"
+          name="provider"
+          label="Provider"
+          optional
+          tip={COURSE_PROVIDER_TIP}
+          placeholder="YouTube, Udemy, Unacademy, university..."
+          maxLength={MAX_COURSE_PROVIDER}
+          value={draftFields.provider}
+          onValueChange={(value) => updateDraftField("provider", value)}
+        />
+        <TextField
+          id="course-instructor"
+          name="instructor"
+          label="Instructor"
+          optional
+          tip={COURSE_INSTRUCTOR_TIP}
+          placeholder="Instructor or channel name"
+          maxLength={MAX_COURSE_INSTRUCTOR}
+          value={draftFields.instructor}
+          onValueChange={(value) => updateDraftField("instructor", value)}
+        />
         <div>
-          <label className="sb-label inline-flex items-center gap-1.5">
-            Provider
-            <InfoTooltip message={COURSE_PROVIDER_TIP} />
-          </label>
-          <input
-            name="provider"
-            placeholder="YouTube, Udemy, Unacademy, university..."
-            className="sb-input"
-            maxLength={MAX_COURSE_PROVIDER}
-            value={draftFields.provider}
-            onChange={(e) => updateDraftField("provider", e.target.value)}
-          />
-          <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-            {draftFields.provider.length}/{MAX_COURSE_PROVIDER} characters
-          </div>
-        </div>
-        <div>
-          <label className="sb-label inline-flex items-center gap-1.5">
-            Instructor
-            <InfoTooltip message={COURSE_INSTRUCTOR_TIP} />
-          </label>
-          <input
-            name="instructor"
-            placeholder="Instructor or channel name"
-            className="sb-input"
-            maxLength={MAX_COURSE_INSTRUCTOR}
-            value={draftFields.instructor}
-            onChange={(e) => updateDraftField("instructor", e.target.value)}
-          />
-          <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-            {draftFields.instructor.length}/{MAX_COURSE_INSTRUCTOR} characters
-          </div>
-        </div>
-        <div>
-          <label className="sb-label inline-flex items-center gap-1.5">
-            Language
-            <InfoTooltip message={COURSE_LANGUAGE_TIP} />
-          </label>
+          <FieldLabel optional tip={COURSE_LANGUAGE_TIP}>Language</FieldLabel>
           <Select
             name="language"
             className="sb-input"
@@ -238,10 +217,7 @@ export default function CourseForm({
 
       <div className="grid gap-5 md:grid-cols-3">
         <div>
-          <label className="sb-label inline-flex items-center gap-1.5">
-            Format
-            <InfoTooltip message={COURSE_FORMAT_TIP} />
-          </label>
+          <FieldLabel optional tip={COURSE_FORMAT_TIP}>Format</FieldLabel>
           <Select
             name="format"
             className="sb-input"
@@ -258,10 +234,7 @@ export default function CourseForm({
           </Select>
         </div>
         <div>
-          <label className="sb-label inline-flex items-center gap-1.5">
-            Level
-            <InfoTooltip message={COURSE_LEVEL_TIP} />
-          </label>
+          <FieldLabel optional tip={COURSE_LEVEL_TIP}>Level</FieldLabel>
           <Select
             name="level"
             className="sb-input"
@@ -275,10 +248,7 @@ export default function CourseForm({
           </Select>
         </div>
         <div>
-          <label className="sb-label inline-flex items-center gap-1.5">
-            Duration
-            <InfoTooltip message={COURSE_DURATION_TIP} />
-          </label>
+          <FieldLabel optional tip={COURSE_DURATION_TIP}>Duration</FieldLabel>
           <div className="flex gap-2">
             <div className="min-w-0 flex-1">
               <input
@@ -322,10 +292,7 @@ export default function CourseForm({
 
       <div className="grid gap-5 md:grid-cols-3">
         <div>
-          <label className="sb-label inline-flex items-center gap-1.5">
-            Free or Paid
-            <InfoTooltip message={COURSE_PRICING_TIP} />
-          </label>
+          <FieldLabel tip={COURSE_PRICING_TIP}>Free or Paid</FieldLabel>
           <Select
             name="pricing"
             data-course-pricing
@@ -350,10 +317,7 @@ export default function CourseForm({
           )}
         </div>
         <div className="md:col-span-2">
-          <label className="sb-label inline-flex items-center gap-1.5">
-            Price
-            <InfoTooltip message={COURSE_PRICE_TIP} />
-          </label>
+          <FieldLabel optional tip={COURSE_PRICE_TIP}>Price</FieldLabel>
           <div className="flex gap-2">
             <div className="min-w-0 flex-1">
               <input
@@ -393,32 +357,24 @@ export default function CourseForm({
         </div>
       </div>
 
-      <div>
-        <label className="sb-label inline-flex items-center gap-1.5">
-          Course Link
-          <InfoTooltip message={COURSE_LINK_TIP} />
-        </label>
-        <input
-          name="link"
-          type="url"
-          pattern="https?://.+"
-          placeholder="https://..."
-          className="sb-input"
-          required
-          maxLength={MAX_COURSE_URL}
-          value={draftFields.link}
-          onChange={(e) => updateDraftField("link", e.target.value)}
-        />
-        <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-          {draftFields.link.length}/{MAX_COURSE_URL} characters
-        </div>
-      </div>
+      <TextField
+        id="course-link"
+        name="link"
+        type="url"
+        pattern="https?://.+"
+        label="Course Link"
+        tip={COURSE_LINK_TIP}
+        placeholder="https://..."
+        required
+        maxLength={MAX_COURSE_URL}
+        value={draftFields.link}
+        onValueChange={(value) => updateDraftField("link", value)}
+      />
 
       <div>
-        <label className="sb-label inline-flex items-center gap-1.5">
+        <FieldLabel tip={COURSE_DESCRIPTION_TIP}>
           Learning Outcomes and Instructor Notes
-          <InfoTooltip message={COURSE_DESCRIPTION_TIP} />
-        </label>
+        </FieldLabel>
         <Editor
           value={draftFields.description}
           onChange={(data) => updateDraftField("description", data)}

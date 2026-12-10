@@ -19,14 +19,7 @@ import {
   MAX_INSTITUTION_WEBSITE,
 } from "@/lib/constants";
 import { useToast } from "@/components/ui/Toast";
-
-function CharacterCount({ value, max }: { value: string; max: number }) {
-  return (
-    <p className="text-right text-xs text-slate-500 dark:text-slate-400" aria-live="polite">
-      {value.length}/{max}
-    </p>
-  );
-}
+import { TextField } from "@/components/ui/TextField";
 
 export function InstitutionDomainRequestForm({
   defaultEmail,
@@ -115,81 +108,61 @@ export function InstitutionDomainRequestForm({
       )}
 
       <div className="space-y-4">
-        <div className="space-y-1">
-          <label htmlFor="institutionEmail" className="sb-label">Institutional email *</label>
-          <input
-            id="institutionEmail"
-            className="sb-input"
-            name="institutionEmail"
-            type="email"
-            placeholder="you@institution.edu"
-            required
-            maxLength={MAX_INSTITUTION_REQUEST_EMAIL}
-            value={draft.email}
-            onChange={(event) => updateDraftField("email", event.target.value)}
-          />
-          <CharacterCount value={draft.email} max={MAX_INSTITUTION_REQUEST_EMAIL} />
-        </div>
-        <div className="space-y-1">
-          <label htmlFor="confirmationEmail" className="sb-label">Send approval confirmation to *</label>
-          <input
-            id="confirmationEmail"
-            className="sb-input"
-            name="confirmationEmail"
-            type="email"
-            placeholder="you@institution.edu"
-            required
-            maxLength={MAX_INSTITUTION_REQUEST_EMAIL}
-            value={draft.confirmationEmail}
-            onChange={(event) =>
-              updateDraftField("confirmationEmail", event.target.value)
-            }
-          />
-          <CharacterCount value={draft.confirmationEmail} max={MAX_INSTITUTION_REQUEST_EMAIL} />
-        </div>
-        <div className="space-y-1">
-          <label htmlFor="institutionName" className="sb-label">Institution or research lab name *</label>
-          <input
-            id="institutionName"
-            className="sb-input"
-            name="institutionName"
-            placeholder="Institution or research lab name"
-            required
-            maxLength={MAX_INSTITUTION_NAME}
-            value={draft.institutionName}
-            onChange={(event) =>
-              updateDraftField("institutionName", event.target.value)
-            }
-          />
-          <CharacterCount value={draft.institutionName} max={MAX_INSTITUTION_NAME} />
-        </div>
-        <div className="space-y-1">
-          <label htmlFor="institutionWebsite" className="sb-label">Institution website</label>
-          <input
-            id="institutionWebsite"
-            className="sb-input"
-            name="website"
-            type="url"
-            placeholder="https://institution.example"
-            maxLength={MAX_INSTITUTION_WEBSITE}
-            value={draft.website}
-            onChange={(event) => updateDraftField("website", event.target.value)}
-          />
-          <CharacterCount value={draft.website} max={MAX_INSTITUTION_WEBSITE} />
-        </div>
-        <div className="space-y-1">
-          <label htmlFor="institutionDetails" className="sb-label">Verification details</label>
-          <textarea
-            id="institutionDetails"
-            className="sb-input min-h-24 resize-y"
-            name="details"
-            placeholder="Optional details to help us verify the institution"
-            maxLength={MAX_INSTITUTION_REQUEST_DETAILS}
-            value={draft.details}
-            onChange={(event) => updateDraftField("details", event.target.value)}
-          />
-          <CharacterCount value={draft.details} max={MAX_INSTITUTION_REQUEST_DETAILS} />
-        </div>
+        <TextField
+          id="institutionEmail"
+          name="institutionEmail"
+          type="email"
+          label="Institutional email"
+          placeholder="you@institution.edu"
+          required
+          maxLength={MAX_INSTITUTION_REQUEST_EMAIL}
+          value={draft.email}
+          onValueChange={(value) => updateDraftField("email", value)}
+        />
+        <TextField
+          id="confirmationEmail"
+          name="confirmationEmail"
+          type="email"
+          label="Send approval confirmation to"
+          placeholder="you@institution.edu"
+          required
+          maxLength={MAX_INSTITUTION_REQUEST_EMAIL}
+          value={draft.confirmationEmail}
+          onValueChange={(value) => updateDraftField("confirmationEmail", value)}
+        />
+        <TextField
+          id="institutionName"
+          name="institutionName"
+          label="Institution or research lab name"
+          placeholder="Institution or research lab name"
+          required
+          maxLength={MAX_INSTITUTION_NAME}
+          value={draft.institutionName}
+          onValueChange={(value) => updateDraftField("institutionName", value)}
+        />
+        <TextField
+          id="institutionWebsite"
+          name="website"
+          type="url"
+          label="Institution website"
+          optional
+          placeholder="https://institution.example"
+          maxLength={MAX_INSTITUTION_WEBSITE}
+          value={draft.website}
+          onValueChange={(value) => updateDraftField("website", value)}
+        />
+        <TextField
+          id="institutionDetails"
+          name="details"
+          as="textarea"
+          label="Verification details"
+          optional
+          className="min-h-24 resize-y"
+          placeholder="Optional details to help us verify the institution"
+          maxLength={MAX_INSTITUTION_REQUEST_DETAILS}
+          value={draft.details}
+          onValueChange={(value) => updateDraftField("details", value)}
+        />
       </div>
 
       <TurnstileWidget

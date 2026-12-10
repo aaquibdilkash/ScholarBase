@@ -23,7 +23,8 @@ import {
 } from "@/lib/constants";
 import { getRichTextLength } from "@/lib/html";
 import { actionErrorMessage, friendlyActionError } from "@/lib/utils";
-import { InfoTooltip } from "@/components/ui/InfoTooltip";
+import { FieldLabel } from "@/components/ui/FieldLabel";
+import { TextField } from "@/components/ui/TextField";
 import {
   CONTRIBUTION_TITLE_TIP,
   CONTRIBUTION_PAYMENT_METHOD_TIP,
@@ -191,36 +192,27 @@ export default function ContributionForm({
         </div>
       )}
 
-      <div>
-        <label className="sb-label inline-flex items-center gap-1.5">
-          Title
-          <InfoTooltip message={CONTRIBUTION_TITLE_TIP} />
-        </label>
-        <input
-          name="title"
-          placeholder="e.g., Server Maintenance Contribution"
-          className="sb-input"
-          required
-          maxLength={MAX_CONTRIBUTION_TITLE}
-          value={draftFields.title}
-          onChange={(e) => updateDraftField("title", e.target.value)}
-        />
-        <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-          {draftFields.title.length}/{MAX_CONTRIBUTION_TITLE} characters
-        </div>
-      </div>
+      <TextField
+        id="contribution-title"
+        name="title"
+        label="Title"
+        tip={CONTRIBUTION_TITLE_TIP}
+        placeholder="e.g., Server Maintenance Contribution"
+        required
+        maxLength={MAX_CONTRIBUTION_TITLE}
+        value={draftFields.title}
+        onValueChange={(value) => updateDraftField("title", value)}
+      />
 
       {!isApprovedEdit && (
         <>
           <div>
-            <label className="sb-label inline-flex items-center gap-1.5">
+            <FieldLabel htmlFor="contribution-payment-method" optional tip={CONTRIBUTION_PAYMENT_METHOD_TIP}>
               Payment Method
-              <InfoTooltip message={CONTRIBUTION_PAYMENT_METHOD_TIP} />
-            </label>
+            </FieldLabel>
             <Select
               name="paymentMethod"
               className="sb-select"
-              required
               value={draftFields.paymentMethod}
               onChange={(e) =>
                 updateDraftField("paymentMethod", e.target.value)
@@ -236,11 +228,11 @@ export default function ContributionForm({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="sb-label inline-flex items-center gap-1.5">
-                Amount (₹, Optional)
-                <InfoTooltip message={CONTRIBUTION_AMOUNT_TIP} />
-              </label>
+              <FieldLabel htmlFor="contribution-amount" optional tip={CONTRIBUTION_AMOUNT_TIP}>
+                Amount (₹)
+              </FieldLabel>
               <input
+                id="contribution-amount"
                 type="number"
                 min="10"
                 max="100000"
@@ -256,31 +248,24 @@ export default function ContributionForm({
                 {draftFields.amount.length}/6
               </div>
             </div>
-            <div>
-              <label className="sb-label inline-flex items-center gap-1.5">
-                Transaction ID / UPI ID (Optional)
-                <InfoTooltip message={CONTRIBUTION_UPI_ID_TIP} />
-              </label>
-              <input
-                name="upiId"
-                placeholder="e.g., xyz@upi or TXN12345"
-                className="sb-input"
-                maxLength={MAX_CONTRIBUTION_UPI_ID}
-                value={draftFields.upiId}
-                onChange={(e) => updateDraftField("upiId", e.target.value)}
-              />
-              <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                {draftFields.upiId.length}/{MAX_CONTRIBUTION_UPI_ID} characters
-              </div>
-            </div>
+            <TextField
+              id="contribution-upi-id"
+              name="upiId"
+              label="Transaction ID / UPI ID"
+              optional
+              tip={CONTRIBUTION_UPI_ID_TIP}
+              placeholder="e.g., xyz@upi or TXN12345"
+              maxLength={MAX_CONTRIBUTION_UPI_ID}
+              value={draftFields.upiId}
+              onValueChange={(value) => updateDraftField("upiId", value)}
+            />
           </div>
 
           {/* Screenshot Upload */}
           <div>
-            <label className="sb-label inline-flex items-center gap-1.5">
-              Payment Screenshot (Optional)
-              <InfoTooltip message={CONTRIBUTION_SCREENSHOT_TIP} />
-            </label>
+            <FieldLabel optional tip={CONTRIBUTION_SCREENSHOT_TIP}>
+              Payment Screenshot
+            </FieldLabel>
             <div className="mt-1">
               <ImageUploadField
                 kind="contribution"
@@ -303,10 +288,7 @@ export default function ContributionForm({
       )}
 
       <div>
-        <label className="sb-label inline-flex items-center gap-1.5">
-          Message
-          <InfoTooltip message={CONTRIBUTION_MESSAGE_TIP} />
-        </label>
+        <FieldLabel tip={CONTRIBUTION_MESSAGE_TIP}>Message</FieldLabel>
         <Editor
           maxLength={MAX_CONTRIBUTION_MESSAGE}
           value={draftFields.message}

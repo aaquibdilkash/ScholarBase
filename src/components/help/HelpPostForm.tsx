@@ -21,7 +21,8 @@ import { getRichTextLength } from "@/lib/html";
 import { actionErrorMessage } from "@/lib/utils";
 import type { HelpPostWithAuthor } from "@/types/cards";
 import { upsertToList } from "@/utils/cacheMutation";
-import { InfoTooltip } from "@/components/ui/InfoTooltip";
+import { FieldLabel } from "@/components/ui/FieldLabel";
+import { TextField } from "@/components/ui/TextField";
 import {
   HELP_TITLE_TIP,
   HELP_CATEGORY_TIP,
@@ -125,31 +126,23 @@ export default function HelpPostForm({
     <form onSubmit={onSubmit} className="sb-surface-strong p-8 md:p-10">
       <CautionNote />
       <div className="flex flex-col gap-6">
-         <div>
-           <label className="sb-label inline-flex items-center gap-1.5">
-             Title
-             <InfoTooltip message={HELP_TITLE_TIP} />
-           </label>
-          <input
-            type="text"
-            name="title"
-            placeholder="Enter a descriptive title"
-            className="sb-input"
-            required
-            maxLength={MAX_HELP_POST_TITLE}
-            value={draftFields.title}
-            onChange={(e) => updateDraftField("title", e.target.value)}
-          />
-          <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-            {draftFields.title.length}/{MAX_HELP_POST_TITLE} characters
-          </div>
-        </div>
+         <TextField
+           id="help-title"
+           name="title"
+           label="Title"
+           tip={HELP_TITLE_TIP}
+           type="text"
+           placeholder="Enter a descriptive title"
+           required
+           maxLength={MAX_HELP_POST_TITLE}
+           value={draftFields.title}
+           onValueChange={(value) => updateDraftField("title", value)}
+         />
 
          <div>
-           <label className="sb-label inline-flex items-center gap-1.5">
+           <FieldLabel htmlFor="help-category" tip={HELP_CATEGORY_TIP}>
              Category
-             <InfoTooltip message={HELP_CATEGORY_TIP} />
-           </label>
+           </FieldLabel>
           <Select
             name="category"
             className="sb-select"
@@ -165,30 +158,22 @@ export default function HelpPostForm({
           </Select>
         </div>
 
-         <div>
-           <label className="sb-label inline-flex items-center gap-1.5">
-             Subject
-             <InfoTooltip message={HELP_SUBJECT_TIP} />
-           </label>
-          <input
-            name="subject"
-            placeholder="Short summary of your requirement..."
-            className="sb-input"
-            required
-            maxLength={MAX_HELP_POST_SUBJECT}
-            value={draftFields.subject}
-            onChange={(e) => updateDraftField("subject", e.target.value)}
-          />
-          <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-            {draftFields.subject.length}/{MAX_HELP_POST_SUBJECT} characters
-          </div>
-        </div>
+         <TextField
+           id="help-subject"
+           name="subject"
+           label="Subject"
+           tip={HELP_SUBJECT_TIP}
+           placeholder="Short summary of your requirement..."
+           required
+           maxLength={MAX_HELP_POST_SUBJECT}
+           value={draftFields.subject}
+           onValueChange={(value) => updateDraftField("subject", value)}
+         />
 
          <div>
-           <label className="sb-label inline-flex items-center gap-1.5">
-             Image (Optional)
-             <InfoTooltip message={HELP_IMAGE_TIP} />
-           </label>
+           <FieldLabel optional tip={HELP_IMAGE_TIP}>
+             Image
+           </FieldLabel>
            <ContentImageUploadField
              kind="help-cover"
              value={draftFields.imageUrl}
@@ -205,10 +190,7 @@ export default function HelpPostForm({
          </div>
 
          <div>
-           <label className="sb-label inline-flex items-center gap-1.5">
-             Message
-             <InfoTooltip message={HELP_MESSAGE_TIP} />
-           </label>
+           <FieldLabel tip={HELP_MESSAGE_TIP}>Message</FieldLabel>
            <Editor
              value={draftFields.message}
              onChange={(data) => updateDraftField("message", data)}

@@ -30,6 +30,8 @@ import {
 } from "@/constants/journal-metrics";
 import type { JournalWithAuthor } from "@/types/cards";
 import { InfoTooltip } from "@/components/ui/InfoTooltip";
+import { FieldLabel } from "@/components/ui/FieldLabel";
+import { TextField } from "@/components/ui/TextField";
 import {
   JOURNAL_TITLE_TIP,
   JOURNAL_ISSN_TIP,
@@ -157,104 +159,72 @@ export default function JournalForm({
       className="sb-surface-strong flex flex-col gap-5 p-4 sm:p-6 md:p-10"
     >
       <CautionNote />
-      <div>
-        <label className="sb-label inline-flex items-center gap-1.5">
-          Journal Name
-          <InfoTooltip message={JOURNAL_TITLE_TIP} />
-        </label>
-        <input
-          name="title"
-          placeholder="e.g., Journal of Financial Economics"
-          className="sb-input"
-          required
-          maxLength={MAX_JOURNAL_TITLE}
-          value={draftFields.title}
-          onChange={(e) => updateDraftField("title", e.target.value)}
-        />
-        <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-          {draftFields.title.length}/{MAX_JOURNAL_TITLE} characters
-        </div>
-      </div>
+      <TextField
+        id="journal-title"
+        name="title"
+        label="Journal Name"
+        tip={JOURNAL_TITLE_TIP}
+        maxLength={MAX_JOURNAL_TITLE}
+        placeholder="e.g., Journal of Financial Economics"
+        required
+        value={draftFields.title}
+        onValueChange={(value) => updateDraftField("title", value)}
+      />
 
-      <div>
-        <div className="flex items-center gap-1.5 mb-1">
-          <label className="sb-label">Subject Area</label>
-          <InfoTooltip message={JOURNAL_SUBJECT_AREA_TIP} />
-        </div>
-        <input
-          name="subjectArea"
-          placeholder="e.g., Financial Econometrics"
-          className="sb-input"
-          maxLength={MAX_JOURNAL_SUBJECT_AREA}
-          value={draftFields.subjectArea}
-          onChange={(e) => updateDraftField("subjectArea", e.target.value)}
-        />
-        <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-          {draftFields.subjectArea.length}/{MAX_JOURNAL_SUBJECT_AREA} characters
-        </div>
-      </div>
+      <TextField
+        id="journal-subject-area"
+        name="subjectArea"
+        label="Subject Area"
+        optional
+        tip={JOURNAL_SUBJECT_AREA_TIP}
+        maxLength={MAX_JOURNAL_SUBJECT_AREA}
+        placeholder="e.g., Financial Econometrics"
+        value={draftFields.subjectArea}
+        onValueChange={(value) => updateDraftField("subjectArea", value)}
+      />
 
-      <div>
-        <label className="sb-label inline-flex items-center gap-1.5">
-          ISSN-L
-          <InfoTooltip message={JOURNAL_ISSN_TIP} />
-        </label>
-        <input
-          name="issn"
-          placeholder="e.g., 0304-405X"
-          className="sb-input"
-          maxLength={MAX_JOURNAL_ISSN}
-          value={draftFields.issn}
-          onChange={(e) => updateDraftField("issn", e.target.value)}
-        />
-        <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-          {draftFields.issn.length}/{MAX_JOURNAL_ISSN} characters
-        </div>
-      </div>
+      <TextField
+        id="journal-issn"
+        name="issn"
+        label="ISSN-L"
+        optional
+        tip={JOURNAL_ISSN_TIP}
+        maxLength={MAX_JOURNAL_ISSN}
+        placeholder="e.g., 0304-405X"
+        value={draftFields.issn}
+        onValueChange={(value) => updateDraftField("issn", value)}
+      />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <div>
-          <label className="sb-label inline-flex items-center gap-1.5">
-            Print ISSN
-            <InfoTooltip message={JOURNAL_PRINT_ISSN_TIP} />
-          </label>
-          <input
-            name="printIssn"
-            placeholder="e.g., 0022-538X"
-            className="sb-input"
-            maxLength={MAX_JOURNAL_ISSN}
-            value={draftFields.printIssn}
-            onChange={(e) => updateDraftField("printIssn", e.target.value)}
-          />
-          <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-            {draftFields.printIssn.length}/{MAX_JOURNAL_ISSN} characters
-          </div>
-        </div>
-        <div>
-          <label className="sb-label inline-flex items-center gap-1.5">
-            Electronic ISSN
-            <InfoTooltip message={JOURNAL_ELECTRONIC_ISSN_TIP} />
-          </label>
-          <input
-            name="electronicIssn"
-            placeholder="e.g., 1098-5514"
-            className="sb-input"
-            maxLength={MAX_JOURNAL_ISSN}
-            value={draftFields.electronicIssn}
-            onChange={(e) => updateDraftField("electronicIssn", e.target.value)}
-          />
-          <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-            {draftFields.electronicIssn.length}/{MAX_JOURNAL_ISSN} characters
-          </div>
-        </div>
+        <TextField
+          id="journal-print-issn"
+          name="printIssn"
+          label="Print ISSN"
+          optional
+          tip={JOURNAL_PRINT_ISSN_TIP}
+          maxLength={MAX_JOURNAL_ISSN}
+          placeholder="e.g., 0022-538X"
+          value={draftFields.printIssn}
+          onValueChange={(value) => updateDraftField("printIssn", value)}
+        />
+        <TextField
+          id="journal-electronic-issn"
+          name="electronicIssn"
+          label="Electronic ISSN"
+          optional
+          tip={JOURNAL_ELECTRONIC_ISSN_TIP}
+          maxLength={MAX_JOURNAL_ISSN}
+          placeholder="e.g., 1098-5514"
+          value={draftFields.electronicIssn}
+          onValueChange={(value) => updateDraftField("electronicIssn", value)}
+        />
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
-          <label className="sb-label inline-flex items-center gap-1.5">
+          <FieldLabel optional tip={JOURNAL_WOS_INDEX_TIP}>
             WoS Index
-            <InfoTooltip message={JOURNAL_WOS_INDEX_TIP} />
-          </label>
+          </FieldLabel>
           <Select
             name="wosIndex"
             value={draftFields.wosIndex}
@@ -269,10 +239,9 @@ export default function JournalForm({
           </Select>
         </div>
         <div>
-          <label className="sb-label inline-flex items-center gap-1.5">
+          <FieldLabel optional tip={JOURNAL_WOS_QUARTILE_TIP}>
             WoS Quartile
-            <InfoTooltip message={JOURNAL_WOS_QUARTILE_TIP} />
-          </label>
+          </FieldLabel>
           <Select
             name="wosQuartile"
             value={draftFields.wosQuartile}
@@ -290,10 +259,9 @@ export default function JournalForm({
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
-          <label className="sb-label inline-flex items-center gap-1.5">
+          <FieldLabel optional tip={JOURNAL_SCOPUS_QUARTILE_TIP}>
             Scopus Quartile
-            <InfoTooltip message={JOURNAL_SCOPUS_QUARTILE_TIP} />
-          </label>
+          </FieldLabel>
           <Select
             name="scopusQuartile"
             value={draftFields.scopusQuartile}
@@ -308,10 +276,9 @@ export default function JournalForm({
           </Select>
         </div>
         <div>
-          <label className="sb-label inline-flex items-center gap-1.5">
+          <FieldLabel optional tip={JOURNAL_ABDC_RANKING_TIP}>
             ABDC Ranking
-            <InfoTooltip message={JOURNAL_ABDC_RANKING_TIP} />
-          </label>
+          </FieldLabel>
           <Select
             name="abdcRanking"
             value={draftFields.abdcRanking}
@@ -329,10 +296,9 @@ export default function JournalForm({
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
-          <label className="sb-label inline-flex items-center gap-1.5">
+          <FieldLabel optional tip={JOURNAL_SJR_QUARTILE_TIP}>
             SJR Quartile
-            <InfoTooltip message={JOURNAL_SJR_QUARTILE_TIP} />
-          </label>
+          </FieldLabel>
           <Select
             name="sjrQuartile"
             value={draftFields.sjrQuartile}
@@ -346,96 +312,62 @@ export default function JournalForm({
             ))}
           </Select>
         </div>
-        <div>
-          <label className="sb-label inline-flex items-center gap-1.5">
-            SJR Score
-            <InfoTooltip message={JOURNAL_SJR_SCORE_TIP} />
-          </label>
-          <input
-            name="sjrScore"
-            type="number"
-            min={METRIC_BOUNDS.sjrScore.min}
-            max={METRIC_BOUNDS.sjrScore.max}
-            step="0.001"
-            inputMode="decimal"
-            placeholder="e.g., 2.456"
-            className="sb-input"
-            value={draftFields.sjrScore}
-            onChange={(e) =>
-              updateDraftField(
-                "sjrScore",
-                e.target.value.slice(0, METRIC_BOUNDS.sjrScore.maxLength),
-              )
-            }
-          />
-          <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-            {draftFields.sjrScore.length}/{METRIC_BOUNDS.sjrScore.maxLength}{" "}
-            characters
-          </div>
-        </div>
-        <div>
-          <label className="sb-label inline-flex items-center gap-1.5">
-            CiteScore
-            <InfoTooltip message={JOURNAL_CITESCORE_TIP} />
-          </label>
-          <input
-            name="citeScore"
-            type="number"
-            min={METRIC_BOUNDS.citeScore.min}
-            max={METRIC_BOUNDS.citeScore.max}
-            step="0.1"
-            inputMode="decimal"
-            placeholder="e.g., 6.3"
-            className="sb-input"
-            value={draftFields.citeScore}
-            onChange={(e) =>
-              updateDraftField(
-                "citeScore",
-                e.target.value.slice(0, METRIC_BOUNDS.citeScore.maxLength),
-              )
-            }
-          />
-          <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-            {draftFields.citeScore.length}/{METRIC_BOUNDS.citeScore.maxLength}{" "}
-            characters
-          </div>
-        </div>
+        <TextField
+          id="journal-sjr-score"
+          name="sjrScore"
+          label="SJR Score"
+          optional
+          tip={JOURNAL_SJR_SCORE_TIP}
+          maxLength={METRIC_BOUNDS.sjrScore.maxLength}
+          type="number"
+          min={METRIC_BOUNDS.sjrScore.min}
+          max={METRIC_BOUNDS.sjrScore.max}
+          step="0.001"
+          inputMode="decimal"
+          placeholder="e.g., 2.456"
+          value={draftFields.sjrScore}
+          onValueChange={(value) => updateDraftField("sjrScore", value)}
+        />
+        <TextField
+          id="journal-citescore"
+          name="citeScore"
+          label="CiteScore"
+          optional
+          tip={JOURNAL_CITESCORE_TIP}
+          maxLength={METRIC_BOUNDS.citeScore.maxLength}
+          type="number"
+          min={METRIC_BOUNDS.citeScore.min}
+          max={METRIC_BOUNDS.citeScore.max}
+          step="0.1"
+          inputMode="decimal"
+          placeholder="e.g., 6.3"
+          value={draftFields.citeScore}
+          onValueChange={(value) => updateDraftField("citeScore", value)}
+        />
 
-        <div>
-          <label className="sb-label inline-flex items-center gap-1.5">
-            Impact Factor
-            <InfoTooltip message={JOURNAL_IMPACT_FACTOR_TIP} />
-          </label>
-          <input
-            name="impactFactor"
-            type="number"
-            min={METRIC_BOUNDS.impactFactor.min}
-            max={METRIC_BOUNDS.impactFactor.max}
-            step="0.001"
-            inputMode="decimal"
-            placeholder="e.g., 5.467"
-            className="sb-input"
-            value={draftFields.impactFactor}
-            onChange={(e) =>
-              updateDraftField(
-                "impactFactor",
-                e.target.value.slice(0, METRIC_BOUNDS.impactFactor.maxLength),
-              )
-            }
-          />
-          <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-            {draftFields.impactFactor.length}/
-            {METRIC_BOUNDS.impactFactor.maxLength} characters
-          </div>
-        </div>
+        <TextField
+          id="journal-impact-factor"
+          name="impactFactor"
+          label="Impact Factor"
+          optional
+          tip={JOURNAL_IMPACT_FACTOR_TIP}
+          maxLength={METRIC_BOUNDS.impactFactor.maxLength}
+          type="number"
+          min={METRIC_BOUNDS.impactFactor.min}
+          max={METRIC_BOUNDS.impactFactor.max}
+          step="0.001"
+          inputMode="decimal"
+          placeholder="e.g., 5.467"
+          value={draftFields.impactFactor}
+          onValueChange={(value) => updateDraftField("impactFactor", value)}
+        />
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
-          <div className="flex items-center gap-1.5 mb-1">
-            <label className="sb-label">Open Access Status</label>
-            <InfoTooltip message={JOURNAL_OPEN_ACCESS_TIP} />
-          </div>
+          <FieldLabel optional tip={JOURNAL_OPEN_ACCESS_TIP}>
+            Open Access Status
+          </FieldLabel>
           <Select
             name="openAccess"
             value={draftFields.openAccess}
@@ -450,10 +382,9 @@ export default function JournalForm({
           </Select>
         </div>
         <div>
-          <div className="flex items-center gap-1.5 mb-1">
-            <label className="sb-label">Frequency</label>
-            <InfoTooltip message={JOURNAL_FREQUENCY_TIP} />
-          </div>
+          <FieldLabel optional tip={JOURNAL_FREQUENCY_TIP}>
+            Frequency
+          </FieldLabel>
           <Select
             name="frequency"
             className="sb-select"
@@ -493,49 +424,36 @@ export default function JournalForm({
         </div>
       </div>
 
-      <div>
-        <label className="sb-label inline-flex items-center gap-1.5">
-          Publisher
-          <InfoTooltip message={JOURNAL_PUBLISHER_TIP} />
-        </label>
-        <input
-          name="publisher"
-          placeholder="e.g., Elsevier"
-          className="sb-input"
-          maxLength={MAX_JOURNAL_PUBLISHER}
-          value={draftFields.publisher}
-          onChange={(e) => updateDraftField("publisher", e.target.value)}
-        />
-        <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-          {draftFields.publisher.length}/{MAX_JOURNAL_PUBLISHER} characters
-        </div>
-      </div>
+      <TextField
+        id="journal-publisher"
+        name="publisher"
+        label="Publisher"
+        optional
+        tip={JOURNAL_PUBLISHER_TIP}
+        maxLength={MAX_JOURNAL_PUBLISHER}
+        placeholder="e.g., Elsevier"
+        value={draftFields.publisher}
+        onValueChange={(value) => updateDraftField("publisher", value)}
+      />
+
+      <TextField
+        id="journal-website"
+        name="website"
+        label="Website"
+        optional
+        tip={JOURNAL_WEBSITE_TIP}
+        maxLength={MAX_JOURNAL_WEBSITE}
+        type="url"
+        pattern="https?://.+"
+        placeholder="https://www.sciencedirect.com/journal/..."
+        value={draftFields.website}
+        onValueChange={(value) => updateDraftField("website", value)}
+      />
 
       <div>
-        <label className="sb-label inline-flex items-center gap-1.5">
-          Website
-          <InfoTooltip message={JOURNAL_WEBSITE_TIP} />
-        </label>
-        <input
-          name="website"
-          type="url"
-          pattern="https?://.+"
-          placeholder="https://www.sciencedirect.com/journal/..."
-          className="sb-input"
-          maxLength={MAX_JOURNAL_WEBSITE}
-          value={draftFields.website}
-          onChange={(e) => updateDraftField("website", e.target.value)}
-        />
-        <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-          {draftFields.website.length}/{MAX_JOURNAL_WEBSITE} characters
-        </div>
-      </div>
-
-      <div>
-        <label className="sb-label inline-flex items-center gap-1.5">
+        <FieldLabel optional tip={JOURNAL_ABOUT_TIP}>
           About
-          <InfoTooltip message={JOURNAL_ABOUT_TIP} />
-        </label>
+        </FieldLabel>
         <Editor
           value={draftFields.about}
           onChange={(data) => updateDraftField("about", data)}

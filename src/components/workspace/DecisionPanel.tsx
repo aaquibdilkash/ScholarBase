@@ -8,7 +8,7 @@ import {
   type ReviewActionResult,
 } from "@/app/actions/reviews";
 import { ActionResultMessage } from "@/components/workspace/ActionResultMessage";
-import { InfoTooltip } from "@/components/ui/InfoTooltip";
+import { TextField } from "@/components/ui/TextField";
 import { SubmitBtn } from "@/components/ui/SubmitBtn";
 import { MAX_DECISION_NOTE } from "@/lib/publishing/constants";
 import { MANUSCRIPT_STATUS_LABELS } from "@/lib/publishing/labels";
@@ -51,23 +51,18 @@ export function DecisionPanel({
       <input name="manuscriptId" type="hidden" value={manuscriptId} />
       {pending ? <input name="toStatus" type="hidden" value={pending} /> : null}
 
-      <label className="block">
-        <span className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300">
-          Decision letter
-          <InfoTooltip message="Shared with the author in their submission timeline. Required for a rejection, optional otherwise." />
-        </span>
-        <textarea
-          className="sb-input mt-1 min-h-24"
-          maxLength={MAX_DECISION_NOTE}
-          name="note"
-          onChange={(event) => setNote(event.target.value)}
-          placeholder="Summarise the decision and, for a revision, list the required changes."
-          value={note}
-        />
-        <span className="mt-1 block text-xs text-slate-500 dark:text-slate-400">
-          {note.length}/{MAX_DECISION_NOTE} characters
-        </span>
-      </label>
+      <TextField
+        as="textarea"
+        id="decision-note"
+        name="note"
+        label="Decision letter"
+        tip="Shared with the author in their submission timeline. Required for a rejection, optional otherwise."
+        maxLength={MAX_DECISION_NOTE}
+        className="mt-1 min-h-24"
+        onValueChange={setNote}
+        placeholder="Summarise the decision and, for a revision, list the required changes."
+        value={note}
+      />
 
       {pending ? (
         <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 dark:border-amber-500/30 dark:bg-amber-900/20">

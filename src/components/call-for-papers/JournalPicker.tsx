@@ -5,7 +5,7 @@ import { useState } from "react";
 import { BookPlus, Search, X } from "lucide-react";
 import { useJournalSearch } from "@/hooks/useJournalSearch";
 import { MIN_SEARCH_LENGTH } from "@/lib/search-guard";
-import { InfoTooltip } from "@/components/ui/InfoTooltip";
+import { FieldLabel } from "@/components/ui/FieldLabel";
 import { EVENT_JOURNAL_TIP } from "@/constants/tooltips";
 
 export function JournalPicker({
@@ -24,10 +24,9 @@ export function JournalPicker({
 
   return (
     <div>
-      <label htmlFor="call-for-paper-journal" className="sb-label inline-flex items-center gap-1.5">
-        Linked Journal (Optional)
-        <InfoTooltip message={EVENT_JOURNAL_TIP} />
-      </label>
+      <FieldLabel htmlFor="call-for-paper-journal" optional tip={EVENT_JOURNAL_TIP}>
+        Linked Journal
+      </FieldLabel>
       <div className="relative">
         <Search
           className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"

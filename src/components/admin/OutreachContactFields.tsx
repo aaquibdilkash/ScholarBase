@@ -1,6 +1,7 @@
 "use client";
 
-import { InfoTooltip } from "@/components/ui/InfoTooltip";
+import { CharacterCounter } from "@/components/ui/CharacterCounter";
+import { FieldLabel } from "@/components/ui/FieldLabel";
 import {
   MAX_OUTREACH_EMAIL,
   MAX_OUTREACH_INSTITUTION,
@@ -40,29 +41,6 @@ export const EMPTY_OUTREACH_FIELDS: OutreachContactFieldValues = {
 export const outreachInputClassName =
   "w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100";
 
-const labelClassName =
-  "block text-xs font-semibold text-slate-700 dark:text-slate-300";
-
-function FieldLabel({ children, tip }: { children: string; tip: string }) {
-  return (
-    <label className={`${labelClassName} inline-flex items-center gap-1.5`}>
-      {children}
-      <InfoTooltip message={tip} />
-    </label>
-  );
-}
-
-function CharacterCount({ value, max }: { value: string; max: number }) {
-  return (
-    <div
-      className="mt-1 text-xs text-slate-500 dark:text-slate-400"
-      aria-live="polite"
-    >
-      {value.length}/{max} characters
-    </div>
-  );
-}
-
 export function OutreachContactFields({
   values,
   onChange,
@@ -77,7 +55,7 @@ export function OutreachContactFields({
   return (
     <>
       <div className="space-y-2">
-        <FieldLabel tip={OUTREACH_NAME_TIP}>Name</FieldLabel>
+        <FieldLabel optional tip={OUTREACH_NAME_TIP}>Name</FieldLabel>
         <input
           type="text"
           value={values.name}
@@ -88,7 +66,7 @@ export function OutreachContactFields({
           disabled={disabled}
           autoFocus={autoFocusName}
         />
-        <CharacterCount value={values.name} max={MAX_OUTREACH_NAME} />
+        <CharacterCounter value={values.name.length} max={MAX_OUTREACH_NAME} />
       </div>
 
       <div className="space-y-2">
@@ -103,12 +81,12 @@ export function OutreachContactFields({
           disabled={disabled}
           required
         />
-        <CharacterCount value={values.email} max={MAX_OUTREACH_EMAIL} />
+        <CharacterCounter value={values.email.length} max={MAX_OUTREACH_EMAIL} />
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-2">
-          <FieldLabel tip={OUTREACH_INSTITUTION_TIP}>Institution</FieldLabel>
+          <FieldLabel optional tip={OUTREACH_INSTITUTION_TIP}>Institution</FieldLabel>
           <input
             type="text"
             value={values.institution}
@@ -118,13 +96,13 @@ export function OutreachContactFields({
             className={outreachInputClassName}
             disabled={disabled}
           />
-          <CharacterCount
-            value={values.institution}
+          <CharacterCounter
+            value={values.institution.length}
             max={MAX_OUTREACH_INSTITUTION}
           />
         </div>
         <div className="space-y-2">
-          <FieldLabel tip={OUTREACH_ROLE_TIP}>Role</FieldLabel>
+          <FieldLabel optional tip={OUTREACH_ROLE_TIP}>Role</FieldLabel>
           <input
             type="text"
             value={values.role}
@@ -134,12 +112,12 @@ export function OutreachContactFields({
             className={outreachInputClassName}
             disabled={disabled}
           />
-          <CharacterCount value={values.role} max={MAX_OUTREACH_ROLE} />
+          <CharacterCounter value={values.role.length} max={MAX_OUTREACH_ROLE} />
         </div>
       </div>
 
       <div className="space-y-2">
-        <FieldLabel tip={OUTREACH_SOURCE_TIP}>Source</FieldLabel>
+        <FieldLabel optional tip={OUTREACH_SOURCE_TIP}>Source</FieldLabel>
         <input
           type="text"
           value={values.source}
@@ -149,11 +127,11 @@ export function OutreachContactFields({
           className={outreachInputClassName}
           disabled={disabled}
         />
-        <CharacterCount value={values.source} max={MAX_OUTREACH_SOURCE} />
+        <CharacterCounter value={values.source.length} max={MAX_OUTREACH_SOURCE} />
       </div>
 
       <div className="space-y-2">
-        <FieldLabel tip={OUTREACH_NOTES_TIP}>Notes</FieldLabel>
+        <FieldLabel optional tip={OUTREACH_NOTES_TIP}>Notes</FieldLabel>
         <textarea
           value={values.notes}
           onChange={(e) => onChange("notes", e.target.value)}
@@ -163,7 +141,7 @@ export function OutreachContactFields({
           className={`${outreachInputClassName} resize-y leading-6`}
           disabled={disabled}
         />
-        <CharacterCount value={values.notes} max={MAX_OUTREACH_NOTES} />
+        <CharacterCounter value={values.notes.length} max={MAX_OUTREACH_NOTES} />
       </div>
     </>
   );

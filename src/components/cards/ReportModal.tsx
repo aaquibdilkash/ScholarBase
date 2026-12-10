@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Loader2 } from "lucide-react";
+import { FieldLabel } from "@/components/ui/FieldLabel";
 import { useToast } from "@/components/ui/Toast";
 import { friendlyActionError } from "@/lib/utils";
 import { useAuthModal } from "@/components/interactions/AuthModal";
@@ -187,12 +188,9 @@ export function ReportModal({
           </fieldset>
 
           <div className="flex flex-col gap-1">
-            <label
-              htmlFor="report-details"
-              className="text-sm font-semibold text-slate-700 dark:text-slate-300"
-            >
+            <FieldLabel htmlFor="report-details" optional>
               Additional details
-            </label>
+            </FieldLabel>
             <textarea
               id="report-details"
               value={details}

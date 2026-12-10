@@ -23,7 +23,8 @@ import {
 import { getRichTextLength } from "@/lib/html";
 import type { CallForPaperWithAuthor } from "@/types/cards";
 import { JournalPicker } from "./JournalPicker";
-import { InfoTooltip } from "@/components/ui/InfoTooltip";
+import { FieldLabel } from "@/components/ui/FieldLabel";
+import { TextField } from "@/components/ui/TextField";
 import { ContentImageUploadField } from "@/components/upload/ContentImageUploadField";
 import {
   EVENT_TITLE_TIP,
@@ -134,29 +135,22 @@ export default function CallForPaperForm({
       className="sb-surface-strong flex flex-col gap-5 p-4 sm:p-6 md:p-10"
     >
       <CautionNote />
-      <div>
-        <label className="sb-label inline-flex items-center gap-1.5">
-          Call for Papers Title
-          <InfoTooltip message={EVENT_TITLE_TIP} />
-        </label>
-<input
-            name="title"
-            placeholder="e.g., Annual Conference on Financial Econometrics"
-            className="sb-input"
-            required
-            maxLength={MAX_EVENT_TITLE}
-            value={draftFields.title}
-            onChange={(e) => updateDraftField("title", e.target.value)}
-          />
-          <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-            {draftFields.title.length}/{MAX_EVENT_TITLE} characters
-          </div>
-        </div>
+      <TextField
+        id="call-for-paper-title"
+        name="title"
+        label="Call for Papers Title"
+        tip={EVENT_TITLE_TIP}
+        placeholder="e.g., Annual Conference on Financial Econometrics"
+        required
+        maxLength={MAX_EVENT_TITLE}
+        value={draftFields.title}
+        onValueChange={(value) => updateDraftField("title", value)}
+      />
 
-        <div>
-          <label className="sb-label">Call Type</label>
-          <Select
-            name="category"
+      <div>
+        <FieldLabel htmlFor="call-for-paper-category">Call Type</FieldLabel>
+        <Select
+          name="category"
             className="sb-input"
             value={draftFields.category}
             onChange={(e) => updateDraftField("category", e.target.value)}
@@ -170,23 +164,17 @@ export default function CallForPaperForm({
         </div>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div>
-            <label className="sb-label inline-flex items-center gap-1.5">
-              Publisher (Optional)
-              <InfoTooltip message={EVENT_PUBLISHER_TIP} />
-            </label>
-            <input
-              name="publisher"
-              className="sb-input"
-              placeholder="e.g., Elsevier, Springer, Routledge"
-              maxLength={MAX_EVENT_PUBLISHER}
-              value={draftFields.publisher}
-              onChange={(e) => updateDraftField("publisher", e.target.value)}
-            />
-            <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-              {draftFields.publisher.length}/{MAX_EVENT_PUBLISHER} characters
-            </div>
-          </div>
+          <TextField
+            id="call-for-paper-publisher"
+            name="publisher"
+            label="Publisher"
+            optional
+            tip={EVENT_PUBLISHER_TIP}
+            placeholder="e.g., Elsevier, Springer, Routledge"
+            maxLength={MAX_EVENT_PUBLISHER}
+            value={draftFields.publisher}
+            onValueChange={(value) => updateDraftField("publisher", value)}
+          />
           <JournalPicker
             journal={draftFields.journal}
             journalId={draftFields.journalId}
@@ -197,11 +185,11 @@ export default function CallForPaperForm({
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label className="sb-label inline-flex items-center gap-1.5">
-              Event / Publication Date (Optional)
-              <InfoTooltip message={EVENT_DATE_TIP} />
-            </label>
+            <FieldLabel htmlFor="call-for-paper-event-date" optional tip={EVENT_DATE_TIP}>
+              Event / Publication Date
+            </FieldLabel>
             <input
+              id="call-for-paper-event-date"
               type="date"
               name="eventDate"
               className="sb-input"
@@ -210,31 +198,25 @@ export default function CallForPaperForm({
               onChange={(e) => updateDraftField("eventDate", e.target.value)}
             />
           </div>
-          <div>
-            <label className="sb-label inline-flex items-center gap-1.5">
-              Location (Optional)
-              <InfoTooltip message={EVENT_LOCATION_TIP} />
-            </label>
-            <input
-              name="location"
-              placeholder="e.g., New Delhi, India or Virtual"
-              className="sb-input"
-              maxLength={MAX_EVENT_LOCATION}
-              value={draftFields.location}
-              onChange={(e) => updateDraftField("location", e.target.value)}
-            />
-            <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-              {draftFields.location.length}/{MAX_EVENT_LOCATION} characters
-            </div>
-          </div>
+          <TextField
+            id="call-for-paper-location"
+            name="location"
+            label="Location"
+            optional
+            tip={EVENT_LOCATION_TIP}
+            placeholder="e.g., New Delhi, India or Virtual"
+            maxLength={MAX_EVENT_LOCATION}
+            value={draftFields.location}
+            onValueChange={(value) => updateDraftField("location", value)}
+          />
         </div>
 
         <div>
-          <label className="sb-label inline-flex items-center gap-1.5">
-            Submission Deadline (Optional)
-            <InfoTooltip message={EVENT_DEADLINE_TIP} />
-          </label>
+          <FieldLabel htmlFor="call-for-paper-deadline" optional tip={EVENT_DEADLINE_TIP}>
+            Submission Deadline
+          </FieldLabel>
           <input
+            id="call-for-paper-deadline"
             type="date"
             name="deadline"
             className="sb-input"
@@ -245,10 +227,9 @@ export default function CallForPaperForm({
         </div>
 
         <div>
-          <label className="sb-label inline-flex items-center gap-1.5">
-            Cover Image (Optional)
-            <InfoTooltip message="Main image shown on the call for papers list card and detail page header." />
-          </label>
+          <FieldLabel optional tip="Main image shown on the call for papers list card and detail page header.">
+            Cover Image
+          </FieldLabel>
           <ContentImageUploadField
             kind="cfp-cover"
             value={draftFields.imageUrl}
@@ -258,10 +239,9 @@ export default function CallForPaperForm({
         </div>
 
         <div>
-          <label className="sb-label inline-flex items-center gap-1.5">
+          <FieldLabel tip={EVENT_DESCRIPTION_TIP}>
             Scope, Themes, or Submission Guidelines
-            <InfoTooltip message={EVENT_DESCRIPTION_TIP} />
-          </label>
+          </FieldLabel>
           <Editor
             value={draftFields.description}
             onChange={(data) => updateDraftField("description", data)}
@@ -274,46 +254,32 @@ export default function CallForPaperForm({
           />
         </div>
 
-      <div>
-        <label className="sb-label inline-flex items-center gap-1.5">
-          Official Call URL
-          <InfoTooltip message={EVENT_NOTIFICATION_LINK_TIP} />
-        </label>
-<input
-            type="url"
-            pattern="https?://.+"
-            name="notificationLink"
-            placeholder="https://university.edu/brochure.pdf"
-            className="sb-input"
-            required
-            maxLength={MAX_EVENT_NOTIFICATION_LINK}
-            value={draftFields.notificationLink}
-            onChange={(e) => updateDraftField("notificationLink", e.target.value)}
-          />
-          <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-            {draftFields.notificationLink.length}/{MAX_EVENT_NOTIFICATION_LINK} characters
-          </div>
-        </div>
+      <TextField
+        id="call-for-paper-notification-link"
+        name="notificationLink"
+        label="Official Call URL"
+        tip={EVENT_NOTIFICATION_LINK_TIP}
+        type="url"
+        pattern="https?://.+"
+        placeholder="https://university.edu/brochure.pdf"
+        required
+        maxLength={MAX_EVENT_NOTIFICATION_LINK}
+        value={draftFields.notificationLink}
+        onValueChange={(value) => updateDraftField("notificationLink", value)}
+      />
 
-        <div>
-          <label className="sb-label inline-flex items-center gap-1.5">
-            Submission Link / Email
-            <InfoTooltip message={EVENT_APPLY_LINK_TIP} />
-          </label>
-          <input
-            type="text"
-            name="applyLink"
-            placeholder="https://easychair.org/cfp/... or chair@conf.org"
-            className="sb-input"
-            required
-            maxLength={MAX_EVENT_APPLY_LINK}
-            value={draftFields.applyLink}
-            onChange={(e) => updateDraftField("applyLink", e.target.value)}
-          />
-          <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-            {draftFields.applyLink.length}/{MAX_EVENT_APPLY_LINK} characters
-          </div>
-        </div>
+      <TextField
+        id="call-for-paper-apply-link"
+        name="applyLink"
+        label="Submission Link / Email"
+        tip={EVENT_APPLY_LINK_TIP}
+        type="text"
+        placeholder="https://easychair.org/cfp/... or chair@conf.org"
+        required
+        maxLength={MAX_EVENT_APPLY_LINK}
+        value={draftFields.applyLink}
+        onValueChange={(value) => updateDraftField("applyLink", value)}
+      />
 
       <div className="mt-2 flex justify-end gap-3">
         <FormCancelButton />

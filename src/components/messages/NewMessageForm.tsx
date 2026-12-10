@@ -13,7 +13,8 @@ import { FormCancelButton } from "@/components/ui/FormCancelButton";
 import { useFormSubmit } from "@/hooks/useFormSubmit";
 import { useScholarSearch } from "@/hooks/useScholarSearch";
 import { MAX_MESSAGE_BODY } from "@/lib/constants";
-import { InfoTooltip } from "@/components/ui/InfoTooltip";
+import { FieldLabel } from "@/components/ui/FieldLabel";
+import { TextField } from "@/components/ui/TextField";
 import { UserAvatar } from "@/components/ui/UserAvatar";
 import { MESSAGE_BODY_TIP, MESSAGE_SEARCH_TIP } from "@/constants/tooltips";
 
@@ -175,10 +176,9 @@ export function NewMessageForm({
       {/* ⚡ Matches SupervisorForm: a plain wrapper so the label sits flush against
           the input. The `space-y-2` this replaced added gap the other forms lack. */}
       <div>
-        <label className="sb-label inline-flex items-center gap-1.5" htmlFor="recipientId">
+        <FieldLabel htmlFor="recipientId" tip={MESSAGE_SEARCH_TIP}>
           Recipient
-          <InfoTooltip message={MESSAGE_SEARCH_TIP} />
-        </label>
+        </FieldLabel>
         {selectedRecipient ? (
           <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50/50 p-3 dark:border-slate-700 dark:bg-slate-800/50">
             <div className="h-10 w-10 shrink-0 overflow-hidden rounded-full bg-slate-950 dark:bg-slate-800">
@@ -242,25 +242,19 @@ export function NewMessageForm({
           </div>
         )}
       </div>
-      <div>
-        <label className="sb-label inline-flex items-center gap-1.5" htmlFor="body">
-          Message
-          <InfoTooltip message={MESSAGE_BODY_TIP} />
-        </label>
-        <textarea
-          id="body"
-          name="body"
-          className="sb-textarea min-h-40"
-          placeholder="Introduce yourself and explain the collaboration idea."
-          required
-          maxLength={MAX_MESSAGE_BODY}
-          value={body}
-          onChange={(e) => setBody(e.target.value)}
-        />
-        <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-          {body.length}/{MAX_MESSAGE_BODY} characters
-        </div>
-      </div>
+      <TextField
+        id="body"
+        name="body"
+        as="textarea"
+        label="Message"
+        tip={MESSAGE_BODY_TIP}
+        className="min-h-40"
+        placeholder="Introduce yourself and explain the collaboration idea."
+        required
+        maxLength={MAX_MESSAGE_BODY}
+        value={body}
+        onValueChange={setBody}
+      />
       {/* ⚡ Matches SupervisorForm: actions sit below a top border rule rather than
           floating after a bare `mt-2`. */}
       <div className="flex justify-end gap-3 border-t border-slate-100 pt-4 dark:border-slate-800">

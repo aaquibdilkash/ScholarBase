@@ -29,7 +29,8 @@ import {
 } from "@/lib/constants";
 import { getRichTextLength } from "@/lib/html";
 import type { PublicationWithAuthor } from "@/types/cards";
-import { InfoTooltip } from "@/components/ui/InfoTooltip";
+import { FieldLabel } from "@/components/ui/FieldLabel";
+import { TextField } from "@/components/ui/TextField";
 import { PublicationLinkedPeopleFields } from "@/components/publications/PublicationLinkedPeopleFields";
 import { KeywordChipsInput } from "@/components/publications/KeywordChipsInput";
 import {
@@ -193,24 +194,17 @@ export default function PublicationForm({
     >
       <CautionNote />
       {/* Title */}
-      <div>
-        <label className="sb-label inline-flex items-center gap-1.5">
-          Publication Title *
-          <InfoTooltip message={PUBLICATION_TITLE_TIP} />
-        </label>
-        <input
-          name="title"
-          placeholder="e.g., A Novel Approach to Natural Language Processing"
-          className="sb-input"
-          required
-          maxLength={MAX_PUBLICATION_TITLE}
-          value={draftFields.title}
-          onChange={(e) => updateDraftField("title", e.target.value)}
-        />
-        <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-          {draftFields.title.length}/{MAX_PUBLICATION_TITLE} characters
-        </div>
-      </div>
+      <TextField
+        id="publication-title"
+        name="title"
+        label="Publication Title"
+        tip={PUBLICATION_TITLE_TIP}
+        maxLength={MAX_PUBLICATION_TITLE}
+        placeholder="e.g., A Novel Approach to Natural Language Processing"
+        required
+        value={draftFields.title}
+        onValueChange={(value) => updateDraftField("title", value)}
+      />
 
       <div>
         <PublicationLinkedPeopleFields
@@ -235,10 +229,7 @@ export default function PublicationForm({
       {/* Publication Type & Year */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
-          <label className="sb-label inline-flex items-center gap-1.5">
-            Publication Type *
-            <InfoTooltip message={PUBLICATION_TYPE_TIP} />
-          </label>
+          <FieldLabel tip={PUBLICATION_TYPE_TIP}>Publication Type</FieldLabel>
           <Select
             name="publicationType"
             className="sb-select"
@@ -256,10 +247,7 @@ export default function PublicationForm({
           </Select>
         </div>
         <div>
-          <label className="sb-label inline-flex items-center gap-1.5">
-            Year
-            <InfoTooltip message={PUBLICATION_YEAR_TIP} />
-          </label>
+          <FieldLabel optional tip={PUBLICATION_YEAR_TIP}>Year</FieldLabel>
           <Select
             name="year"
             className="sb-select"
@@ -279,30 +267,22 @@ export default function PublicationForm({
       </div>
 
       {/* Publisher */}
-      <div>
-        <label htmlFor="publication-publisher" className="sb-label inline-flex items-center gap-1.5">
-          Publisher
-          <InfoTooltip message={PUBLICATION_PUBLISHER_TIP} />
-        </label>
-        <input
-          id="publication-publisher"
-          name="publisher"
-          placeholder="e.g., Elsevier, Springer Nature"
-          className="sb-input"
-          maxLength={MAX_PUBLICATION_PUBLISHER}
-          value={draftFields.publisher}
-          onChange={(e) => updateDraftField("publisher", e.target.value)}
-        />
-        <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">{draftFields.publisher.length}/{MAX_PUBLICATION_PUBLISHER} characters</div>
-      </div>
+      <TextField
+        id="publication-publisher"
+        name="publisher"
+        label="Publisher"
+        optional
+        tip={PUBLICATION_PUBLISHER_TIP}
+        maxLength={MAX_PUBLICATION_PUBLISHER}
+        placeholder="e.g., Elsevier, Springer Nature"
+        value={draftFields.publisher}
+        onValueChange={(value) => updateDraftField("publisher", value)}
+      />
 
       {/* Volume, Issue, Pages */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div>
-          <label className="sb-label inline-flex items-center gap-1.5">
-            Volume
-            <InfoTooltip message={PUBLICATION_VOLUME_TIP} />
-          </label>
+          <FieldLabel optional tip={PUBLICATION_VOLUME_TIP}>Volume</FieldLabel>
           <input
             name="volume"
             placeholder="e.g., 42"
@@ -318,10 +298,7 @@ export default function PublicationForm({
 
         </div>
         <div>
-          <label className="sb-label inline-flex items-center gap-1.5">
-            Issue
-            <InfoTooltip message={PUBLICATION_ISSUE_TIP} />
-          </label>
+          <FieldLabel optional tip={PUBLICATION_ISSUE_TIP}>Issue</FieldLabel>
           <input
             name="issue"
             placeholder="e.g., 3"
@@ -335,88 +312,63 @@ export default function PublicationForm({
             {draftFields.issue.length}/{MAX_PUBLICATION_ISSUE} characters
           </div>
         </div>
-        <div>
-          <label className="sb-label inline-flex items-center gap-1.5">
-            Pages
-            <InfoTooltip message={PUBLICATION_PAGES_TIP} />
-          </label>
-          <input
-            name="pages"
-            placeholder="e.g., 123-145"
-            className="sb-input"
-            maxLength={MAX_PUBLICATION_PAGES}
-            value={draftFields.pages}
-            onChange={(e) => updateDraftField("pages", e.target.value)}
-          />
-          <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-            {draftFields.pages.length}/{MAX_PUBLICATION_PAGES} characters
-          </div>
-        </div>
+        <TextField
+          id="publication-pages"
+          name="pages"
+          label="Pages"
+          optional
+          tip={PUBLICATION_PAGES_TIP}
+          maxLength={MAX_PUBLICATION_PAGES}
+          placeholder="e.g., 123-145"
+          value={draftFields.pages}
+          onValueChange={(value) => updateDraftField("pages", value)}
+        />
       </div>
 
       {/* DOI & ISBN */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div>
-          <label className="sb-label inline-flex items-center gap-1.5">
-            DOI
-            <InfoTooltip message={PUBLICATION_DOI_TIP} />
-          </label>
-          <input
-            name="doi"
-            placeholder="e.g., 10.1000/xyz123"
-            className="sb-input"
-            maxLength={MAX_PUBLICATION_DOI}
-            value={draftFields.doi}
-            onChange={(e) => updateDraftField("doi", e.target.value)}
-          />
-          <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-            {draftFields.doi.length}/{MAX_PUBLICATION_DOI} characters
-          </div>
-        </div>
-        <div>
-          <label className="sb-label inline-flex items-center gap-1.5">
-            ISBN
-            <InfoTooltip message={PUBLICATION_ISBN_TIP} />
-          </label>
-          <input
-            name="isbn"
-            placeholder="e.g., 978-0-123-45678-9"
-            className="sb-input"
-            maxLength={MAX_PUBLICATION_ISBN}
-            value={draftFields.isbn}
-            onChange={(e) => updateDraftField("isbn", e.target.value)}
-          />
-          <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-            {draftFields.isbn.length}/{MAX_PUBLICATION_ISBN} characters
-          </div>
-        </div>
+        <TextField
+          id="publication-doi"
+          name="doi"
+          label="DOI"
+          optional
+          tip={PUBLICATION_DOI_TIP}
+          maxLength={MAX_PUBLICATION_DOI}
+          placeholder="e.g., 10.1000/xyz123"
+          value={draftFields.doi}
+          onValueChange={(value) => updateDraftField("doi", value)}
+        />
+        <TextField
+          id="publication-isbn"
+          name="isbn"
+          label="ISBN"
+          optional
+          tip={PUBLICATION_ISBN_TIP}
+          maxLength={MAX_PUBLICATION_ISBN}
+          placeholder="e.g., 978-0-123-45678-9"
+          value={draftFields.isbn}
+          onValueChange={(value) => updateDraftField("isbn", value)}
+        />
       </div>
 
       {/* URL */}
-      <div>
-        <label className="sb-label inline-flex items-center gap-1.5">
-          URL
-          <InfoTooltip message={PUBLICATION_URL_TIP} />
-        </label>
-        <input
-          name="url"
-          placeholder="https://..."
-          className="sb-input"
-          maxLength={MAX_PUBLICATION_URL}
-          value={draftFields.url}
-          onChange={(e) => updateDraftField("url", e.target.value)}
-        />
-        <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-          {draftFields.url.length}/{MAX_PUBLICATION_URL} characters
-        </div>
-      </div>
+      <TextField
+        id="publication-url"
+        name="url"
+        label="URL"
+        optional
+        tip={PUBLICATION_URL_TIP}
+        maxLength={MAX_PUBLICATION_URL}
+        placeholder="https://..."
+        value={draftFields.url}
+        onValueChange={(value) => updateDraftField("url", value)}
+      />
 
       {/* Keywords */}
       <div className="sb-surface-strong mb-4 sm:mb-6 flex flex-col gap-3 rounded-2xl border border-slate-200/70 p-4 sm:p-5 dark:border-slate-800">
-        <label className="sb-label">
+        <FieldLabel optional tip={PUBLICATION_KEYWORDS_TIP}>
           Keywords
-          <InfoTooltip message={PUBLICATION_KEYWORDS_TIP} />
-        </label>
+        </FieldLabel>
         <KeywordChipsInput
           value={draftFields.keywords}
           onChange={(joined) => updateDraftField("keywords", joined)}
@@ -425,30 +377,23 @@ export default function PublicationForm({
       </div>
 
       {/* Domain / Area */}
-      <div>
-        <label className="sb-label inline-flex items-center gap-1.5">
-          Domain / Area
-          <InfoTooltip message={PUBLICATION_DOMAIN_TIP} />
-        </label>
-        <input
-          name="domain"
-          placeholder="e.g., Computer Science, Physics"
-          className="sb-input"
-          maxLength={MAX_PUBLICATION_DOMAIN}
-          value={draftFields.domain}
-          onChange={(e) => updateDraftField("domain", e.target.value)}
-        />
-        <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-          {draftFields.domain.length}/{MAX_PUBLICATION_DOMAIN} characters
-        </div>
-      </div>
+      <TextField
+        id="publication-domain"
+        name="domain"
+        label="Domain / Area"
+        optional
+        tip={PUBLICATION_DOMAIN_TIP}
+        maxLength={MAX_PUBLICATION_DOMAIN}
+        placeholder="e.g., Computer Science, Physics"
+        value={draftFields.domain}
+        onValueChange={(value) => updateDraftField("domain", value)}
+      />
 
       {/* Abstract */}
       <div>
-        <label className="sb-label inline-flex items-center gap-1.5">
-          Abstract / Description *
-          <InfoTooltip message={PUBLICATION_ABSTRACT_TIP} />
-        </label>
+        <FieldLabel tip={PUBLICATION_ABSTRACT_TIP}>
+          Abstract / Description
+        </FieldLabel>
         <Editor
           value={draftFields.abstract}
           onChange={(data) => updateDraftField("abstract", data)}

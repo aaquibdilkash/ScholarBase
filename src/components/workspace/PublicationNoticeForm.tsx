@@ -4,7 +4,7 @@ import { useActionState } from "react";
 
 import { createPublicationNoticeAction, type PublicationIntegrityResult } from "@/app/actions/publication-integrity";
 import { Editor } from "@/components/ui/Editor";
-import { InfoTooltip } from "@/components/ui/InfoTooltip";
+import { FieldLabel } from "@/components/ui/FieldLabel";
 import { ActionResultMessage } from "@/components/workspace/ActionResultMessage";
 import { SubmitBtn } from "@/components/ui/SubmitBtn";
 import { TextField } from "@/components/ui/TextField";
@@ -34,15 +34,15 @@ export function PublicationNoticeForm({ manuscriptId }: { manuscriptId: string }
   return (
     <form action={action} className="space-y-3">
       <input type="hidden" name="manuscriptId" value={manuscriptId} />
-      <label className="block">
-        <span className="sb-label inline-flex items-center gap-1.5">Notice type <InfoTooltip message="This record is immutable. If the situation changes, add a later notice rather than editing or deleting this one." /></span>
-        <select name="type" className="sb-input" value={draft.type} onChange={(event) => updateDraftField("type", event.target.value)}>
+      <div>
+        <FieldLabel htmlFor="publication-notice-type" tip="This record is immutable. If the situation changes, add a later notice rather than editing or deleting this one.">Notice type</FieldLabel>
+        <select id="publication-notice-type" name="type" className="sb-input" value={draft.type} onChange={(event) => updateDraftField("type", event.target.value)}>
           {PUBLICATION_NOTICE_TYPES.map((value) => <option key={value} value={value}>{TYPE_LABELS[value]}</option>)}
         </select>
-      </label>
+      </div>
       <TextField id="publication-notice-title" name="title" label="Notice title" tip="A concise public title describing the correction, retraction, or expression of concern." maxLength={160} className="sb-input" placeholder="Correction to the published record" required value={draft.title} onValueChange={(value) => updateDraftField("title", value)} />
       <div>
-        <label className="sb-label">Reason and editorial explanation <InfoTooltip message="Explain what changed, why the notice is necessary, and what readers should rely on. Do not include confidential reviewer information." /></label>
+        <FieldLabel tip="Explain what changed, why the notice is necessary, and what readers should rely on. Do not include confidential reviewer information.">Reason and editorial explanation</FieldLabel>
         <Editor value={draft.body} onChange={(value) => updateDraftField("body", value)} maxLength={12000} />
         <input type="hidden" name="body" value={draft.body} />
       </div>

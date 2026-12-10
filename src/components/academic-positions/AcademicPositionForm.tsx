@@ -30,6 +30,8 @@ import { actionErrorMessage } from "@/lib/utils";
 import type { AcademicPositionWithAuthor } from "@/types/cards";
 import { upsertToList } from "@/utils/cacheMutation";
 import { InfoTooltip } from "@/components/ui/InfoTooltip";
+import { FieldLabel } from "@/components/ui/FieldLabel";
+import { TextField } from "@/components/ui/TextField";
 import {
   POSITION_TYPE_TIP,
   EMPLOYMENT_TYPE_TIP,
@@ -190,31 +192,21 @@ return (
       className="sb-surface-strong flex flex-col gap-5 p-4 sm:p-6 md:p-10"
     >
          <CautionNote />
-      <div>
-        <label className="sb-label inline-flex items-center gap-1.5">
-          Position Title
-          <InfoTooltip message={POSITION_TITLE_TIP} />
-        </label>
-        <input
-          name="title"
-          placeholder="e.g., Assistant Professor (Contractual)"
-          className="sb-input"
-          required
-          maxLength={MAX_POSITION_TITLE}
-          value={draftFields.title}
-          onChange={(e) => updateDraftField("title", e.target.value)}
-          disabled={isPending}
-        />
-        <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-          {draftFields.title.length}/{MAX_POSITION_TITLE} characters
-        </div>
-      </div>
+      <TextField
+        id="position-title"
+        name="title"
+        label="Position Title"
+        tip={POSITION_TITLE_TIP}
+        placeholder="e.g., Assistant Professor (Contractual)"
+        required
+        maxLength={MAX_POSITION_TITLE}
+        value={draftFields.title}
+        onValueChange={(value) => updateDraftField("title", value)}
+        disabled={isPending}
+      />
 
       <div>
-        <label className="sb-label inline-flex items-center gap-1.5">
-          Position Type
-          <InfoTooltip message={POSITION_TYPE_TIP} />
-        </label>
+        <FieldLabel tip={POSITION_TYPE_TIP}>Position Type</FieldLabel>
         <Select
           name="positionType"
           className="sb-input"
@@ -231,10 +223,7 @@ return (
       </div>
 
       <div>
-        <label className="sb-label inline-flex items-center gap-1.5">
-          Employment Type
-          <InfoTooltip message={EMPLOYMENT_TYPE_TIP} />
-        </label>
+        <FieldLabel tip={EMPLOYMENT_TYPE_TIP}>Employment Type</FieldLabel>
         <Select
           name="employmentType"
           className="sb-input"
@@ -250,130 +239,93 @@ return (
         </Select>
       </div>
 
-      <div>
-        <label className="sb-label inline-flex items-center gap-1.5">
-          Institution / College
-          <InfoTooltip message={POSITION_INSTITUTION_TIP} />
-        </label>
-        <input
-          name="institution"
-          placeholder="e.g., Delhi University"
-          className="sb-input"
-          required
-          maxLength={MAX_POSITION_INSTITUTION}
-          value={draftFields.institution}
-          onChange={(e) => updateDraftField("institution", e.target.value)}
+      <TextField
+        id="position-institution"
+        name="institution"
+        label="Institution / College"
+        tip={POSITION_INSTITUTION_TIP}
+        placeholder="e.g., Delhi University"
+        required
+        maxLength={MAX_POSITION_INSTITUTION}
+        value={draftFields.institution}
+        onValueChange={(value) => updateDraftField("institution", value)}
+        disabled={isPending}
+      />
+
+      <div className="grid gap-5 sm:grid-cols-2">
+        <TextField
+          id="position-department"
+          name="department"
+          label="Department"
+          optional
+          tip={POSITION_DEPARTMENT_TIP}
+          placeholder="e.g., Department of Physics"
+          maxLength={MAX_POSITION_DEPARTMENT}
+          value={draftFields.department}
+          onValueChange={(value) => updateDraftField("department", value)}
           disabled={isPending}
         />
-        <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-          {draftFields.institution.length}/{MAX_POSITION_INSTITUTION} characters
-        </div>
+
+        <TextField
+          id="position-subject"
+          name="subject"
+          label="Research Group / Supervisor"
+          optional
+          tip={POSITION_SUBJECT_TIP}
+          placeholder="e.g., Quantum Optics"
+          maxLength={MAX_POSITION_SUBJECT}
+          value={draftFields.subject}
+          onValueChange={(value) => updateDraftField("subject", value)}
+          disabled={isPending}
+        />
       </div>
 
       <div className="grid gap-5 sm:grid-cols-2">
-        <div>
-          <label className="sb-label inline-flex items-center gap-1.5">
-            Department (Optional)
-            <InfoTooltip message={POSITION_DEPARTMENT_TIP} />
-          </label>
-          <input
-            name="department"
-            placeholder="e.g., Department of Physics"
-            className="sb-input"
-            maxLength={MAX_POSITION_DEPARTMENT}
-            value={draftFields.department}
-            onChange={(e) => updateDraftField("department", e.target.value)}
-            disabled={isPending}
-          />
-          <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-            {draftFields.department.length}/{MAX_POSITION_DEPARTMENT} characters
-          </div>
-        </div>
+        <TextField
+          id="position-salary"
+          name="salaryOrStipend"
+          label="Salary / Stipend"
+          optional
+          tip={POSITION_SALARY_TIP}
+          placeholder="e.g., ₹362,000/month + airfare + settling-in allowance"
+          maxLength={MAX_POSITION_SALARY}
+          value={draftFields.salaryOrStipend}
+          onValueChange={(value) => updateDraftField("salaryOrStipend", value)}
+          disabled={isPending}
+        />
+
+        <TextField
+          id="position-contract-duration"
+          name="contractDuration"
+          label="Contract Duration"
+          optional
+          tip={POSITION_DURATION_TIP}
+          placeholder="e.g., 1 year, extendable by 2 more years"
+          maxLength={MAX_POSITION_DURATION}
+          value={draftFields.contractDuration}
+          onValueChange={(value) => updateDraftField("contractDuration", value)}
+          disabled={isPending}
+        />
+
+        <TextField
+          id="position-location"
+          name="location"
+          label="Location"
+          optional
+          tip={POSITION_LOCATION_TIP}
+          placeholder="e.g., Cambridge, United Kingdom"
+          maxLength={MAX_POSITION_LOCATION}
+          value={draftFields.location}
+          onValueChange={(value) => updateDraftField("location", value)}
+          disabled={isPending}
+        />
 
         <div>
-          <label className="sb-label inline-flex items-center gap-1.5">
-            Research Group / Supervisor (Optional)
-            <InfoTooltip message={POSITION_SUBJECT_TIP} />
-          </label>
+          <FieldLabel htmlFor="position-start-date" optional tip={POSITION_START_DATE_TIP}>
+            Start Date
+          </FieldLabel>
           <input
-            name="subject"
-            placeholder="e.g., Quantum Optics"
-            className="sb-input"
-            maxLength={MAX_POSITION_SUBJECT}
-            value={draftFields.subject}
-            onChange={(e) => updateDraftField("subject", e.target.value)}
-            disabled={isPending}
-          />
-          <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-            {draftFields.subject.length}/{MAX_POSITION_SUBJECT} characters
-          </div>
-        </div>
-      </div>
-
-      <div className="grid gap-5 sm:grid-cols-2">
-        <div>
-          <label className="sb-label inline-flex items-center gap-1.5">
-            Salary / Stipend (Optional)
-            <InfoTooltip message={POSITION_SALARY_TIP} />
-          </label>
-          <input
-            name="salaryOrStipend"
-            placeholder="e.g., ₹362,000/month + airfare + settling-in allowance"
-            className="sb-input"
-            maxLength={MAX_POSITION_SALARY}
-            value={draftFields.salaryOrStipend}
-            onChange={(e) => updateDraftField("salaryOrStipend", e.target.value)}
-            disabled={isPending}
-          />
-          <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-            {draftFields.salaryOrStipend.length}/{MAX_POSITION_SALARY} characters
-          </div>
-        </div>
-
-        <div>
-          <label className="sb-label inline-flex items-center gap-1.5">
-            Contract Duration (Optional)
-            <InfoTooltip message={POSITION_DURATION_TIP} />
-          </label>
-          <input
-            name="contractDuration"
-            placeholder="e.g., 1 year, extendable by 2 more years"
-            className="sb-input"
-            maxLength={MAX_POSITION_DURATION}
-            value={draftFields.contractDuration}
-            onChange={(e) => updateDraftField("contractDuration", e.target.value)}
-            disabled={isPending}
-          />
-          <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-            {draftFields.contractDuration.length}/{MAX_POSITION_DURATION} characters
-          </div>
-        </div>
-
-        <div>
-          <label className="sb-label inline-flex items-center gap-1.5">
-            Location (Optional)
-            <InfoTooltip message={POSITION_LOCATION_TIP} />
-          </label>
-          <input
-            name="location"
-            placeholder="e.g., Cambridge, United Kingdom"
-            className="sb-input"
-            maxLength={MAX_POSITION_LOCATION}
-            value={draftFields.location}
-            onChange={(e) => updateDraftField("location", e.target.value)}
-            disabled={isPending}
-          />
-          <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-            {draftFields.location.length}/{MAX_POSITION_LOCATION} characters
-          </div>
-        </div>
-
-        <div>
-          <label className="sb-label inline-flex items-center gap-1.5">
-            Start Date (Optional)
-            <InfoTooltip message={POSITION_START_DATE_TIP} />
-          </label>
-          <input
+            id="position-start-date"
             type="date"
             name="startDate"
             className="sb-input"
@@ -398,11 +350,11 @@ return (
       </label>
 
       <div>
-        <label className="sb-label inline-flex items-center gap-1.5">
+        <FieldLabel htmlFor="position-deadline" tip={POSITION_DEADLINE_TIP}>
           Last Date to Apply
-          <InfoTooltip message={POSITION_DEADLINE_TIP} />
-        </label>
+        </FieldLabel>
         <input
+          id="position-deadline"
           type="date"
           name="deadline"
           className="sb-input"
@@ -431,10 +383,9 @@ return (
       </label>
 
       <div>
-        <label className="sb-label inline-flex items-center gap-1.5">
-          Cover Image (Optional)
-          <InfoTooltip message="Main image shown on the position list card and detail page header." />
-        </label>
+        <FieldLabel optional tip="Main image shown on the position list card and detail page header.">
+          Cover Image
+        </FieldLabel>
         <ContentImageUploadField
           kind="position-cover"
           value={draftFields.imageUrl}
@@ -444,10 +395,9 @@ return (
       </div>
 
       <div>
-        <label className="sb-label inline-flex items-center gap-1.5">
+        <FieldLabel tip={POSITION_DESCRIPTION_TIP}>
           Details (Qualifications, Responsibilities)
-          <InfoTooltip message={POSITION_DESCRIPTION_TIP} />
-        </label>
+        </FieldLabel>
         <Editor
           value={draftFields.description}
           onChange={(data) => updateDraftField("description", data)}
@@ -460,48 +410,34 @@ return (
         />
       </div>
 
-      <div>
-        <label className="sb-label inline-flex items-center gap-1.5">
-          Official Advertisement link
-          <InfoTooltip message={POSITION_NOTIFICATION_LINK_TIP} />
-        </label>
-        <input
-          type="url"
-          pattern="https?://.+"
-          name="notificationLink"
-          placeholder="https://institution.org/jobs/advt-2026.pdf"
-          className="sb-input"
-          required
-          maxLength={MAX_POSITION_NOTIFICATION_LINK}
-          value={draftFields.notificationLink}
-          onChange={(e) => updateDraftField("notificationLink", e.target.value)}
-          disabled={isPending}
-        />
-        <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-          {draftFields.notificationLink.length}/{MAX_POSITION_NOTIFICATION_LINK} characters
-        </div>
-      </div>
+      <TextField
+        id="position-notification-link"
+        name="notificationLink"
+        label="Official Advertisement link"
+        tip={POSITION_NOTIFICATION_LINK_TIP}
+        type="url"
+        pattern="https?://.+"
+        placeholder="https://institution.org/jobs/advt-2026.pdf"
+        required
+        maxLength={MAX_POSITION_NOTIFICATION_LINK}
+        value={draftFields.notificationLink}
+        onValueChange={(value) => updateDraftField("notificationLink", value)}
+        disabled={isPending}
+      />
 
-      <div>
-        <label className="sb-label inline-flex items-center gap-1.5">
-          Application Link / Email
-          <InfoTooltip message={POSITION_APPLY_LINK_TIP} />
-        </label>
-        <input
-          type="text"
-          name="applyLink"
-          placeholder="https://recruitment.portal or hr@inst.edu"
-          className="sb-input"
-          required
-          maxLength={MAX_POSITION_APPLY_LINK}
-          value={draftFields.applyLink}
-          onChange={(e) => updateDraftField("applyLink", e.target.value)}
-          disabled={isPending}
-        />
-        <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-          {draftFields.applyLink.length}/{MAX_POSITION_APPLY_LINK} characters
-        </div>
-      </div>
+      <TextField
+        id="position-apply-link"
+        name="applyLink"
+        label="Application Link / Email"
+        tip={POSITION_APPLY_LINK_TIP}
+        type="text"
+        placeholder="https://recruitment.portal or hr@inst.edu"
+        required
+        maxLength={MAX_POSITION_APPLY_LINK}
+        value={draftFields.applyLink}
+        onValueChange={(value) => updateDraftField("applyLink", value)}
+        disabled={isPending}
+      />
 
       <div className="mt-2 flex justify-end gap-3">
         <FormCancelButton />

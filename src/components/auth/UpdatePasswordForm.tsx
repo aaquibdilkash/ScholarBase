@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useToast } from "@/components/ui/Toast";
-import { InfoTooltip } from "@/components/ui/InfoTooltip";
+import { FieldLabel } from "@/components/ui/FieldLabel";
 import { PasswordInput } from "@/components/ui/PasswordInput";
 import { Loader2 } from "lucide-react";
 import { AUTH_NEW_PASSWORD_TIP, AUTH_CONFIRM_PASSWORD_TIP } from "@/constants/tooltips";
@@ -63,10 +63,9 @@ export function UpdatePasswordForm() {
    return (
      <form onSubmit={handleSubmit} className="flex flex-col gap-4">
         <div>
-          <label className="sb-label inline-flex items-center gap-1.5" htmlFor="password">
+          <FieldLabel htmlFor="password" tip={AUTH_NEW_PASSWORD_TIP}>
             New Password
-            <InfoTooltip message={AUTH_NEW_PASSWORD_TIP} />
-          </label>
+          </FieldLabel>
          <PasswordInput
            id="password"
            name="password"
@@ -79,10 +78,9 @@ export function UpdatePasswordForm() {
          />
        </div>
         <div>
-          <label className="sb-label inline-flex items-center gap-1.5" htmlFor="confirmPassword">
+          <FieldLabel htmlFor="confirmPassword" tip={AUTH_CONFIRM_PASSWORD_TIP}>
             Confirm Password
-            <InfoTooltip message={AUTH_CONFIRM_PASSWORD_TIP} />
-          </label>
+          </FieldLabel>
          <PasswordInput
            id="confirmPassword"
            name="confirmPassword"

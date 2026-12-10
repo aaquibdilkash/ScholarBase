@@ -12,6 +12,8 @@ import { upsertToList } from "@/utils/cacheMutation";
 import { CautionNote } from "@/components/ui/CautionNote";
 import type { SupervisorWithAuthor } from "@/types/cards";
 import { InfoTooltip } from "@/components/ui/InfoTooltip";
+import { FieldLabel } from "@/components/ui/FieldLabel";
+import { TextField } from "@/components/ui/TextField";
 import {
   SUPERVISOR_NAME_TIP,
   SUPERVISOR_UNIVERSITY_TIP,
@@ -112,67 +114,46 @@ export default function SupervisorForm({
       className="sb-surface-strong flex flex-col gap-5 p-4 sm:p-6 md:p-10"
     >
       <CautionNote />
-      <div>
-        <label className="sb-label inline-flex items-center gap-1.5">
-          Full Name
-          <InfoTooltip message={SUPERVISOR_NAME_TIP} />
-        </label>
-        <input
-          name="name"
-          placeholder="e.g., Prof. John Smith"
-          className="sb-input"
-          required
-          maxLength={MAX_SUPERVISOR_NAME}
-          value={draftFields.name}
-          onChange={(e) => updateDraftField("name", e.target.value)}
-        />
-        <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-          {draftFields.name.length}/{MAX_SUPERVISOR_NAME} characters
-        </div>
-      </div>
+      <TextField
+        id="supervisor-name"
+        name="name"
+        label="Full Name"
+        tip={SUPERVISOR_NAME_TIP}
+        placeholder="e.g., Prof. John Smith"
+        required
+        maxLength={MAX_SUPERVISOR_NAME}
+        value={draftFields.name}
+        onValueChange={(value) => updateDraftField("name", value)}
+      />
+
+      <TextField
+        id="supervisor-university"
+        name="university"
+        label="University / Institution"
+        tip={SUPERVISOR_UNIVERSITY_TIP}
+        placeholder="e.g., Jamia Millia Islamia"
+        required
+        maxLength={MAX_SUPERVISOR_UNIVERSITY}
+        value={draftFields.university}
+        onValueChange={(value) => updateDraftField("university", value)}
+      />
+
+      <TextField
+        id="supervisor-department"
+        name="department"
+        label="Department"
+        optional
+        tip={SUPERVISOR_DEPARTMENT_TIP}
+        placeholder="e.g., Management and Finance"
+        maxLength={MAX_SUPERVISOR_DEPARTMENT}
+        value={draftFields.department}
+        onValueChange={(value) => updateDraftField("department", value)}
+      />
 
       <div>
-        <label className="sb-label inline-flex items-center gap-1.5">
-          University / Institution
-          <InfoTooltip message={SUPERVISOR_UNIVERSITY_TIP} />
-        </label>
-        <input
-          name="university"
-          placeholder="e.g., Jamia Millia Islamia"
-          className="sb-input"
-          required
-          maxLength={MAX_SUPERVISOR_UNIVERSITY}
-          value={draftFields.university}
-          onChange={(e) => updateDraftField("university", e.target.value)}
-        />
-        <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-          {draftFields.university.length}/{MAX_SUPERVISOR_UNIVERSITY} characters
-        </div>
-      </div>
-
-      <div>
-        <label className="sb-label inline-flex items-center gap-1.5">
-          Department (Optional)
-          <InfoTooltip message={SUPERVISOR_DEPARTMENT_TIP} />
-        </label>
-        <input
-          name="department"
-          placeholder="e.g., Management and Finance"
-          className="sb-input"
-          maxLength={MAX_SUPERVISOR_DEPARTMENT}
-          value={draftFields.department}
-          onChange={(e) => updateDraftField("department", e.target.value)}
-        />
-        <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-          {draftFields.department.length}/{MAX_SUPERVISOR_DEPARTMENT} characters
-        </div>
-      </div>
-
-      <div>
-        <label className="sb-label inline-flex items-center gap-1.5">
-          About (Optional)
-          <InfoTooltip message={SUPERVISOR_ABOUT_TIP} />
-        </label>
+        <FieldLabel optional tip={SUPERVISOR_ABOUT_TIP}>
+          About
+        </FieldLabel>
         <Editor
           maxLength={MAX_SUPERVISOR_ABOUT}
           value={draftFields.about}

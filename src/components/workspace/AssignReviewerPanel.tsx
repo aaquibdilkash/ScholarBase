@@ -7,7 +7,7 @@ import {
   type ReviewActionResult,
 } from "@/app/actions/reviews";
 import { ActionResultMessage } from "@/components/workspace/ActionResultMessage";
-import { InfoTooltip } from "@/components/ui/InfoTooltip";
+import { TextField } from "@/components/ui/TextField";
 import { SubmitBtn } from "@/components/ui/SubmitBtn";
 import type { ReviewerCandidate } from "@/lib/publishing/reviewer-suggestions";
 
@@ -46,26 +46,20 @@ export function AssignReviewerPanel({
     <form action={formAction} className="space-y-3">
       <input name="manuscriptId" type="hidden" value={manuscriptId} />
 
-      <label className="block">
-        <span className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300">
-          Reviewer email
-          <InfoTooltip message="The reviewer must already have a ScholarBase account. They will see this manuscript in their workspace and can submit one private report." />
-        </span>
-        <input
-          autoComplete="off"
-          className="sb-input mt-1"
-          maxLength={MAX_EMAIL}
-          name="reviewerEmail"
-          onChange={(event) => setEmail(event.target.value)}
-          placeholder="reviewer@university.edu"
-          required
-          type="email"
-          value={email}
-        />
-        <span className="mt-1 block text-xs text-slate-500 dark:text-slate-400">
-          {email.length}/{MAX_EMAIL} characters
-        </span>
-      </label>
+      <TextField
+        id="assign-reviewer-email"
+        name="reviewerEmail"
+        label="Reviewer email"
+        tip="The reviewer must already have a ScholarBase account. They will see this manuscript in their workspace and can submit one private report."
+        maxLength={MAX_EMAIL}
+        className="mt-1"
+        autoComplete="off"
+        onValueChange={setEmail}
+        placeholder="reviewer@university.edu"
+        required
+        type="email"
+        value={email}
+      />
 
       <div className="flex flex-wrap items-center gap-3">
         <SubmitBtn className="sb-button-primary" loadingText="Assigning…">

@@ -3,12 +3,19 @@
 import type { InputHTMLAttributes, TextareaHTMLAttributes } from "react";
 import { useState } from "react";
 
-import { InfoTooltip } from "@/components/ui/InfoTooltip";
+import { CharacterCounter } from "@/components/ui/CharacterCounter";
+import { FieldLabel } from "@/components/ui/FieldLabel";
 
 type SharedProps = {
   label: string;
-  tip: string;
-  maxLength: number;
+  /** Marks the field as optional in the visible label. */
+  optional?: boolean;
+  /** Explains the field in a tooltip. Omit when the label is self-explanatory. */
+  tip?: string;
+  /** Hard limit. The counter only renders when this is set. */
+  maxLength?: number;
+  /** Validation message shown under the field. */
+  error?: string;
   id: string;
   name: string;
   defaultValue?: string;
@@ -20,7 +27,7 @@ type InputProps = SharedProps & Omit<InputHTMLAttributes<HTMLInputElement>, "id"
 type TextareaProps = SharedProps & Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, "id" | "name" | "value" | "defaultValue" | "maxLength" | "onChange"> & { as: "textarea" };
 
 export function TextField(props: InputProps | TextareaProps) {
-  const { label, tip, maxLength, id, name, defaultValue = "", value, onValueChange, as = "input", className = "", ...fieldProps } = props;
+  const { label, optional, tip, maxLength, error, id, name, defaultValue = "", value, onValueChange, as = "input", className = "", ...fieldProps } = props;
   const [uncontrolledValue, setUncontrolledValue] = useState(defaultValue);
   const currentValue = value ?? uncontrolledValue;
   const handleChange = (nextValue: string) => {
@@ -30,10 +37,9 @@ export function TextField(props: InputProps | TextareaProps) {
 
   return (
     <div>
-      <label htmlFor={id} className="sb-label">
+      <FieldLabel htmlFor={id} optional={optional} tip={tip}>
         {label}
-        <InfoTooltip message={tip} />
-      </label>
+      </FieldLabel>
       {as === "textarea" ? (
         <textarea
           {...(fieldProps as Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, "id" | "name" | "value" | "defaultValue" | "maxLength" | "onChange">)}
@@ -43,6 +49,7 @@ export function TextField(props: InputProps | TextareaProps) {
           value={value}
           defaultValue={value === undefined ? defaultValue : undefined}
           maxLength={maxLength}
+          aria-invalid={error ? true : fieldProps["aria-invalid"]}
           onChange={(event) => handleChange(event.target.value)}
         />
       ) : (
@@ -54,12 +61,18 @@ export function TextField(props: InputProps | TextareaProps) {
           value={value}
           defaultValue={value === undefined ? defaultValue : undefined}
           maxLength={maxLength}
+          aria-invalid={error ? true : fieldProps["aria-invalid"]}
           onChange={(event) => handleChange(event.target.value)}
         />
       )}
-      <div className="sb-counter mt-1">
-        {currentValue.length}/{maxLength} characters
-      </div>
+      {maxLength !== undefined ? (
+        <CharacterCounter value={currentValue.length} max={maxLength} />
+      ) : null}
+      {error ? (
+        <p className="mt-1 text-xs text-red-600 dark:text-red-400" role="alert">
+          {error}
+        </p>
+      ) : null}
     </div>
   );
 }

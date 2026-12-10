@@ -11,7 +11,8 @@ import { FormCancelButton } from "@/components/ui/FormCancelButton";
 import { upsertToList } from "@/utils/cacheMutation";
 import { CautionNote } from "@/components/ui/CautionNote";
 import type { ResearchGrantWithAuthor } from "@/types/cards";
-import { InfoTooltip } from "@/components/ui/InfoTooltip";
+import { FieldLabel } from "@/components/ui/FieldLabel";
+import { TextField } from "@/components/ui/TextField";
 import {
   GRANT_TITLE_TIP,
   GRANT_AMOUNT_TIP,
@@ -113,89 +114,61 @@ export default function ResearchGrantForm({
       className="sb-surface-strong flex flex-col gap-5 p-4 sm:p-6 md:p-10"
     >
       <CautionNote />
+      <TextField
+        id="grant-title"
+        name="title"
+        label="Grant Title"
+        tip={GRANT_TITLE_TIP}
+        placeholder="e.g., Early Career Research Grant 2026"
+        required
+        maxLength={MAX_RESEARCH_GRANT_TITLE}
+        value={draftFields.title}
+        onValueChange={(value) => updateDraftField("title", value)}
+      />
+
+      <TextField
+        id="grant-amount"
+        name="amount"
+        label="Amount"
+        optional
+        tip={GRANT_AMOUNT_TIP}
+        placeholder="e.g., ₹362,000/month + airfare + ₹200,000 settling-in allowance"
+        maxLength={MAX_RESEARCH_GRANT_AMOUNT}
+        value={draftFields.amount}
+        onValueChange={(value) => updateDraftField("amount", value)}
+      />
+
+      <div className="grid gap-5 md:grid-cols-2">
+        <TextField
+          id="grant-apply-link"
+          name="applyLink"
+          type="text"
+          label="Apply Link / Email"
+          optional
+          tip={GRANT_APPLY_LINK_TIP}
+          placeholder="https://... or grants@institution.org"
+          maxLength={MAX_RESEARCH_GRANT_APPLY_LINK}
+          value={draftFields.applyLink}
+          onValueChange={(value) => updateDraftField("applyLink", value)}
+        />
+        <TextField
+          id="grant-info-link"
+          name="infoLink"
+          type="url"
+          pattern="https?://.+"
+          label="Info Link"
+          optional
+          tip={GRANT_INFO_LINK_TIP}
+          placeholder="https://..."
+          maxLength={MAX_RESEARCH_GRANT_INFO_LINK}
+          value={draftFields.infoLink}
+          onValueChange={(value) => updateDraftField("infoLink", value)}
+        />
+      </div>
+
       <div>
-        <label className="sb-label inline-flex items-center gap-1.5">
-          Grant Title
-          <InfoTooltip message={GRANT_TITLE_TIP} />
-        </label>
-          <input
-            name="title"
-            placeholder="e.g., Early Career Research Grant 2026"
-            className="sb-input"
-            required
-            maxLength={MAX_RESEARCH_GRANT_TITLE}
-            value={draftFields.title}
-            onChange={(e) => updateDraftField("title", e.target.value)}
-          />
-          <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-            {draftFields.title.length}/{MAX_RESEARCH_GRANT_TITLE} characters
-          </div>
-        </div>
-
-        <div>
-          <label className="sb-label inline-flex items-center gap-1.5">
-            Amount
-            <InfoTooltip message={GRANT_AMOUNT_TIP} />
-          </label>
-          <input
-            name="amount"
-            placeholder="e.g., ₹362,000/month + airfare + ₹200,000 settling-in allowance"
-            className="sb-input"
-            maxLength={MAX_RESEARCH_GRANT_AMOUNT}
-            value={draftFields.amount}
-            onChange={(e) => updateDraftField("amount", e.target.value)}
-          />
-          <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-            {draftFields.amount.length}/{MAX_RESEARCH_GRANT_AMOUNT} characters
-          </div>
-        </div>
-
-        <div className="grid gap-5 md:grid-cols-2">
-          <div>
-            <label className="sb-label inline-flex items-center gap-1.5">
-              Apply Link / Email
-              <InfoTooltip message={GRANT_APPLY_LINK_TIP} />
-            </label>
-            <input
-              name="applyLink"
-              type="text"
-              placeholder="https://... or grants@institution.org"
-              className="sb-input"
-              maxLength={MAX_RESEARCH_GRANT_APPLY_LINK}
-              value={draftFields.applyLink}
-              onChange={(e) => updateDraftField("applyLink", e.target.value)}
-            />
-            <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-              {draftFields.applyLink.length}/{MAX_RESEARCH_GRANT_APPLY_LINK} characters
-            </div>
-          </div>
-          <div>
-            <label className="sb-label inline-flex items-center gap-1.5">
-              Info Link
-              <InfoTooltip message={GRANT_INFO_LINK_TIP} />
-            </label>
-            <input
-              name="infoLink"
-              type="url"
-              pattern="https?://.+"
-              placeholder="https://..."
-              className="sb-input"
-              maxLength={MAX_RESEARCH_GRANT_INFO_LINK}
-              value={draftFields.infoLink}
-              onChange={(e) => updateDraftField("infoLink", e.target.value)}
-            />
-            <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-              {draftFields.infoLink.length}/{MAX_RESEARCH_GRANT_INFO_LINK} characters
-            </div>
-          </div>
-        </div>
-
-        <div>
-          <label className="sb-label inline-flex items-center gap-1.5">
-            How to Apply
-            <InfoTooltip message={GRANT_DESCRIPTION_TIP} />
-          </label>
-          <Editor
+        <FieldLabel tip={GRANT_DESCRIPTION_TIP}>How to Apply</FieldLabel>
+        <Editor
             maxLength={MAX_RESEARCH_GRANT_DESCRIPTION}
             value={draftFields.description}
             onChange={(data) => updateDraftField("description", data)}

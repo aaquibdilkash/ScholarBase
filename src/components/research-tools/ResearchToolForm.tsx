@@ -21,7 +21,8 @@ import {
 } from "@/lib/constants";
 import { getRichTextLength } from "@/lib/html";
 import type { ResearchToolWithAuthor } from "@/types/cards";
-import { InfoTooltip } from "@/components/ui/InfoTooltip";
+import { FieldLabel } from "@/components/ui/FieldLabel";
+import { TextField } from "@/components/ui/TextField";
 import {
   RESEARCH_TOOL_NAME_TIP,
   RESEARCH_TOOL_WEBSITE_TIP,
@@ -112,70 +113,48 @@ export default function ResearchToolForm({
       className="sb-surface-strong flex flex-col gap-5 p-4 sm:p-6 md:p-10"
     >
       <CautionNote />
-      <div>
-        <label className="sb-label inline-flex items-center gap-1.5">
-          Tool Name
-          <InfoTooltip message={RESEARCH_TOOL_NAME_TIP} />
-        </label>
-        <input
-          name="name"
-          placeholder="e.g., Zotero"
-          className="sb-input"
-          required
-          maxLength={MAX_RESEARCH_TOOL_NAME}
-          value={draftFields.name}
-          onChange={(e) => updateDraftField("name", e.target.value)}
-        />
-        <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-          {draftFields.name.length}/{MAX_RESEARCH_TOOL_NAME} characters
-        </div>
-      </div>
+      <TextField
+        id="research-tool-name"
+        name="name"
+        label="Tool Name"
+        tip={RESEARCH_TOOL_NAME_TIP}
+        placeholder="e.g., Zotero"
+        required
+        maxLength={MAX_RESEARCH_TOOL_NAME}
+        value={draftFields.name}
+        onValueChange={(value) => updateDraftField("name", value)}
+      />
+
+      <TextField
+        id="research-tool-website"
+        name="website"
+        type="url"
+        pattern="https?://.+"
+        label="Website"
+        tip={RESEARCH_TOOL_WEBSITE_TIP}
+        placeholder="e.g., https://www.zotero.org/"
+        required
+        maxLength={MAX_RESEARCH_TOOL_WEBSITE}
+        value={draftFields.website}
+        onValueChange={(value) => updateDraftField("website", value)}
+      />
+
+      <TextField
+        id="research-tool-use"
+        name="use"
+        label="Primary Use"
+        tip={RESEARCH_TOOL_USE_TIP}
+        placeholder="e.g., Reference Management"
+        required
+        maxLength={MAX_RESEARCH_TOOL_USE}
+        value={draftFields.use}
+        onValueChange={(value) => updateDraftField("use", value)}
+      />
 
       <div>
-        <label className="sb-label inline-flex items-center gap-1.5">
-          Website
-          <InfoTooltip message={RESEARCH_TOOL_WEBSITE_TIP} />
-        </label>
-        <input
-          name="website"
-          type="url"
-          pattern="https?://.+"
-          placeholder="e.g., https://www.zotero.org/"
-          className="sb-input"
-          required
-          maxLength={MAX_RESEARCH_TOOL_WEBSITE}
-          value={draftFields.website}
-          onChange={(e) => updateDraftField("website", e.target.value)}
-        />
-        <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-          {draftFields.website.length}/{MAX_RESEARCH_TOOL_WEBSITE} characters
-        </div>
-      </div>
-
-      <div>
-        <label className="sb-label inline-flex items-center gap-1.5">
-          Primary Use
-          <InfoTooltip message={RESEARCH_TOOL_USE_TIP} />
-        </label>
-        <input
-          name="use"
-          placeholder="e.g., Reference Management"
-          className="sb-input"
-          required
-          maxLength={MAX_RESEARCH_TOOL_USE}
-          value={draftFields.use}
-          onChange={(e) => updateDraftField("use", e.target.value)}
-        />
-        <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-          {draftFields.use.length}/{MAX_RESEARCH_TOOL_USE} characters
-        </div>
-      </div>
-
-      <div>
-        <label className="sb-label inline-flex items-center gap-1.5">
+        <FieldLabel tip={RESEARCH_TOOL_DESCRIPTION_TIP}>
           Description
-          <InfoTooltip message={RESEARCH_TOOL_DESCRIPTION_TIP} />
-        </label>
+        </FieldLabel>
         <Editor
           value={draftFields.description}
           onChange={(data) => updateDraftField("description", data)}

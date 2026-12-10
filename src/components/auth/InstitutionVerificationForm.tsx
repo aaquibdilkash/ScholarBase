@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import { requestInstitutionVerification } from "@/app/actions/institution-verification";
 import { MAX_INSTITUTION_VERIFICATION_EMAIL } from "@/lib/constants";
 import { useToast } from "@/components/ui/Toast";
+import { FieldLabel } from "@/components/ui/FieldLabel";
 
 const VERIFICATION_TTL_MS = 20 * 60 * 1000;
 const VERIFICATION_RESEND_COOLDOWN_MS = 60 * 1000;
@@ -195,11 +196,11 @@ export function InstitutionVerificationForm({
         </p>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
           <div className="min-w-0 flex-1">
-            <label className="sb-label" htmlFor="institution-email">
+            <FieldLabel htmlFor="institution-email">
               {institutionVerifiedAt
                 ? "New institutional email"
                 : "Institutional email"}
-            </label>
+            </FieldLabel>
             <input
               id="institution-email"
               name="institutionEmail"

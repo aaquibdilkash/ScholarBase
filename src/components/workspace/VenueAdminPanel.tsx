@@ -15,7 +15,8 @@ import {
   type VenueActionResult,
 } from "@/app/actions/publishing";
 import { ActionResultMessage } from "@/components/workspace/ActionResultMessage";
-import { InfoTooltip } from "@/components/ui/InfoTooltip";
+import { CharacterCounter } from "@/components/ui/CharacterCounter";
+import { FieldLabel } from "@/components/ui/FieldLabel";
 import { Select } from "@/components/ui/Select";
 import { ContentImageUploadField } from "@/components/upload/ContentImageUploadField";
 import { SetupProgress, type SetupProgressStep } from "@/components/workspace/SetupProgress";
@@ -86,13 +87,6 @@ function SubmitButton({
   );
 }
 
-function Counter({ value, max }: { value: number; max: number }) {
-  return (
-    <div className="sb-counter mt-1">
-      {value}/{max} characters
-    </div>
-  );
-}
 
 type VenueDraft = {
   name: string;
@@ -175,27 +169,27 @@ function CreateVenueCard() {
           <header><h3 className="text-lg font-semibold text-slate-950 dark:text-slate-50">Give it a clear identity</h3><p className="mt-1 text-sm leading-6 text-slate-600 dark:text-slate-400">Readers will see this name and URL on every article, issue, and citation.</p></header>
           <div className="grid gap-5 sm:grid-cols-2">
             <div className="sm:col-span-2">
-              <label htmlFor="venue-name" className="sb-label">Name <InfoTooltip message="The title readers will see and the title that should match your ISSN application." /></label>
+              <FieldLabel htmlFor="venue-name" tip="The title readers will see and the title that should match your ISSN application.">Name</FieldLabel>
               <input id="venue-name" type="text" value={name} onChange={(event) => updateDraftField("name", event.target.value)} maxLength={MAX_VENUE_NAME} className="sb-input" placeholder="Indian Journal of Optics" autoFocus />
-              <Counter value={name.length} max={MAX_VENUE_NAME} />
+              <CharacterCounter value={name.length} max={MAX_VENUE_NAME} />
             </div>
             <div>
-              <label htmlFor="venue-type" className="sb-label">Type <InfoTooltip message="Choose Journal for serial articles or Conference for event proceedings." /></label>
+              <FieldLabel htmlFor="venue-type" tip="Choose Journal for serial articles or Conference for event proceedings.">Type</FieldLabel>
               <Select id="venue-type" className="sb-select" value={type} onChange={(event) => updateDraftField("type", event.target.value as "JOURNAL" | "CONFERENCE")}>
                 <option value="JOURNAL">Journal</option><option value="CONFERENCE">Conference</option>
               </Select>
             </div>
             <div>
-              <label htmlFor="venue-slug" className="sb-label">Public URL <InfoTooltip message="Permanent URL segment. Keep it short and stable because it becomes part of citations." /></label>
+              <FieldLabel htmlFor="venue-slug" tip="Permanent URL segment. Keep it short and stable because it becomes part of citations.">Public URL</FieldLabel>
               <div className="flex items-center gap-2"><span className="shrink-0 text-xs text-slate-500 dark:text-slate-400">{type === "JOURNAL" ? "/sbj/" : "/sbc/"}</span><input id="venue-slug" type="text" value={slug} onChange={(event) => { updateDraftField("slugTouched", true); updateDraftField("slug", normalizeVenueSlug(event.target.value)); }} maxLength={MAX_VENUE_SLUG} className="sb-input" placeholder="indian-journal-of-optics" /></div>
-              <Counter value={slug.length} max={MAX_VENUE_SLUG} />
+              <CharacterCounter value={slug.length} max={MAX_VENUE_SLUG} />
             </div>
           </div>
         </section> : null}
 
         {step === "appearance" ? <section className="space-y-5">
           <header><h3 className="text-lg font-semibold text-slate-950 dark:text-slate-50">Add a recognizable cover</h3><p className="mt-1 text-sm leading-6 text-slate-600 dark:text-slate-400">This image appears on the public venue page. You can skip it and add one later.</p></header>
-          <div className="rounded-xl border border-dashed border-[var(--card-border)] p-5"><label className="sb-label inline-flex items-center gap-1.5">Venue cover image <InfoTooltip message="Optional cover image for the public journal or conference landing page." /></label><ContentImageUploadField kind="venue-cover" value={coverImageUrl} onChange={(value) => updateDraftField("coverImageUrl", value)} buttonLabel="Upload cover image" /></div>
+          <div className="rounded-xl border border-dashed border-[var(--card-border)] p-5"><FieldLabel optional tip="The cover shown on the public journal or conference landing page.">Venue cover image</FieldLabel><ContentImageUploadField kind="venue-cover" value={coverImageUrl} onChange={(value) => updateDraftField("coverImageUrl", value)} buttonLabel="Upload cover image" /></div>
         </section> : null}
 
         {step === "review" ? <section className="space-y-5">

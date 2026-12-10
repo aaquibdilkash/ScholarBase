@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 
+import { FieldLabel } from "@/components/ui/FieldLabel";
+
 type RorResult = { id: string; name: string; country: string | null };
 
 export function RorOrganizationPicker({
@@ -10,12 +12,14 @@ export function RorOrganizationPicker({
   rorId,
   onChange,
   disabled,
+  optional = false,
 }: {
   idPrefix: string;
   value: string;
   rorId: string;
   onChange: (selection: { name: string; rorId: string }) => void;
   disabled: boolean;
+  optional?: boolean;
 }) {
   const [query, setQuery] = useState(value);
   const [results, setResults] = useState<RorResult[]>([]);
@@ -51,7 +55,9 @@ export function RorOrganizationPicker({
 
   return (
     <div className="relative">
-      <label htmlFor={idPrefix} className="sb-label">Institution or research organization</label>
+      <FieldLabel htmlFor={idPrefix} optional={optional}>
+        Institution or research organization
+      </FieldLabel>
       <input
         id={idPrefix}
         className="sb-input"

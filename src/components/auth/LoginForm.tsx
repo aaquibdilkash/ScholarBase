@@ -14,7 +14,8 @@ import { BrandMark } from "@/components/BrandMark";
 import { ForgotPasswordForm } from "@/components/auth/ForgotPasswordForm";
 import { OtpInput, OTP_LENGTH } from "@/components/auth/OtpInput";
 import { useToast } from "@/components/ui/Toast";
-import { InfoTooltip } from "@/components/ui/InfoTooltip";
+import { FieldLabel } from "@/components/ui/FieldLabel";
+import { TextField } from "@/components/ui/TextField";
 import { PasswordInput } from "@/components/ui/PasswordInput";
 import { Loader2 } from "lucide-react";
 import { AUTH_EMAIL_TIP, AUTH_PASSWORD_TIP } from "@/constants/tooltips";
@@ -305,32 +306,23 @@ export function LoginForm({
         >
           <input type="hidden" name="callbackUrl" value={returnUrl} />
 
-           <div>
-             <label className="sb-label inline-flex items-center gap-1.5" htmlFor="email">
-               Email
-               <InfoTooltip message={AUTH_EMAIL_TIP} />
-             </label>
-            <input
-              className="sb-input"
-              id="email"
-              name="email"
-              type="email"
-              placeholder="scholar@university.edu"
-              required
-              maxLength={MAX_AUTH_EMAIL}
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-            />
-            <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-              {email.length}/{MAX_AUTH_EMAIL} characters
-            </div>
-          </div>
+          <TextField
+            id="email"
+            name="email"
+            label="Email"
+            tip={AUTH_EMAIL_TIP}
+            type="email"
+            placeholder="scholar@university.edu"
+            required
+            maxLength={MAX_AUTH_EMAIL}
+            value={email}
+            onValueChange={setEmail}
+          />
 
            <div>
-              <label className="sb-label inline-flex items-center gap-1.5" htmlFor="password">
+              <FieldLabel htmlFor="password" tip={AUTH_PASSWORD_TIP}>
                 Password
-                <InfoTooltip message={AUTH_PASSWORD_TIP} />
-              </label>
+              </FieldLabel>
              <PasswordInput
                id="password"
                name="password"

@@ -22,7 +22,8 @@ import {
 } from "@/lib/constants";
 import { getRichTextLength } from "@/lib/html";
 import type { ResultWithAuthor } from "@/types/cards";
-import { InfoTooltip } from "@/components/ui/InfoTooltip";
+import { FieldLabel } from "@/components/ui/FieldLabel";
+import { TextField } from "@/components/ui/TextField";
 import {
   RESULT_KIND_OPTIONS,
   RESULT_OUTCOME_OPTIONS,
@@ -138,31 +139,21 @@ export default function ResultForm({
       className="sb-surface-strong flex flex-col gap-5 p-4 sm:p-6 md:p-10"
     >
       <CautionNote />
-      <div>
-        <label className="sb-label inline-flex items-center gap-1.5">
-          Title
-          <InfoTooltip message={RESULT_TITLE_TIP} />
-        </label>
-        <input
-          name="title"
-          placeholder="e.g., UGC NET June 2024 Results Declared"
-          className="sb-input"
-          required
-          maxLength={MAX_RESULT_TITLE}
-          value={draftFields.title}
-          onChange={(e) => updateDraftField("title", e.target.value)}
-        />
-        <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-          {draftFields.title.length}/{MAX_RESULT_TITLE} characters
-        </div>
-      </div>
+      <TextField
+        id="result-title"
+        name="title"
+        label="Title"
+        tip={RESULT_TITLE_TIP}
+        maxLength={MAX_RESULT_TITLE}
+        placeholder="e.g., UGC NET June 2024 Results Declared"
+        required
+        value={draftFields.title}
+        onValueChange={(value) => updateDraftField("title", value)}
+      />
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
-          <label className="sb-label inline-flex items-center gap-1.5">
-            Post Type
-            <InfoTooltip message={RESULT_KIND_TIP} />
-          </label>
+          <FieldLabel tip={RESULT_KIND_TIP}>Post Type</FieldLabel>
           <Select
             name="kind"
             className="sb-select"
@@ -179,10 +170,7 @@ export default function ResultForm({
         </div>
         {examNotification ? (
           <div>
-            <label className="sb-label inline-flex items-center gap-1.5">
-              Last Date to Apply
-              <InfoTooltip message={RESULT_DEADLINE_TIP} />
-            </label>
+            <FieldLabel tip={RESULT_DEADLINE_TIP}>Last Date to Apply</FieldLabel>
             <input
               type="date"
               name="deadline"
@@ -194,10 +182,7 @@ export default function ResultForm({
           </div>
         ) : (
           <div>
-            <label className="sb-label inline-flex items-center gap-1.5">
-              Result Type
-              <InfoTooltip message={RESULT_TYPE_TIP} />
-            </label>
+            <FieldLabel tip={RESULT_TYPE_TIP}>Result Type</FieldLabel>
             <Select
               name="type"
               className="sb-select"
@@ -216,65 +201,44 @@ export default function ResultForm({
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div>
-          <label className="sb-label inline-flex items-center gap-1.5">
-            Category (Optional)
-            <InfoTooltip message={RESULT_CATEGORY_TIP} />
-          </label>
-          <input
-            name="category"
-            placeholder="e.g., NET, JRF, SET, GATE"
-            className="sb-input"
-            maxLength={MAX_RESULT_CATEGORY}
-            value={draftFields.category}
-            onChange={(e) => updateDraftField("category", e.target.value)}
-          />
-          <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-            {draftFields.category.length}/{MAX_RESULT_CATEGORY} characters
-          </div>
-        </div>
-        <div>
-          <label className="sb-label inline-flex items-center gap-1.5">
-            Conducting Body (Optional)
-            <InfoTooltip message={RESULT_CONDUCTING_BODY_TIP} />
-          </label>
-          <input
-            name="conductingBody"
-            placeholder="e.g., UGC, NTA, CBSE"
-            className="sb-input"
-            maxLength={MAX_RESULT_CONDUCTING_BODY}
-            value={draftFields.conductingBody}
-            onChange={(e) => updateDraftField("conductingBody", e.target.value)}
-          />
-          <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-            {draftFields.conductingBody.length}/{MAX_RESULT_CONDUCTING_BODY} characters
-          </div>
-        </div>
-      </div>
-
-      <div>
-        <label className="sb-label inline-flex items-center gap-1.5">
-          Session (Optional)
-          <InfoTooltip message={RESULT_SESSION_TIP} />
-        </label>
-        <input
-          name="session"
-          placeholder="e.g., June 2024, December 2024"
-          className="sb-input"
-          maxLength={MAX_RESULT_SESSION}
-          value={draftFields.session}
-          onChange={(e) => updateDraftField("session", e.target.value)}
+        <TextField
+          id="result-category"
+          name="category"
+          label="Category"
+          optional
+          tip={RESULT_CATEGORY_TIP}
+          maxLength={MAX_RESULT_CATEGORY}
+          placeholder="e.g., NET, JRF, SET, GATE"
+          value={draftFields.category}
+          onValueChange={(value) => updateDraftField("category", value)}
         />
-        <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-          {draftFields.session.length}/{MAX_RESULT_SESSION} characters
-        </div>
+        <TextField
+          id="result-conducting-body"
+          name="conductingBody"
+          label="Conducting Body"
+          optional
+          tip={RESULT_CONDUCTING_BODY_TIP}
+          maxLength={MAX_RESULT_CONDUCTING_BODY}
+          placeholder="e.g., UGC, NTA, CBSE"
+          value={draftFields.conductingBody}
+          onValueChange={(value) => updateDraftField("conductingBody", value)}
+        />
       </div>
 
+      <TextField
+        id="result-session"
+        name="session"
+        label="Session"
+        optional
+        tip={RESULT_SESSION_TIP}
+        maxLength={MAX_RESULT_SESSION}
+        placeholder="e.g., June 2024, December 2024"
+        value={draftFields.session}
+        onValueChange={(value) => updateDraftField("session", value)}
+      />
+
       <div>
-        <label className="sb-label inline-flex items-center gap-1.5">
-          Description / Details
-          <InfoTooltip message={RESULT_DESCRIPTION_TIP} />
-        </label>
+        <FieldLabel tip={RESULT_DESCRIPTION_TIP}>Description / Details</FieldLabel>
         <Editor
           value={draftFields.description}
           onChange={(data) => updateDraftField("description", data)}
@@ -287,53 +251,43 @@ export default function ResultForm({
         />
       </div>
 
-      <div>
-        <label className="sb-label inline-flex items-center gap-1.5">
-          Official Notification URL (Optional)
-          <InfoTooltip message={RESULT_NOTIFICATION_LINK_TIP} />
-        </label>
-        <input
-          type="url"
-          pattern="https?://.+"
-          name="notificationLink"
-          placeholder="https://ugc.ac.in/notification.pdf"
-          className="sb-input"
-          maxLength={MAX_RESULT_NOTIFICATION_LINK}
-          value={draftFields.notificationLink}
-          onChange={(e) => updateDraftField("notificationLink", e.target.value)}
-        />
-        <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-          {draftFields.notificationLink.length}/{MAX_RESULT_NOTIFICATION_LINK} characters
-        </div>
-      </div>
+      <TextField
+        id="result-notification-link"
+        type="url"
+        pattern="https?://.+"
+        name="notificationLink"
+        label="Official Notification URL"
+        optional
+        tip={RESULT_NOTIFICATION_LINK_TIP}
+        placeholder="https://ugc.ac.in/notification.pdf"
+        maxLength={MAX_RESULT_NOTIFICATION_LINK}
+        value={draftFields.notificationLink}
+        onValueChange={(value) => updateDraftField("notificationLink", value)}
+      />
 
-      <div>
-        <label className="sb-label inline-flex items-center gap-1.5">
-          {examNotification
-            ? "Apply / Check Details URL (Optional)"
-            : "Result / Outcome URL (Optional)"}
-          <InfoTooltip message={RESULT_CHECK_OR_APPLY_LINK_TIP} />
-        </label>
-        <input
-          type="url"
-          pattern="https?://.+"
-          name="checkOrApplyLink"
-          placeholder={
-            examNotification
-              ? "https://nta.ac.in/apply"
-              : "https://ntaresults.nic.in/..."
-          }
-          className="sb-input"
-          maxLength={MAX_RESULT_CHECK_OR_APPLY_LINK}
-          value={draftFields.checkOrApplyLink}
-          onChange={(e) =>
-            updateDraftField("checkOrApplyLink", e.target.value)
-          }
-        />
-        <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-          {draftFields.checkOrApplyLink.length}/{MAX_RESULT_CHECK_OR_APPLY_LINK} characters
-        </div>
-      </div>
+      <TextField
+        id="result-check-or-apply-link"
+        type="url"
+        pattern="https?://.+"
+        name="checkOrApplyLink"
+        label={
+          examNotification
+            ? "Apply / Check Details URL"
+            : "Result / Outcome URL"
+        }
+        optional
+        tip={RESULT_CHECK_OR_APPLY_LINK_TIP}
+        placeholder={
+          examNotification
+            ? "https://nta.ac.in/apply"
+            : "https://ntaresults.nic.in/..."
+        }
+        maxLength={MAX_RESULT_CHECK_OR_APPLY_LINK}
+        value={draftFields.checkOrApplyLink}
+        onValueChange={(value) =>
+          updateDraftField("checkOrApplyLink", value)
+        }
+      />
 
       <div className="mt-2 flex justify-end gap-3">
         <FormCancelButton />

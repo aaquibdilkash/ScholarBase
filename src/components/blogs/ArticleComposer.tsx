@@ -24,7 +24,8 @@ import { actionErrorMessage, friendlyActionError } from "@/lib/utils";
 import type { Article } from "@prisma/client";
 import { upsertToList } from "@/utils/cacheMutation";
 import type { ArticleWithAuthor } from "@/types/cards";
-import { InfoTooltip } from "@/components/ui/InfoTooltip";
+import { FieldLabel } from "@/components/ui/FieldLabel";
+import { TextField } from "@/components/ui/TextField";
 import {
   ARTICLE_TITLE_TIP,
   ARTICLE_EXCERPT_TIP,
@@ -233,54 +234,38 @@ export function ArticleComposer({
           <CautionNote />
           <div className="space-y-6">
           <div className="grid gap-6 md:grid-cols-2">
-          <div>
-            <label className="sb-label inline-flex items-center gap-1.5">
-              Blog Title
-              <InfoTooltip message={ARTICLE_TITLE_TIP} />
-            </label>
-            <input
-              name="title"
-              value={draftFields.title}
-              onChange={(event) =>
-                updateDraftField("title", event.target.value)
-              }
-              placeholder="e.g., The Ultimate PhD Survival Guide"
-              className="sb-input"
-              required
-              maxLength={MAX_ARTICLE_TITLE}
-            />
-            <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-              {draftFields.title.length}/{MAX_ARTICLE_TITLE} characters
-            </div>
-          </div>
+          <TextField
+            id="article-title"
+            name="title"
+            label="Blog Title"
+            tip={ARTICLE_TITLE_TIP}
+            value={draftFields.title}
+            onValueChange={(value) => updateDraftField("title", value)}
+            placeholder="e.g., The Ultimate PhD Survival Guide"
+            required
+            maxLength={MAX_ARTICLE_TITLE}
+          />
 
-          <div>
-            <label className="sb-label inline-flex items-center gap-1.5">
-              Short Description
-              <InfoTooltip message={ARTICLE_EXCERPT_TIP} />
-            </label>
-            <input
-              name="excerpt"
-              value={draftFields.excerpt}
-              onChange={(event) =>
-                updateDraftField("excerpt", event.target.value)
-              }
-              placeholder="A brief summary of your article..."
-              className="sb-input"
-              required
-              maxLength={MAX_ARTICLE_EXCERPT}
-            />
-            <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-              {draftFields.excerpt.length}/{MAX_ARTICLE_EXCERPT} characters
-            </div>
-          </div>
+          <TextField
+            id="article-excerpt"
+            name="excerpt"
+            label="Short Description"
+            tip={ARTICLE_EXCERPT_TIP}
+            value={draftFields.excerpt}
+            onValueChange={(value) => updateDraftField("excerpt", value)}
+            placeholder="A brief summary of your article..."
+            required
+            maxLength={MAX_ARTICLE_EXCERPT}
+          />
 
           {/* Cover image upload */}
           <div>
-            <label className="sb-label inline-flex items-center gap-1.5">
-              Cover Image (Optional)
-              <InfoTooltip message="Main image shown on the article list card and detail page header." />
-            </label>
+            <FieldLabel
+              optional
+              tip="Main image shown on the article list card and detail page header."
+            >
+              Cover Image
+            </FieldLabel>
             <ContentImageUploadField
               kind="article-cover"
               value={draftFields.coverImageUrl}
@@ -291,10 +276,9 @@ export function ArticleComposer({
 
           <div className="flex min-w-0 flex-col">
             <div className="mb-3 flex items-center justify-between gap-3">
-              <label className="sb-label mb-0 inline-flex items-center gap-1.5">
+              <FieldLabel className="mb-0" tip={ARTICLE_CONTENT_TIP}>
                 Content
-                <InfoTooltip message={ARTICLE_CONTENT_TIP} />
-              </label>
+              </FieldLabel>
               <span className="rounded-full border border-blue-200 bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">
                 SB Editor
               </span>

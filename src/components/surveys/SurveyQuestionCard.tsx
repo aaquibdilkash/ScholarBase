@@ -43,8 +43,12 @@ export function SurveyQuestionCard({
         <div className="min-w-0">
           <h3 className="break-words whitespace-pre-wrap min-w-0 text-sm font-semibold text-slate-800 dark:text-slate-200">
             {question.title}
-            {question.required && (
+            {question.required ? (
               <span className="ml-1 text-red-500">*</span>
+            ) : (
+              <span className="ml-1 text-xs font-normal text-slate-400">
+                (Optional)
+              </span>
             )}
           </h3>
           <span className="text-xs text-slate-400 dark:text-slate-500">

@@ -7,7 +7,7 @@ import {
   type ManuscriptActionResult,
 } from "@/app/actions/manuscripts";
 import { ActionResultMessage } from "@/components/workspace/ActionResultMessage";
-import { InfoTooltip } from "@/components/ui/InfoTooltip";
+import { FieldLabel } from "@/components/ui/FieldLabel";
 import { SubmitBtn } from "@/components/ui/SubmitBtn";
 
 /**
@@ -38,25 +38,26 @@ const MAX_PAGE_LENGTH = 12;
 function Field({
   label,
   tooltip,
+  optional = false,
   hint,
   children,
 }: {
   label: string;
   tooltip: string;
+  optional?: boolean;
   hint?: string;
   children: React.ReactNode;
 }) {
   return (
-    <label className="block">
-      <span className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300">
+    <div>
+      <FieldLabel optional={optional} tip={tooltip}>
         {label}
-        <InfoTooltip message={tooltip} />
-      </span>
-      <span className="mt-1 block">{children}</span>
+      </FieldLabel>
+      <div className="mt-1">{children}</div>
       {hint ? (
-        <span className="mt-1 block text-xs text-slate-500 dark:text-slate-400">{hint}</span>
+        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{hint}</p>
       ) : null}
-    </label>
+    </div>
   );
 }
 
@@ -99,7 +100,8 @@ function PublishForm({ candidate }: { candidate: PublishCandidate }) {
         </Field>
 
         <Field
-          label="Issue (optional)"
+          label="Issue"
+          optional
           tooltip="Leave blank for a volume with continuous pagination."
         >
           <input
@@ -114,6 +116,7 @@ function PublishForm({ candidate }: { candidate: PublishCandidate }) {
 
         <Field
           label="Published on"
+          optional
           tooltip="Defaults to today. Cannot be in the future."
           hint="Leave blank for today."
         >
@@ -139,6 +142,7 @@ function PublishForm({ candidate }: { candidate: PublishCandidate }) {
 
         <Field
           label="Last page"
+          optional
           tooltip="The last page in the issue. Leave blank for a single-page item."
           hint={`${lastPage.length}/${MAX_PAGE_LENGTH} characters`}
         >

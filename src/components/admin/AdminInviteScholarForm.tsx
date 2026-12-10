@@ -75,7 +75,7 @@ function FieldLabel({
   return (
     <span className="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-200">
       {children}
-      {optional && <span className="font-normal text-slate-400">Optional</span>}
+      {optional && <span className="font-normal text-slate-400">(Optional)</span>}
     </span>
   );
 }
