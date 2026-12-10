@@ -27,7 +27,7 @@ import {
   AdminShieldUsageItem,
 } from "@/types/admin";
 import { ADMIN_PAGE_SIZE, MODULE_TO_CONTENT_TYPE } from "@/lib/constants";
-import { resultHref } from "@/lib/results/routes";
+import { examHref } from "@/lib/exams/routes";
 
 // Freeze/unfreeze content
 export async function toggleContentFreeze(
@@ -52,7 +52,7 @@ export async function toggleContentFreeze(
     event: prisma.callForPaper,
     academicPosition: prisma.academicPosition,
     help: prisma.helpPost,
-    result: prisma.examsAndResults,
+    exam: prisma.exam,
     contribution: prisma.contribution,
     supervisor: prisma.supervisor,
     recommendation: prisma.recommendation,
@@ -159,7 +159,7 @@ export async function getAdminStats() {
         'CallForPaper',
         'AcademicPosition',
         'HelpPost',
-        'ExamsAndResults',
+        'Exam',
         'Contribution',
         'Supervisor',
         'Recommendation',
@@ -189,7 +189,7 @@ export async function getAdminStats() {
     events: estimate("CallForPaper"),
     academicPositions: estimate("AcademicPosition"),
     help: estimate("HelpPost"),
-    results: estimate("ExamsAndResults"),
+    exams: estimate("Exam"),
     contributions: estimate("Contribution"),
     supervisors: estimate("Supervisor"),
     recommendations: estimate("Recommendation"),
@@ -538,7 +538,7 @@ export async function getAdminAppeals(
     researchTool: prisma.researchTool,
     researchGrant: prisma.researchGrant,
     course: prisma.course,
-    result: prisma.examsAndResults,
+    exam: prisma.exam,
     contribution: prisma.contribution,
     help: prisma.helpPost,
     event: prisma.callForPaper,
@@ -556,7 +556,7 @@ export async function getAdminAppeals(
     researchGrantComment: prisma.researchGrantComment,
     courseComment: prisma.courseComment,
     journalComment: prisma.journalComment,
-    resultComment: prisma.examsAndResultsComment,
+    examComment: prisma.examComment,
     surveyComment: prisma.surveyComment,
     callForPaperComment: prisma.callForPaperComment,
     admissionComment: prisma.admissionComment,
@@ -576,7 +576,7 @@ export async function getAdminAppeals(
     researchGrantComment: { fk: "researchGrantId", parentCt: "researchGrant" },
     courseComment: { fk: "courseId", parentCt: "course" },
     journalComment: { fk: "journalId", parentCt: "journal" },
-    resultComment: { fk: "examsAndResultsId", parentCt: "result" },
+    examComment: { fk: "examId", parentCt: "exam" },
     surveyComment: { fk: "surveyId", parentCt: "survey" },
     callForPaperComment: { fk: "callForPaperId", parentCt: "callForPaper" },
     admissionComment: { fk: "admissionId", parentCt: "admission" },
@@ -674,7 +674,7 @@ export async function getAdminAppeals(
       else if (linkCt === "admission")
         detailHref = `/admissions/${linkId}`;
       else if (linkCt === "help") detailHref = `/help/${linkId}`;
-      else if (linkCt === "result") detailHref = resultHref(linkId);
+      else if (linkCt === "exam" || linkCt === "result") detailHref = examHref(linkId);
       else if (linkCt === "contribution")
         detailHref = `/contributions/${linkId}`;
       else if (linkCt === "supervisor")
@@ -888,7 +888,7 @@ export async function getAdminContent(
       events: { modelKey: "callForPaperComment", model: prisma.callForPaperComment as unknown as AdminCommentModel },
       academicPositions: { modelKey: "academicPositionComment", model: prisma.academicPositionComment as unknown as AdminCommentModel },
       help: { modelKey: "helpComment", model: prisma.helpPostComment as unknown as AdminCommentModel },
-      results: { modelKey: "resultComment", model: prisma.examsAndResultsComment as unknown as AdminCommentModel },
+      exams: { modelKey: "examComment", model: prisma.examComment as unknown as AdminCommentModel },
       contributions: { modelKey: "contributionComment", model: prisma.contributionComment as unknown as AdminCommentModel },
       supervisors: { modelKey: "supervisorComment", model: prisma.supervisorComment as unknown as AdminCommentModel },
       recommendations: { modelKey: "recommendationComment", model: prisma.recommendationComment as unknown as AdminCommentModel },
@@ -967,7 +967,7 @@ export async function getAdminContent(
         case "callForPaper": href = `/call-for-papers/${parentId}`; break;
         case "academicPosition": href = `/academic-positions/${parentId}`; break;
         case "helpPost": href = `/help/${parentId}`; break;
-        case "examsAndResults": href = resultHref(parentId); break;
+        case "exam": href = examHref(parentId); break;
         case "contribution": href = `/contributions/${parentId}`; break;
         case "supervisor": href = `/supervisor/${parentId}`; break;
         case "researchSurvey": href = `/surveys/${parentId}`; break;
@@ -1030,9 +1030,9 @@ export async function getAdminContent(
         model: prisma.helpPost,
         detailHref: (item) => `/help/${item.id}`,
       },
-      results: {
-        model: prisma.examsAndResults,
-        detailHref: (item) => resultHref(item.id),
+      exams: {
+        model: prisma.exam,
+        detailHref: (item) => examHref(item.id),
       },
       contributions: {
         model: prisma.contribution,

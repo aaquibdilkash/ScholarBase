@@ -17,7 +17,7 @@ export type VoteTargetType =
     | "researchTool"
     | "researchGrant"
     | "course"
-    | "result"
+    | "exam"
     | "contribution"
     | "publication"
     | "survey";

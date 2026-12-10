@@ -270,7 +270,7 @@ WHERE journal."isDeleted" = false
   )) <> ''
 ON CONFLICT ("entityType", "entityId") DO NOTHING;
 
-\echo 'Enqueuing results (ExamsAndResults)'
+\echo 'Enqueuing exams (Exam)'
 INSERT INTO "public"."EmbeddingJob" (
     "id",
     "entityType",
@@ -280,20 +280,20 @@ INSERT INTO "public"."EmbeddingJob" (
 )
 SELECT
     gen_random_uuid()::text,
-    'RESULT',
-    result."id",
+    'EXAM',
+    exam."id",
     now(),
     now()
-FROM "public"."ExamsAndResults" AS result
-WHERE result."isDeleted" = false
-  AND result."embedding" IS NULL
+FROM "public"."Exam" AS exam
+WHERE exam."isDeleted" = false
+  AND exam."embedding" IS NULL
   AND btrim(concat_ws(
       ' ',
-      result."title",
-      result."description",
-      result."category",
-      result."conductingBody",
-      result."session"
+      exam."title",
+      exam."description",
+      exam."category",
+      exam."conductingBody",
+      exam."session"
   )) <> ''
 ON CONFLICT ("entityType", "entityId") DO NOTHING;
 

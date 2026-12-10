@@ -36,7 +36,7 @@ const EXPECTED_TARGET_TYPE: Record<ModuleKey, string> = {
   RESEARCH_GRANT: "researchGrant",
   COURSE: "course",
   JOURNAL: "journal",
-  RESULT: "result",
+  EXAM: "exam",
   RESEARCH_SURVEY: "survey",
   CALL_FOR_PAPER: "callForPaper",
   ADMISSION: "admission",

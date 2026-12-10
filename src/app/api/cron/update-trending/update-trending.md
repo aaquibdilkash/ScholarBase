@@ -24,7 +24,7 @@ DECLARE
     'ResearchTool',
     'ResearchGrant',
     'Course',
-    'ExamsAndResults',
+    'Exam',
     'CallForPaper',
     'Admission',
     'AcademicPosition',
@@ -164,7 +164,7 @@ BEGIN
           COALESCE("researchToolCount", 0) +
           COALESCE("recommendationCount", 0) +
           COALESCE("supervisorCount", 0) +
-          COALESCE("resultCount", 0) +
+          COALESCE("examCount", 0) +
           COALESCE("contributionCount", 0) +
           COALESCE("publicationCount", 0) +
           COALESCE("surveyCount", 0) +

@@ -11,7 +11,7 @@ import {
   ResearchGrant,
   ResearchSurvey,
   ResearchTool,
-  ExamsAndResults,
+  Exam,
   SocialPost,
   Supervisor,
   Course,
@@ -24,7 +24,7 @@ import {
   ResearchGrantComment,
   CourseComment,
   JournalComment,
-  ExamsAndResultsComment,
+  ExamComment,
   SurveyComment,
   CallForPaperComment,
   AdmissionComment,
@@ -62,7 +62,7 @@ export type CommentItem =
   | ResearchGrantComment
   | CourseComment
   | JournalComment
-  | ExamsAndResultsComment
+  | ExamComment
   | SurveyComment
   | CallForPaperComment
   | AdmissionComment
@@ -85,7 +85,7 @@ export type ContentItem =
   | (Course & { author: User })
   | (AcademicPosition & { author: User })
   | (HelpPost & { author: User })
-  | (ExamsAndResults & { author: User })
+  | (Exam & { author: User })
   | (Contribution & { author: User })
   | (Supervisor & { author: User })
   | (ResearchSurvey & { author: User })

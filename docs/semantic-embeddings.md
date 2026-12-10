@@ -19,7 +19,7 @@ trigram + `tsvector` indexes, and no search query reads an embedding.
 | Research grant    | `ResearchGrant`    | `title`, `description`                                                                                                            |
 | Course            | `Course`           | `title`, `provider`, `instructor`, `format`, `level`, `description`                                                               |
 | Journal           | `Journal`          | `title`, `subjectArea`, `about`, DOAJ subjects/keywords, Scopus subject areas, JCR disciplines, SCImago categories/areas, `publisher` |
-| Result            | `ExamsAndResults`  | `title`, `description`, `category`, `conductingBody`, `session`                                                                   |
+| Exam              | `Exam`             | `title`, `description`, `category`, `conductingBody`, `session`                                                                   |
 | Survey            | `ResearchSurvey`   | `title`, `description`                                                                                                            |
 | Call for papers   | `CallForPaper`     | `title`, `location`, `description`                                                                                                |
 | Admission         | `Admission`        | `university`, `department`, `level`, `description`                                                                                |
@@ -243,7 +243,7 @@ card via `<RelatedContent>`:
 | `/grants/[id]`             | `RESEARCH_GRANT`    | Related grants             |
 | `/learn/[id]`              | `COURSE`            | Related courses            |
 | `/journal-finder/[id]`           | `JOURNAL`           | Related journals           |
-| `/results/[id]`            | `RESULT`            | Related results            |
+| `/exams/[id]`              | `EXAM`              | Related exam updates       |
 | `/surveys/[id]`            | `RESEARCH_SURVEY`   | Related surveys            |
 | `/call-for-papers/[id]`    | `CALL_FOR_PAPER`    | Related events             |
 | `/admissions/[id]`         | `ADMISSION`         | Related admissions         |

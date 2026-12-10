@@ -15,7 +15,7 @@ import {
   buildResearchGrantText,
   buildResearchSurveyText,
   buildResearchToolText,
-  buildResultText,
+  buildExamText,
   buildScholarText,
   buildSocialPostText,
   buildSupervisorText,
@@ -198,9 +198,9 @@ describe("semantic text projections", () => {
     );
   });
 
-  it("combines result metadata", () => {
+  it("combines exam metadata", () => {
     expect(
-      buildResultText({
+      buildExamText({
         title: "UGC NET June 2024",
         description: "Final answer key released.",
         category: "NET",

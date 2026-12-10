@@ -41,8 +41,9 @@ import { ResearchToolCard } from "@/components/research-tools/ResearchToolCard";
 import { ResearchGrantCard } from "@/components/grants/ResearchGrantCard";
 import { CourseCard } from "@/components/courses/CourseCard";
 import { SupervisorCard } from "@/components/supervisor/SupervisorCard";
-import { ResultCard } from "@/components/results/ResultCard";
-import { RESULTS_BASE_PATH, resultHref } from "@/lib/results/routes";
+import { ExamCard } from "@/components/exams/ExamCard";
+import { EXAMS_BASE_PATH, examHref } from "@/lib/exams/routes";
+import { examActivityLabel } from "@/lib/exams/post-types";
 import { ContributionCard } from "@/components/contributions/ContributionCard";
 import { PublicationCard } from "@/components/publications/PublicationCard";
 import { SurveyCard } from "@/components/surveys/SurveyCard";
@@ -64,7 +65,7 @@ import {
   JournalType,
   ResearchToolType,
   SupervisorType,
-  ResultType,
+  ExamType,
   ContributionType,
   SurveyType,
   ResearchGrantType,
@@ -222,12 +223,12 @@ const SECTIONS: SectionWithCount[] = [
       )),
   },
   {
-    key: "results",
-    title: "Exams & Results",
-    emptyMessage: "No exam notifications or results posted yet.",
-    renderItems: (items: ResultType[], currentUserId) =>
-      items.map((r) => (
-        <ResultCard key={r.id} result={r} currentUserId={currentUserId} />
+    key: "exams",
+    title: "Exams",
+    emptyMessage: "No exam updates posted yet.",
+    renderItems: (items: ExamType[], currentUserId) =>
+      items.map((item) => (
+        <ExamCard key={item.id} exam={item} currentUserId={currentUserId} />
       )),
   },
   {
@@ -922,7 +923,7 @@ const ACTIVITY_META: Record<
     href: (id) => `/academic-positions/${id}`,
   },
   HELP_POST: { label: "help post", href: (id) => `/help/${id}` },
-  RESULT: { label: "result", href: resultHref },
+  EXAM: { label: "exam update", href: examHref },
   CONTRIBUTION: { label: "contribution", href: (id) => `/contributions/${id}` },
   SUPERVISOR: { label: "supervisor", href: (id) => `/supervisor/${id}` },
   RECOMMENDATION: {
@@ -948,7 +949,7 @@ const ACTIVITY_META: Record<
   RESEARCH_TOOL_COMMENT: { label: "comment" },
   RESEARCH_GRANT_COMMENT: { label: "comment" },
   COURSE_COMMENT: { label: "comment" },
-  RESULT_COMMENT: { label: "comment" },
+  EXAM_COMMENT: { label: "comment" },
   CONTRIBUTION_COMMENT: { label: "comment" },
   PUBLICATION_COMMENT: { label: "comment" },
   RESEARCH_SURVEY_COMMENT: { label: "comment" },
@@ -976,7 +977,7 @@ const MODULE_ROUTE: Record<string, string> = {
   CALL_FOR_PAPER: "/call-for-papers",
   ACADEMIC_POSITION: "/academic-positions",
   HELP_POST: "/help",
-  RESULT: RESULTS_BASE_PATH,
+  EXAM: EXAMS_BASE_PATH,
   CONTRIBUTION: "/contributions",
   SUPERVISOR: "/supervisor",
   RECOMMENDATION: "/supervisor",
@@ -1001,9 +1002,13 @@ export function ActivityItemCard({ item }: { item: ActivityItem }) {
   const meta = ACTIVITY_META[item.moduleType] ?? { label: "content" };
   const DELIM = "|||";
   const parts = item.entityTitle.split(DELIM);
-  const resultKind = item.moduleType === "RESULT" ? parts[1] : undefined;
+  const isExamActivity =
+    item.moduleType === "EXAM" || item.moduleType === "RESULT";
+  const examPostType = isExamActivity ? parts[1] : undefined;
   const label =
-    resultKind === "EXAM_NOTIFICATION" ? "exam notification" : meta.label;
+    isExamActivity && examPostType
+      ? examActivityLabel(examPostType)
+      : meta.label;
 
   // Comments/replies jump straight to the post's comment section. The base
   // href comes from ACTIVITY_META; we append the `#comments` anchor the post
@@ -1029,8 +1034,7 @@ export function ActivityItemCard({ item }: { item: ActivityItem }) {
   // Structured entityTitle delimiter used by formatCommentActivityTitle
   // (transactions.ts) and the recommendation activity builder
   // (actions/recommendations.ts). Keep in sync with those.
-  const displayEntityTitle =
-    item.moduleType === "RESULT" ? parts[0] : item.entityTitle;
+  const displayEntityTitle = isExamActivity ? parts[0] : item.entityTitle;
 
   // Publish + Recommendation is rendered as "recommended ..." instead of "published".
   const actionText =

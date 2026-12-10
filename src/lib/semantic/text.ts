@@ -28,7 +28,7 @@ export type EmbeddingEntityType =
   | "RESEARCH_GRANT"
   | "COURSE"
   | "JOURNAL"
-  | "RESULT"
+  | "EXAM"
   | "RESEARCH_SURVEY"
   | "CALL_FOR_PAPER"
   | "ADMISSION"
@@ -53,7 +53,7 @@ export const EMBEDDING_TABLES = {
   RESEARCH_GRANT: "ResearchGrant",
   COURSE: "Course",
   JOURNAL: "Journal",
-  RESULT: "ExamsAndResults",
+  EXAM: "Exam",
   RESEARCH_SURVEY: "ResearchSurvey",
   CALL_FOR_PAPER: "CallForPaper",
   ADMISSION: "Admission",
@@ -98,7 +98,7 @@ export const EMBEDDING_TRIGGER_FIELDS = {
     "scimagoAreas",
     "publisher",
   ],
-  RESULT: ["title", "description", "category", "conductingBody", "session"],
+  EXAM: ["title", "description", "category", "conductingBody", "session"],
   RESEARCH_SURVEY: ["title", "description"],
   CALL_FOR_PAPER: ["title", "category", "eventDate", "location", "description"],
   ADMISSION: ["university", "department", "level", "description"],
@@ -191,7 +191,7 @@ export type JournalTextSource = {
   scimagoAreas: string[];
 };
 
-export type ResultTextSource = {
+export type ExamTextSource = {
   title: string;
   description: string;
   category: string | null;
@@ -337,8 +337,8 @@ export function buildJournalText(source: JournalTextSource): string {
     .join("\n");
 }
 
-export function buildResultText(source: ResultTextSource): string {
-  return joinFields(source, EMBEDDING_TRIGGER_FIELDS.RESULT);
+export function buildExamText(source: ExamTextSource): string {
+  return joinFields(source, EMBEDDING_TRIGGER_FIELDS.EXAM);
 }
 
 export function buildResearchSurveyText(

@@ -160,18 +160,17 @@ export const RECOMMENDATION_ANONYMOUS_TIP = "Post this recommendation without re
 export const REJECTION_REASON_TIP = "Provide a clear reason for rejection. This will be visible to the content author.";
 
 // -----------------------------------------------------------------------------
-// RESULTS MODULE
+// EXAMS MODULE
 // -----------------------------------------------------------------------------
-export const RESULT_KIND_TIP = "Choose whether this announces an exam or declares a result.";
-export const RESULT_TITLE_TIP = "A descriptive title for the exam notification or result.";
-export const RESULT_TYPE_TIP = "The outcome subject for a result notification.";
-export const RESULT_DEADLINE_TIP = "The last date to apply for this exam. Shown as \"Apply by\" in the publish notification.";
-export const RESULT_CATEGORY_TIP = "The specific exam or result category (e.g., NET, GATE, CAT).";
-export const RESULT_CONDUCTING_BODY_TIP = "The organization that conducted the exam or process.";
-export const RESULT_SESSION_TIP = "The exam session or cycle (e.g., June 2024, December 2024).";
-export const RESULT_DESCRIPTION_TIP = "Key details about the exam, result, cutoffs, and statistics.";
-export const RESULT_NOTIFICATION_LINK_TIP = "URL to the official notification.";
-export const RESULT_CHECK_OR_APPLY_LINK_TIP = "Where candidates check their result or apply for the exam.";
+export const EXAM_POST_TYPE_TIP = "Choose the stage or notice type (exam notification, admit card, answer key, result, cut-off, counselling, etc.).";
+export const EXAM_TITLE_TIP = "A descriptive title for the exam notice or result.";
+export const EXAM_DEADLINE_TIP = "Relevant closing, exam, or challenge date (required for new exam notifications).";
+export const EXAM_CATEGORY_TIP = "The specific exam category (e.g., NET, GATE, CAT, UPSC).";
+export const EXAM_CONDUCTING_BODY_TIP = "The organization conducting the exam or releasing the notice.";
+export const EXAM_SESSION_TIP = "The exam session or cycle (e.g., June 2024, December 2024).";
+export const EXAM_DESCRIPTION_TIP = "Key details, instructions, cut-offs, or summary notes.";
+export const EXAM_NOTIFICATION_LINK_TIP = "URL to the official notification PDF or circular.";
+export const EXAM_CHECK_OR_APPLY_LINK_TIP = "Direct portal URL to apply, download, challenge, or check results.";
 
 // -----------------------------------------------------------------------------
 // HELP / FEEDBACK MODULE

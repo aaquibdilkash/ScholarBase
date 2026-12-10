@@ -1,8 +1,8 @@
 "use client";
-import { Select } from "@/components/ui/Select";
 
+import { Select } from "@/components/ui/Select";
 import { useRouter } from "next/navigation";
-import { createResult, updateResult } from "@/app/actions/results";
+import { createExam, updateExam } from "@/app/actions/exams";
 import { SubmitBtnWithAuth } from "@/components/ui/SubmitBtnWithAuth";
 import { useFormDraft } from "@/hooks/useFormDraft";
 import { useFormSubmit } from "@/hooks/useFormSubmit";
@@ -12,41 +12,38 @@ import { useQueryClient } from "@tanstack/react-query";
 import { upsertToList } from "@/utils/cacheMutation";
 import { CautionNote } from "@/components/ui/CautionNote";
 import {
-  MAX_RESULT_TITLE,
-  MAX_RESULT_CATEGORY,
-  MAX_RESULT_CONDUCTING_BODY,
-  MAX_RESULT_SESSION,
-  MAX_RESULT_DESCRIPTION,
-  MAX_RESULT_NOTIFICATION_LINK,
-  MAX_RESULT_CHECK_OR_APPLY_LINK,
+  MAX_EXAM_TITLE,
+  MAX_EXAM_CATEGORY,
+  MAX_EXAM_CONDUCTING_BODY,
+  MAX_EXAM_SESSION,
+  MAX_EXAM_DESCRIPTION,
+  MAX_EXAM_NOTIFICATION_LINK,
+  MAX_EXAM_CHECK_OR_APPLY_LINK,
 } from "@/lib/constants";
 import { getRichTextLength } from "@/lib/html";
-import type { ResultWithAuthor } from "@/types/cards";
+import type { ExamWithAuthor } from "@/types/cards";
 import { FieldLabel } from "@/components/ui/FieldLabel";
 import { TextField } from "@/components/ui/TextField";
 import {
-  RESULT_KIND_OPTIONS,
-  RESULT_OUTCOME_OPTIONS,
-  isExamNotification,
-} from "@/lib/results/entry-types";
-import { resultHref } from "@/lib/results/routes";
+  EXAM_POST_TYPE_OPTIONS,
+  getExamPostTypeMeta,
+} from "@/lib/exams/post-types";
+import { examHref } from "@/lib/exams/routes";
 import {
-  RESULT_KIND_TIP,
-  RESULT_TITLE_TIP,
-  RESULT_TYPE_TIP,
-  RESULT_DEADLINE_TIP,
-  RESULT_CATEGORY_TIP,
-  RESULT_CONDUCTING_BODY_TIP,
-  RESULT_SESSION_TIP,
-  RESULT_DESCRIPTION_TIP,
-  RESULT_NOTIFICATION_LINK_TIP,
-  RESULT_CHECK_OR_APPLY_LINK_TIP,
+  EXAM_POST_TYPE_TIP,
+  EXAM_TITLE_TIP,
+  EXAM_DEADLINE_TIP,
+  EXAM_CATEGORY_TIP,
+  EXAM_CONDUCTING_BODY_TIP,
+  EXAM_SESSION_TIP,
+  EXAM_DESCRIPTION_TIP,
+  EXAM_NOTIFICATION_LINK_TIP,
+  EXAM_CHECK_OR_APPLY_LINK_TIP,
 } from "@/constants/tooltips";
 
-export type ResultFormValues = {
+export type ExamFormValues = {
   title: string;
-  kind: string;
-  type: string;
+  postType: string;
   category: string;
   conductingBody: string;
   session: string;
@@ -56,20 +53,19 @@ export type ResultFormValues = {
   checkOrApplyLink: string;
 };
 
-export default function ResultForm({
+export default function ExamForm({
   mode,
-  resultId,
+  examId,
   initialValues,
 }: {
   mode: "create" | "edit";
-  resultId?: string;
-  initialValues?: Partial<ResultFormValues>;
+  examId?: string;
+  initialValues?: Partial<ExamFormValues>;
 }) {
   const router = useRouter();
   const initial = {
     title: initialValues?.title ?? "",
-    kind: initialValues?.kind ?? "RESULT_NOTIFICATION",
-    type: initialValues?.type ?? "EXAM",
+    postType: initialValues?.postType ?? "EXAM_NOTIFICATION",
     category: initialValues?.category ?? "",
     conductingBody: initialValues?.conductingBody ?? "",
     session: initialValues?.session ?? "",
@@ -79,13 +75,13 @@ export default function ResultForm({
     checkOrApplyLink: initialValues?.checkOrApplyLink ?? "",
   };
 
-  const draftKey = mode === "edit" ? null : "draft_result_create";
+  const draftKey = mode === "edit" ? null : "draft_exam_create";
   const [draftFields, updateDraftField, resetDraft] = useFormDraft(
     draftKey,
-    initial
+    initial,
   );
   const queryClient = useQueryClient();
-  const examNotification = isExamNotification(draftFields.kind);
+  const meta = getExamPostTypeMeta(draftFields.postType);
 
   const { submitting, submit } = useFormSubmit(
     mode !== "edit" ? resetDraft : undefined,
@@ -93,29 +89,29 @@ export default function ResultForm({
       resetOnSuccess: mode !== "edit",
       successMessage:
         mode === "create"
-          ? "Exam / result published successfully!"
-          : "Exam / result updated successfully!",
+          ? "Exam post published successfully!"
+          : "Exam post updated successfully!",
       errorMessage:
         mode === "create"
-          ? "Failed to publish exam / result."
-          : "Failed to update exam / result.",
+          ? "Failed to publish exam post."
+          : "Failed to update exam post.",
       onSuccess: (response) => {
         if (response.success && response.data) {
-          const data = response.data as ResultWithAuthor;
-          upsertToList<ResultWithAuthor>(
+          const data = response.data as ExamWithAuthor;
+          upsertToList<ExamWithAuthor>(
             queryClient,
-            ["results"],
+            ["exams"],
             data,
             mode,
           );
-          router.push(resultHref(data.id));
+          router.push(examHref(data.id));
         }
       },
     },
   );
 
   const isDescriptionOverLimit =
-    getRichTextLength(draftFields.description) > MAX_RESULT_DESCRIPTION;
+    getRichTextLength(draftFields.description) > MAX_EXAM_DESCRIPTION;
   const isFormOverLimit = isDescriptionOverLimit;
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -125,10 +121,10 @@ export default function ResultForm({
     const formData = new FormData(e.currentTarget);
 
     await submit(() => {
-      if (mode === "edit" && resultId) {
-        return updateResult(formData, resultId);
+      if (mode === "edit" && examId) {
+        return updateExam(formData, examId);
       } else {
-        return createResult(formData);
+        return createExam(formData);
       }
     });
   }
@@ -140,12 +136,12 @@ export default function ResultForm({
     >
       <CautionNote />
       <TextField
-        id="result-title"
+        id="exam-title"
         name="title"
         label="Title"
-        tip={RESULT_TITLE_TIP}
-        maxLength={MAX_RESULT_TITLE}
-        placeholder="e.g., UGC NET June 2024 Results Declared"
+        tip={EXAM_TITLE_TIP}
+        maxLength={MAX_EXAM_TITLE}
+        placeholder="e.g., UGC NET June 2026 Admit Card Released"
         required
         value={draftFields.title}
         onValueChange={(value) => updateDraftField("title", value)}
@@ -153,72 +149,65 @@ export default function ResultForm({
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
-          <FieldLabel tip={RESULT_KIND_TIP}>Post Type</FieldLabel>
+          <FieldLabel htmlFor="exam-post-type" tip={EXAM_POST_TYPE_TIP}>
+            Post Type
+          </FieldLabel>
           <Select
-            name="kind"
+            id="exam-post-type"
+            name="postType"
             className="sb-select"
             required
-            value={draftFields.kind}
-            onChange={(e) => updateDraftField("kind", e.target.value)}
+            value={draftFields.postType}
+            onChange={(e) => updateDraftField("postType", e.target.value)}
           >
-            {RESULT_KIND_OPTIONS.map((option) => (
+            {EXAM_POST_TYPE_OPTIONS.map((option) => (
               <option key={option.value} value={option.value}>
                 {option.label}
               </option>
             ))}
           </Select>
         </div>
-        {examNotification ? (
+        {meta.deadlineMode !== "none" && (
           <div>
-            <FieldLabel tip={RESULT_DEADLINE_TIP}>Last Date to Apply</FieldLabel>
+            <FieldLabel
+              htmlFor="exam-deadline"
+              optional={meta.deadlineMode === "optional"}
+              tip={EXAM_DEADLINE_TIP}
+            >
+              {meta.deadlineFieldLabel ?? "Last Date"}
+            </FieldLabel>
             <input
+              id="exam-deadline"
               type="date"
               name="deadline"
               className="sb-input"
-              required
+              required={meta.deadlineMode === "required"}
               value={draftFields.deadline}
               onChange={(e) => updateDraftField("deadline", e.target.value)}
             />
-          </div>
-        ) : (
-          <div>
-            <FieldLabel tip={RESULT_TYPE_TIP}>Result Type</FieldLabel>
-            <Select
-              name="type"
-              className="sb-select"
-              required
-              value={draftFields.type}
-              onChange={(e) => updateDraftField("type", e.target.value)}
-            >
-              {RESULT_OUTCOME_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </Select>
           </div>
         )}
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <TextField
-          id="result-category"
+          id="exam-category"
           name="category"
           label="Category"
           optional
-          tip={RESULT_CATEGORY_TIP}
-          maxLength={MAX_RESULT_CATEGORY}
+          tip={EXAM_CATEGORY_TIP}
+          maxLength={MAX_EXAM_CATEGORY}
           placeholder="e.g., NET, JRF, SET, GATE"
           value={draftFields.category}
           onValueChange={(value) => updateDraftField("category", value)}
         />
         <TextField
-          id="result-conducting-body"
+          id="exam-conducting-body"
           name="conductingBody"
           label="Conducting Body"
           optional
-          tip={RESULT_CONDUCTING_BODY_TIP}
-          maxLength={MAX_RESULT_CONDUCTING_BODY}
+          tip={EXAM_CONDUCTING_BODY_TIP}
+          maxLength={MAX_EXAM_CONDUCTING_BODY}
           placeholder="e.g., UGC, NTA, CBSE"
           value={draftFields.conductingBody}
           onValueChange={(value) => updateDraftField("conductingBody", value)}
@@ -226,23 +215,23 @@ export default function ResultForm({
       </div>
 
       <TextField
-        id="result-session"
+        id="exam-session"
         name="session"
         label="Session"
         optional
-        tip={RESULT_SESSION_TIP}
-        maxLength={MAX_RESULT_SESSION}
-        placeholder="e.g., June 2024, December 2024"
+        tip={EXAM_SESSION_TIP}
+        maxLength={MAX_EXAM_SESSION}
+        placeholder="e.g., June 2026, December 2026"
         value={draftFields.session}
         onValueChange={(value) => updateDraftField("session", value)}
       />
 
       <div>
-        <FieldLabel tip={RESULT_DESCRIPTION_TIP}>Description / Details</FieldLabel>
+        <FieldLabel tip={EXAM_DESCRIPTION_TIP}>Description / Details</FieldLabel>
         <Editor
           value={draftFields.description}
           onChange={(data) => updateDraftField("description", data)}
-          maxLength={MAX_RESULT_DESCRIPTION}
+          maxLength={MAX_EXAM_DESCRIPTION}
         />
         <input
           type="hidden"
@@ -252,41 +241,31 @@ export default function ResultForm({
       </div>
 
       <TextField
-        id="result-notification-link"
+        id="exam-notification-link"
         type="url"
         pattern="https?://.+"
         name="notificationLink"
         label="Official Notification URL"
         optional
-        tip={RESULT_NOTIFICATION_LINK_TIP}
+        tip={EXAM_NOTIFICATION_LINK_TIP}
         placeholder="https://ugc.ac.in/notification.pdf"
-        maxLength={MAX_RESULT_NOTIFICATION_LINK}
+        maxLength={MAX_EXAM_NOTIFICATION_LINK}
         value={draftFields.notificationLink}
         onValueChange={(value) => updateDraftField("notificationLink", value)}
       />
 
       <TextField
-        id="result-check-or-apply-link"
+        id="exam-check-or-apply-link"
         type="url"
         pattern="https?://.+"
         name="checkOrApplyLink"
-        label={
-          examNotification
-            ? "Apply / Check Details URL"
-            : "Result / Outcome URL"
-        }
+        label={meta.actionFieldLabel}
         optional
-        tip={RESULT_CHECK_OR_APPLY_LINK_TIP}
-        placeholder={
-          examNotification
-            ? "https://nta.ac.in/apply"
-            : "https://ntaresults.nic.in/..."
-        }
-        maxLength={MAX_RESULT_CHECK_OR_APPLY_LINK}
+        tip={EXAM_CHECK_OR_APPLY_LINK_TIP}
+        placeholder={meta.actionPlaceholder}
+        maxLength={MAX_EXAM_CHECK_OR_APPLY_LINK}
         value={draftFields.checkOrApplyLink}
-        onValueChange={(value) =>
-          updateDraftField("checkOrApplyLink", value)
-        }
+        onValueChange={(value) => updateDraftField("checkOrApplyLink", value)}
       />
 
       <div className="mt-2 flex justify-end gap-3">

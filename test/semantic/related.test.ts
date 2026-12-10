@@ -25,7 +25,7 @@ vi.mock("@/lib/db", () => {
       researchGrant: delegate("researchGrant"),
       course: delegate("course"),
       journal: delegate("journal"),
-      examsAndResults: delegate("examsAndResults"),
+      exam: delegate("exam"),
       researchSurvey: delegate("researchSurvey"),
       callForPaper: delegate("callForPaper"),
       admission: delegate("admission"),

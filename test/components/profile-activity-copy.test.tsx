@@ -89,7 +89,7 @@ describe("ActivityItemCard headlines", () => {
     expect(text).not.toContain("published article");
   });
 
-  it("uses specific labels for calls for papers and exam notifications", async () => {
+  it("uses specific labels for calls for papers and exam post types", async () => {
     await draw(item({
       moduleType: "CALL_FOR_PAPER",
       entityId: "cfp-1",
@@ -98,12 +98,21 @@ describe("ActivityItemCard headlines", () => {
     expect(container.textContent).toContain("published call for papers");
 
     await draw(item({
-      moduleType: "RESULT",
-      entityId: "result-1",
+      moduleType: "EXAM",
+      entityId: "exam-1",
       entityTitle: "NET application window|||EXAM_NOTIFICATION",
     }));
     expect(container.textContent).toContain("published exam notification");
     expect(container.textContent).toContain("NET application window");
     expect(container.textContent).not.toContain("|||EXAM_NOTIFICATION");
+
+    await draw(item({
+      moduleType: "EXAM",
+      entityId: "exam-2",
+      entityTitle: "NET hall ticket|||ADMIT_CARD",
+    }));
+    expect(container.textContent).toContain("published admit card notice");
+    expect(container.textContent).toContain("NET hall ticket");
+    expect(container.textContent).not.toContain("|||ADMIT_CARD");
   });
 });

@@ -7,7 +7,7 @@ import {
   contentEntries,
   staticEntries,
 } from "@/lib/sitemap";
-import { resultHref } from "@/lib/results/routes";
+import { examHref } from "@/lib/exams/routes";
 
 // `next build` runs without runtime secrets and the database is unreachable
 // there, so the route must never be prerendered. It stays cheap at runtime
@@ -67,7 +67,7 @@ const getSitemapData = unstable_cache(
         where: { isDeleted: false },
         select: { id: true, createdAt: true, editedAt: true },
       }),
-      prisma.examsAndResults.findMany({
+      prisma.exam.findMany({
         where: { isDeleted: false },
         select: { id: true, createdAt: true, editedAt: true },
       }),
@@ -150,7 +150,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       (item) => `/academic-positions/${item.id}`,
     ),
     ...contentEntries(events, (item) => `/call-for-papers/${item.id}`),
-    ...contentEntries(results, (item) => resultHref(item.id)),
+    ...contentEntries(results, (item) => examHref(item.id)),
     ...contentEntries(helpPosts, (item) => `/help/${item.id}`),
     ...contentEntries(socialPosts, (item) => `/feed/${item.id}`),
     ...contentEntries(supervisors, (item) => `/supervisor/${item.id}`),

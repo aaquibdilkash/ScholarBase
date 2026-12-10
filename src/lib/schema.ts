@@ -36,7 +36,7 @@ export const CONTENT_SCHEMA = {
   admission: "CreativeWork",
   academicPosition: "JobPosting",
   callForPaper: "CreativeWork",
-  result: "CreativeWork",
+  exam: "CreativeWork",
   helpPost: "DiscussionForumPosting",
   supervisor: "Person",
   recommendation: "Review",

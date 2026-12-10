@@ -12,10 +12,7 @@
 import { ADMISSION_LEVELS } from "@/lib/admissions";
 import { EMPLOYMENT_TYPES, POSITION_TYPES } from "@/lib/academic-positions";
 import { CALL_FOR_PAPER_CATEGORIES } from "@/lib/call-for-papers";
-import {
-  RESULT_KIND_OPTIONS,
-  RESULT_OUTCOME_OPTIONS,
-} from "@/lib/results/entry-types";
+import { EXAM_POST_TYPE_OPTIONS } from "@/lib/exams/post-types";
 
 import type { FilterSpec, ListSortOption } from "./types";
 
@@ -103,22 +100,16 @@ export const CALL_FOR_PAPER_SORTS: readonly ListSortOption[] = [
   { value: "eventDate", label: "Event date", orderBy: eventDateOrder },
 ];
 
-export const RESULT_FILTERS: FilterSpec = [
+export const EXAM_FILTERS: FilterSpec = [
   {
-    key: "kind",
+    key: "postType",
     label: "Post type",
-    column: "kind",
-    options: RESULT_KIND_OPTIONS,
-  },
-  {
-    key: "type",
-    label: "Result type",
-    column: "type",
-    options: RESULT_OUTCOME_OPTIONS,
+    column: "postType",
+    options: EXAM_POST_TYPE_OPTIONS,
   },
 ];
 
-export const RESULT_SORTS: readonly ListSortOption[] = [
+export const EXAM_SORTS: readonly ListSortOption[] = [
   newest,
   deadlineSort,
 ];

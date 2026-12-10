@@ -34,8 +34,8 @@ import {
   CALL_FOR_PAPER_SORTS,
   RESEARCH_GRANT_FILTERS,
   RESEARCH_GRANT_SORTS,
-  RESULT_FILTERS,
-  RESULT_SORTS,
+  EXAM_FILTERS,
+  EXAM_SORTS,
 } from "@/lib/list-filters/modules";
 import { PUBLIC_SOCIAL_POST_SELECT } from "@/types/feed";
 import type { MentionUser } from "@/components/interactions/CommentThread";
@@ -451,18 +451,17 @@ export const CONTENT_LIST_CONFIGS = {
     filters: JOURNAL_FILTER_SPEC,
     dateKeys: DATES,
   },
-  RESULT: {
-    module: "RESULT",
+  EXAM: {
+    module: "EXAM",
     // Which Trending tab lists this module, so one mutation purges both.
-    trending: "results",
-    tag: "results-public",
+    trending: "exams",
+    tag: "exams-public",
     where: { isDeleted: false },
     select: {
       id: true,
       title: true,
       description: true,
-      kind: true,
-      type: true,
+      postType: true,
       category: true,
       conductingBody: true,
       session: true,
@@ -483,9 +482,9 @@ export const CONTENT_LIST_CONFIGS = {
       { field: "conductingBody" },
       { field: "session" },
     ],
-    filters: RESULT_FILTERS,
-    sorts: toSortOrderByMap(RESULT_SORTS),
-    sortWhere: toSortWhereMap(RESULT_SORTS),
+    filters: EXAM_FILTERS,
+    sorts: toSortOrderByMap(EXAM_SORTS),
+    sortWhere: toSortWhereMap(EXAM_SORTS),
     dateKeys: [...DATES, "deadline"] as const,
   },
 

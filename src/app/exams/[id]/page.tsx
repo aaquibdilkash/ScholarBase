@@ -3,8 +3,7 @@ import { CommentSection } from "@/components/interactions/CommentSection";
 import { createClient } from "@/utils/supabase/server";
 import { VoteButton } from "@/components/interactions/VoteButton";
 import { BookmarkButton } from "@/components/interactions/BookmarkButton";
-
-import { deleteResult, getResult } from "@/app/actions/results";
+import { deleteExam, getExam } from "@/app/actions/exams";
 import OwnerActionsDropdown from "@/components/cards/OwnerActionsDropdown";
 import DetailPageCardShell from "@/components/cards/DetailPageCardShell";
 import { JsonLd } from "@/components/seo/JsonLd";
@@ -25,14 +24,15 @@ import { getModeratorDeletedContent } from "@/lib/deleted-content";
 import { formatDate } from "@/utils/date";
 import { RemovedContentNotice } from "@/components/moderation/RemovedContentNotice";
 import {
-  resultBadgeLabel,
-  resultLinkActions,
-} from "@/lib/results/entry-types";
+  examBadgeLabel,
+  examDeadlinePrefix,
+  examLinkActions,
+} from "@/lib/exams/post-types";
 import {
-  RESULTS_BASE_PATH,
-  resultHref,
-  resultEditHref,
-} from "@/lib/results/routes";
+  EXAMS_BASE_PATH,
+  examHref,
+  examEditHref,
+} from "@/lib/exams/routes";
 
 export async function generateMetadata({
   params,
@@ -40,19 +40,19 @@ export async function generateMetadata({
   params: Promise<{ id: string }>;
 }): Promise<Metadata> {
   const { id } = await params;
-  const result = await getResult(id).catch(() => null);
-  if (!result) {
+  const exam = await getExam(id).catch(() => null);
+  if (!exam) {
     return buildNoindexMetadata("Removed content");
   }
   return buildMetadata({
-    title: result.title,
-    description: result.description.slice(0, 160),
-    path: resultHref(result.id),
+    title: exam.title,
+    description: exam.description.slice(0, 160),
+    path: examHref(exam.id),
     type: "article",
   });
 }
 
-const ExamOrResultDetailPage = async ({
+const ExamDetailPage = async ({
   params,
 }: {
   params: Promise<{ id: string }>;
@@ -63,33 +63,33 @@ const ExamOrResultDetailPage = async ({
     data: { user },
   } = await supabase.auth.getUser();
 
-  const result = await getResult(id, user?.id);
+  const exam = await getExam(id, user?.id);
 
-  if (!result) {
-    const removed = await getModeratorDeletedContent("result", { id });
+  if (!exam) {
+    const removed = await getModeratorDeletedContent("exam", { id });
     if (!removed) notFound();
     return (
       <RemovedContentNotice
-        backHref={RESULTS_BASE_PATH}
-        backLabel="Back to Exams & Results"
+        backHref={EXAMS_BASE_PATH}
+        backLabel="Back to Exams"
         entityId={removed.id}
-        module="RESULT"
+        module="EXAM"
         ownerId={removed.authorId}
         currentUserId={user?.id}
         hasActiveAppeal={removed.hasActiveAppeal}
-        noun="exam or result"
+        noun="exam update"
       />
     );
   }
 
   const userVote =
-    (result.votes?.[0]?.voteType as "UPVOTE" | "DOWNVOTE" | null) ?? null;
-  const links = resultLinkActions(result.kind, {
-    notificationLink: result.notificationLink,
-    checkOrApplyLink: result.checkOrApplyLink,
+    (exam.votes?.[0]?.voteType as "UPVOTE" | "DOWNVOTE" | null) ?? null;
+  const links = examLinkActions(exam.postType, {
+    notificationLink: exam.notificationLink,
+    checkOrApplyLink: exam.checkOrApplyLink,
   });
 
-  const related = await getRelatedContent("RESULT", result.id);
+  const related = await getRelatedContent("EXAM", exam.id);
 
   return (
     <DetailPageCardShell
@@ -97,52 +97,52 @@ const ExamOrResultDetailPage = async ({
         <JsonLd
           data={[
             buildContentJsonLd({
-              type: CONTENT_SCHEMA.result,
-              path: resultHref(result.id),
-              name: result.title,
-              description: result.description,
+              type: CONTENT_SCHEMA.exam,
+              path: examHref(exam.id),
+              name: exam.title,
+              description: exam.description,
               author: {
-                name: result.author?.name,
-                path: result.author?.id ? `/scholars/${result.author.id}` : null,
+                name: exam.author?.name,
+                path: exam.author?.id ? `/scholars/${exam.author.id}` : null,
               },
-              datePublished: result.createdAt,
-              dateModified: result.editedAt,
-              extra: { genre: "Exam notification or academic result" },
+              datePublished: exam.createdAt,
+              dateModified: exam.editedAt,
+              extra: { genre: "Exam notification or update" },
             }),
             buildBreadcrumbList([
-              { name: "Exams & Results", path: RESULTS_BASE_PATH },
-              { name: result.title, path: resultHref(result.id) },
+              { name: "Exams", path: EXAMS_BASE_PATH },
+              { name: exam.title, path: examHref(exam.id) },
             ]),
           ]}
         />
       }
       relatedContent={
-        <RelatedContent key="related-exams-and-results" title="Related exams and results" items={related} />
+        <RelatedContent key="related-exams" title="Related exam updates" items={related} />
       }
-      isFrozen={result.isFrozen ?? false}
-      frozenEntityId={result.id}
-      frozenModule="RESULT"
+      isFrozen={exam.isFrozen ?? false}
+      frozenEntityId={exam.id}
+      frozenModule="EXAM"
       frozenEntityType="POST"
-      frozenOwnerId={result.author?.id ?? null}
-      frozenHasActiveAppeal={result.hasActiveAppeal ?? false}
-      backHref={RESULTS_BASE_PATH}
-      backLabel="Back to Exams & Results"
-      authorHref={`/scholars/${result.author?.id}`}
-      authorName={result.author?.name || "Scholar"}
-      authorHandle={result.author?.handle || undefined}
-      authorAvatarUrl={result.author?.avatarUrl || undefined}
-      authorVerified={!!result.author?.institutionVerifiedAt}
+      frozenOwnerId={exam.author?.id ?? null}
+      frozenHasActiveAppeal={exam.hasActiveAppeal ?? false}
+      backHref={EXAMS_BASE_PATH}
+      backLabel="Back to Exams"
+      authorHref={`/scholars/${exam.author?.id}`}
+      authorName={exam.author?.name || "Scholar"}
+      authorHandle={exam.author?.handle || undefined}
+      authorAvatarUrl={exam.author?.avatarUrl || undefined}
+      authorVerified={!!exam.author?.institutionVerifiedAt}
       managementControls={
-        user?.id === result.author?.id ? (
+        user?.id === exam.author?.id ? (
           <OwnerActionsDropdown
-            editHref={resultEditHref(result.id)}
+            editHref={examEditHref(exam.id)}
             onDelete={async () => {
               "use server";
-              const res = await deleteResult(result.id);
+              const res = await deleteExam(exam.id);
               if (res?.success === false) return res;
               return {
-                redirect: RESULTS_BASE_PATH,
-                invalidateQueries: [["results"]],
+                redirect: EXAMS_BASE_PATH,
+                invalidateQueries: [["exams"]],
               };
             }}
             isOwner={true}
@@ -151,105 +151,107 @@ const ExamOrResultDetailPage = async ({
           />
         ) : null
       }
-      authorId={result.author?.id}
+      authorId={exam.author?.id}
       isFollowing={
-        (result.author as { followers?: { followerId: string }[] })?.followers
+        (exam.author as { followers?: { followerId: string }[] })?.followers
           ?.length
           ? true
           : false
       }
       currentUserId={user?.id}
-      createdDate={result.createdAt}
+      createdDate={exam.createdAt}
       editedDate={
-        result.editedAt && result.editedAt > result.createdAt
-          ? result.editedAt
+        exam.editedAt && exam.editedAt > exam.createdAt
+          ? exam.editedAt
           : undefined
       }
       footerVoteButton={
         <VoteButton
-          targetId={result.id}
-          module="RESULT"
-          initialTotalVotes={result.totalVotes}
+          targetId={exam.id}
+          module="EXAM"
+          initialTotalVotes={exam.totalVotes}
           initialUserVote={userVote}
-          isOwnContent={user?.id === result.author?.id}
+          isOwnContent={user?.id === exam.author?.id}
         />
       }
       footerBookmarkButton={
         <BookmarkButton
-          frozen={result.isFrozen === true}
-          targetId={result.id}
-          module="RESULT"
-          initialTotalBookmarks={result.totalBookmarks ?? 0}
+          frozen={exam.isFrozen === true}
+          targetId={exam.id}
+          module="EXAM"
+          initialTotalBookmarks={exam.totalBookmarks ?? 0}
           initialIsBookmarked={
-            Array.isArray(result.bookmarks) && result.bookmarks.length > 0
+            Array.isArray(exam.bookmarks) && exam.bookmarks.length > 0
           }
         />
       }
-      footerCommentsHref={`${resultHref(result.id)}#comments`}
-      footerCommentsCount={result.totalComments}
+      footerCommentsHref={`${examHref(exam.id)}#comments`}
+      footerCommentsCount={exam.totalComments}
       footerReportMenu={
         <ReportMenu
-          entityId={result.id}
+          entityId={exam.id}
           entityType="POST"
-          module="RESULT"
-          ownerId={result.author?.id ?? null}
+          module="EXAM"
+          ownerId={exam.author?.id ?? null}
           currentUserId={user?.id ?? null}
-          isFrozen={result.isFrozen}
-          hasActiveAppeal={result.hasActiveAppeal}
+          isFrozen={exam.isFrozen}
+          hasActiveAppeal={exam.hasActiveAppeal}
         />
       }
       discussion={
         <CommentSection
-          locked={result.isFrozen ?? false}
-          comments={result.comments}
-          totalComments={result.totalComments}
-          targetId={result.id}
-          module="result"
+          locked={exam.isFrozen ?? false}
+          comments={exam.comments}
+          totalComments={exam.totalComments}
+          targetId={exam.id}
+          module="exam"
           currentUserId={user?.id || null}
-          postAuthorId={result.author?.id}
+          postAuthorId={exam.author?.id}
         />
       }
     >
       <div className="mb-4 flex items-center gap-2">
         <span className="rounded-full bg-blue-100 px-3 py-1 text-xs font-semibold text-blue-700 dark:bg-blue-500/15 dark:text-blue-300">
-          {resultBadgeLabel(result.kind, result.type)}
+          {examBadgeLabel(exam.postType)}
         </span>
-        {result.category && (
+        {exam.category && (
           <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-            {result.category}
+            {exam.category}
           </span>
         )}
       </div>
 
       <h1 className="mb-1.5 sm:mb-2 min-w-0 max-w-full break-words text-lg sm:text-xl md:text-2xl font-bold text-slate-950 [overflow-wrap:anywhere]">
-        {result.title}
+        {exam.title}
       </h1>
 
       <RichContent
-        content={result.description}
+        content={exam.description}
         className="text-slate-800 leading-relaxed mb-4 sm:mb-6"
       />
 
-      {(result.conductingBody || result.session || result.deadline) && (
+      {(exam.conductingBody || exam.session || exam.deadline) && (
         <div className="mb-4 sm:mb-6 flex flex-col gap-2 rounded-xl border border-slate-100/50 bg-slate-50/50 p-3 sm:p-4 text-xs sm:text-sm font-semibold text-slate-600 dark:bg-[#020617] dark:border-slate-700 dark:text-slate-300">
-          {result.conductingBody && (
+          {exam.conductingBody && (
             <div className="flex min-w-0 items-start gap-2 break-words [overflow-wrap:anywhere]">
               <Building2 className="mt-0.5 h-5 w-5 shrink-0" />
               <span className="min-w-0 flex-1">
-                Conducting Body: {result.conductingBody}
+                Conducting Body: {exam.conductingBody}
               </span>
             </div>
           )}
-          {result.deadline && (
+          {exam.deadline && (
             <div className="flex min-w-0 items-start gap-2 break-words [overflow-wrap:anywhere]">
               <Calendar className="mt-0.5 h-5 w-5 shrink-0" />
-              <span className="min-w-0 flex-1">Apply by: {formatDate(result.deadline)}</span>
+              <span className="min-w-0 flex-1">
+                {examDeadlinePrefix(exam.postType)}: {formatDate(exam.deadline)}
+              </span>
             </div>
           )}
-          {result.session && (
+          {exam.session && (
             <div className="flex min-w-0 items-start gap-2 break-words [overflow-wrap:anywhere]">
               <Calendar className="mt-0.5 h-5 w-5 shrink-0" />
-              <span className="min-w-0 flex-1">Session: {result.session}</span>
+              <span className="min-w-0 flex-1">Session: {exam.session}</span>
             </div>
           )}
         </div>
@@ -279,4 +281,4 @@ const ExamOrResultDetailPage = async ({
   );
 };
 
-export default ExamOrResultDetailPage;
+export default ExamDetailPage;

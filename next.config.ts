@@ -109,16 +109,26 @@ const nextConfig: NextConfig = {
         destination: "/academic-positions/:path*",
         permanent: true,
       },
-      // Results became Exams & Results; keep old links, bookmarks and search
-      // results working.
+      // Results and Exams & Results became Exams; keep old links, bookmarks and
+      // search results working.
       {
         source: "/results",
-        destination: "/exams-and-results",
+        destination: "/exams",
         permanent: true,
       },
       {
         source: "/results/:path*",
-        destination: "/exams-and-results/:path*",
+        destination: "/exams/:path*",
+        permanent: true,
+      },
+      {
+        source: "/exams-and-results",
+        destination: "/exams",
+        permanent: true,
+      },
+      {
+        source: "/exams-and-results/:path*",
+        destination: "/exams/:path*",
         permanent: true,
       },
       // Journal pages are now grouped under Journal Finder; preserve old

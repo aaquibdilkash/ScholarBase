@@ -32,13 +32,13 @@ type DeadlineModule = {
     | "ADMISSION"
     | "ACADEMIC_POSITION"
     | "CALL_FOR_PAPER"
-    | "RESULT"
+    | "EXAM"
     | "RESEARCH_GRANT";
   model:
     | "admission"
     | "academicPosition"
     | "callForPaper"
-    | "examsAndResults"
+    | "exam"
     | "researchGrant";
   makeRow: (
     id: string,
@@ -140,14 +140,13 @@ const MODULES: readonly DeadlineModule[] = [
     }),
   },
   {
-    key: "RESULT",
-    model: "examsAndResults",
+    key: "EXAM",
+    model: "exam",
     makeRow: (id, deadline, extra) => ({
       id,
       title: `Exam ${id}`,
       description: "Desc",
-      kind: deadline === null ? "RESULT_NOTIFICATION" : "EXAM_NOTIFICATION",
-      type: deadline === null ? "FINAL_RESULT" : "EXAM",
+      postType: deadline === null ? "RESULT_NOTIFICATION" : "EXAM_NOTIFICATION",
       category: null,
       conductingBody: null,
       session: null,

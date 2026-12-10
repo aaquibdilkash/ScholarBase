@@ -13,7 +13,7 @@ import type {
     ResearchGrant,
     Course,
     Journal,
-    ExamsAndResults,
+    Exam,
     Contribution,
     Publication,
     ResearchSurvey,
@@ -196,12 +196,11 @@ export type JournalWithAuthor = Partial<Journal> & {
     ratingSum?: number;
   };
 
-export type ResultWithAuthor = Partial<ExamsAndResults> & {
+export type ExamWithAuthor = Partial<Exam> & {
     id: string;
     createdAt: Date;
     updatedAt: Date;
     title: string;
-    type: string;
     description: string;
     author: AuthorWithFollowers;
     totalVotes: number;

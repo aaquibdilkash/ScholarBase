@@ -12,7 +12,7 @@ import { ResearchToolCard } from "@/components/research-tools/ResearchToolCard";
 
 import { HelpPostCard } from "@/components/help/HelpPostCard";
 import { ContributionCard } from "@/components/contributions/ContributionCard";
-import { ResultCard } from "@/components/results/ResultCard";
+import { ExamCard } from "@/components/exams/ExamCard";
 import { SurveyCard } from "@/components/surveys/SurveyCard";
 import type { SocialPostWithAuthor } from "@/types/cards";
 
@@ -129,11 +129,11 @@ export function TrendingList({
                   currentUserId={currentUserId}
                 />
               );
-            case "result":
+            case "exam":
               return (
-                <ResultCard
+                <ExamCard
                   key={item.id}
-                  result={item}
+                  exam={item}
                   currentUserId={currentUserId}
                 />
               );

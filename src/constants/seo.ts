@@ -149,12 +149,12 @@ export const SEO_PAGES = {
         path: "/surveys",
         section: "Surveys",
     },
-    examsAndResults: {
-        title: "Exams & Results | ScholarBase",
+    exams: {
+        title: "Exams | ScholarBase",
         description:
-            "Track exam notifications, admissions, results, and academic updates shared by the ScholarBase community.",
-        path: "/exams-and-results",
-        section: "Exams & Results",
+            "Track exam notifications, admit cards, city intimations, answer keys, cut-offs, counselling, and results shared by the ScholarBase community.",
+        path: "/exams",
+        section: "Exams",
     },
     researchTools: {
         title: "Research Tools | ScholarBase",
@@ -313,10 +313,10 @@ export const SEO_CREATE_PAGES = {
         description:
             "Share a software tool, workflow, or scholarly resource with the academic community.",
     },
-    examsAndResults: {
-        title: "Add an exam or result | ScholarBase",
+    exams: {
+        title: "Post an exam update | ScholarBase",
         description:
-            "Announce an exam or share a result update with the ScholarBase community.",
+            "Share an exam notification, admit card, answer key, result, cut-off, or circular with the ScholarBase community.",
     },
     supervisor: {
         title: "Add a supervisor | ScholarBase",
@@ -384,10 +384,10 @@ export const CREATE_PAGE_TEXT = {
         description:
             "Share a software tool, workflow, or scholarly resource with the academic community.",
     },
-    examsAndResults: {
-        title: "Add an Exam or Result",
+    exams: {
+        title: "Post an Exam Update",
         description:
-            "Announce an exam or share a result update with the ScholarBase community.",
+            "Share an exam notification, admit card, answer key, result, cut-off, or circular with the ScholarBase community.",
     },
     supervisor: {
         title: "Add a Supervisor",
@@ -444,10 +444,10 @@ export const EDIT_PAGE_TEXT = {
         description:
             "Update this journal’s catalogue details, source information, or scope.",
     },
-    examsAndResults: {
-        title: "Edit Exams & Results Information",
+    exams: {
+        title: "Edit Exam Update",
         description:
-            "Update the exam or result details, links, or description.",
+            "Update the exam post type, dates, links, or description.",
     },
     grants: {
         title: "Edit Research Grant",
@@ -497,10 +497,10 @@ export const LIST_PAGE_TEXT = {
         description:
             "Discover and share tools that can help with your research.",
     },
-    examsAndResults: {
-        title: "Exams & Results",
+    exams: {
+        title: "Exams",
         description:
-            "Exam notifications, admission results, vacancy outcomes, exam results, and other important updates.",
+            "Exam notifications, correction windows, city intimations, admit cards, answer keys, results, cut-offs, and counselling notices.",
     },
     blog: {
         title: "Research Blogs",

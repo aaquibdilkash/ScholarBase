@@ -32,7 +32,7 @@ import { createResearchGrant } from "@/app/actions/grants";
 import { createResearchTool } from "@/app/actions/researchTools";
 import { createCourse } from "@/app/actions/courses";
 import { createJournal } from "@/app/actions/journals";
-import { createResult } from "@/app/actions/results";
+import { createExam } from "@/app/actions/exams";
 import { createContribution } from "@/app/actions/contributions";
 import { createSupervisor } from "@/app/actions/supervisors";
 
@@ -254,15 +254,14 @@ const SPECS = [
     expectRow: { title: "Nature" },
   },
   {
-    name: "ExamsAndResults",
-    model: "examsAndResults",
-    create: createResult,
+    name: "Exam",
+    model: "exam",
+    create: createExam,
     fields: {
-      title: "Key result",
+      title: "Key exam update",
       description: "<p>Result</p>",
-      type: "OTHER",
     },
-    expectRow: { title: "Key result" },
+    expectRow: { title: "Key exam update" },
   },
   {
     name: "Contribution",

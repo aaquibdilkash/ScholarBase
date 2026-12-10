@@ -1,6 +1,6 @@
 "use server";
 
-import type { ResultWithAuthor } from "@/types/cards";
+import type { ExamWithAuthor } from "@/types/cards";
 import type { FilterValues } from "@/lib/list-filters/types";
 
 import {
@@ -19,110 +19,99 @@ import { enforceRateLimit } from "@/lib/rate-limit";
 import { readFormValue, readOptionalFormValue, assertRichTextWithinLimit } from "@/lib/form";
 import { notifyFollowersOfActivity, deleteAllNotificationsForContent } from "@/lib/notifications";
 import { validateExternalUrl } from "@/lib/external-url";
-import { COMMENT_PAGE_SIZE, MAX_RESULT_DESCRIPTION } from "@/lib/constants";
+import { COMMENT_PAGE_SIZE, MAX_EXAM_DESCRIPTION } from "@/lib/constants";
 import { VISIBLE_PARENT_COMMENT_WHERE } from "@/lib/comment-visibility";
 import {
-  parseResultKind,
-  parseResultOutcomeType,
-  type ResultKindValue,
-} from "@/lib/results/entry-types";
+  getExamPostTypeMeta,
+  parseExamPostType,
+  type ExamPostTypeValue,
+} from "@/lib/exams/post-types";
 
-type ResolvedPostFields =
-  | { kind: ResultKindValue; type: string }
-  | { error: string };
-
+type ResolvedPostType = { postType: ExamPostTypeValue } | { error: string };
 type ResolvedExamDeadline = { deadline: Date | null } | { error: string };
 
 /**
- * Resolves the kind/type pair for a create or edit.
+ * Resolves the post type for a create or edit.
  *
- * A result notification carries the chosen outcome type. An exam notification
- * is always stored as `EXAM`, whatever the client sent. On edit, an omitted
- * field keeps its stored value; switching the kind is an explicit choice, so an
- * omitted type is only carried over when the kind did not change.
+ * On edit, an omitted field preserves the stored post type. Accepts `postType`
+ * (and legacy `kind` from stale cached forms during deploys).
  */
-function resolvePostFields(
+function resolvePostType(
   formData: FormData,
-  existing?: { kind: ResultKindValue; type: string },
-): ResolvedPostFields {
-  const submittedKind = readOptionalFormValue(formData, "kind");
-  const kind =
-    submittedKind === null
-      ? (existing?.kind ?? "RESULT_NOTIFICATION")
-      : parseResultKind(submittedKind);
-  if (!kind) return { error: "Choose a valid post kind." };
-
-  if (kind === "EXAM_NOTIFICATION") return { kind, type: "EXAM" };
-
-  const submittedType = readOptionalFormValue(formData, "type");
-  const type =
-    submittedType === null
-      ? (existing?.kind === "RESULT_NOTIFICATION" ? existing.type : null)
-      : parseResultOutcomeType(submittedType);
-  if (!type) return { error: "Choose a valid outcome type." };
-
-  return { kind, type };
+  existing?: { postType: ExamPostTypeValue },
+): ResolvedPostType {
+  const submitted =
+    readOptionalFormValue(formData, "postType") ??
+    readOptionalFormValue(formData, "kind");
+  const postType =
+    submitted === null
+      ? (existing?.postType ?? "RESULT_NOTIFICATION")
+      : parseExamPostType(submitted);
+  if (!postType) return { error: "Choose a valid post type." };
+  return { postType };
 }
 
 /**
- * Resolves the last date to apply for an exam notification.
- *
- * Exam notifications must carry a deadline: the publish notification (and the
- * card) say "Apply by <date>", and an exam notice without a date is the exact
- * gap this field closes. A result notification has no deadline and stores NULL.
+ * Resolves the date/deadline according to the post type's `deadlineMode`:
+ * - `none` (Result Notification, Cut-off, City Intimation): always `null`
+ * - `required` (Exam Notification): must be a valid date
+ * - `optional` (Correction Window, Exam Schedule, Admit Card, Answer Key, Counselling, Other): optional valid date
  */
 function resolveExamDeadline(
   formData: FormData,
-  kind: ResultKindValue,
+  postType: ExamPostTypeValue,
 ): ResolvedExamDeadline {
-  if (kind !== "EXAM_NOTIFICATION") return { deadline: null };
+  const meta = getExamPostTypeMeta(postType);
+  if (meta.deadlineMode === "none") return { deadline: null };
+
   const raw = readFormValue(formData, "deadline");
   if (!raw) {
-    return { error: "Last Date to Apply is required for an exam notification." };
+    if (meta.deadlineMode === "required") {
+      return {
+        error: "Last Date to Apply is required for an exam notification.",
+      };
+    }
+    return { deadline: null };
   }
+
   const deadline = new Date(raw);
   if (Number.isNaN(deadline.getTime())) {
-    return { error: "Invalid last date to apply." };
+    return { error: "Invalid date." };
   }
   return { deadline };
 }
 
 /**
- * Loads one page of result rows for the
- * *current* viewer.
+ * Loads one page of exam rows for the *current* viewer.
  *
  * Identity comes from the session, server-side — never from a client argument.
- * (This loader used to accept `userId` from the browser, so any caller could
- * read another user's vote / bookmark / follow state.)
- *
  * The cached viewer-agnostic batch plus the single-statement live overlay live
  * in `@/lib/tri-split/modules/registry`.
  */
-export async function getResults(
+export async function getExams(
   q?: string,
   limit = 10,
   cursor?: string,
   filters?: FilterValues,
   sort?: string,
 ) {
-  return loadContentPage("RESULT", {
+  return loadContentPage("EXAM", {
     query: q,
     pageSize: limit,
     cursor,
     filters,
     sort,
-  }) as Promise<ResultWithAuthor[]>;
+  }) as Promise<ExamWithAuthor[]>;
 }
 
-export const getResult = cache(async (id: string, userId?: string) => {
-  return prisma.examsAndResults.findUnique({
+export const getExam = cache(async (id: string, userId?: string) => {
+  return prisma.exam.findUnique({
     where: { id, isDeleted: false },
     select: {
       id: true,
       title: true,
       description: true,
-      kind: true,
-      type: true,
+      postType: true,
       category: true,
       conductingBody: true,
       session: true,
@@ -138,7 +127,8 @@ export const getResult = cache(async (id: string, userId?: string) => {
           id: true,
           name: true,
           handle: true,
-          avatarUrl: true, institutionVerifiedAt: true,
+          avatarUrl: true,
+          institutionVerifiedAt: true,
           followers: userId
             ? { where: { followerId: userId }, select: { followerId: true } }
             : false,
@@ -185,24 +175,25 @@ export const getResult = cache(async (id: string, userId?: string) => {
   });
 });
 
-export async function createResult(formData: FormData) {
-  const auth = await getActiveUser("Please log in to submit details.");
+export async function createExam(formData: FormData) {
+  const auth = await getActiveUser("Please log in to submit exam details.");
   if (auth.frozen) return { success: false, error: auth.message, message: auth.message };
   const user = auth.user;
-  const writeLimit = await enforceRateLimit({ namespace: "result:create", key: user.id, limit: 10, window: "10 m" });
+  const writeLimit = await enforceRateLimit({ namespace: "exam:create", key: user.id, limit: 10, window: "10 m" });
   if (!writeLimit.allowed) return { success: false as const, error: writeLimit.error };
 
   const title = readFormValue(formData, "title");
   const description = readFormValue(formData, "description");
-  assertRichTextWithinLimit(description, MAX_RESULT_DESCRIPTION, "Description");
-  const fields = resolvePostFields(formData);
-  if ("error" in fields) return { success: false, message: fields.error };
-  const { kind, type } = fields;
-  const resolvedDeadline = resolveExamDeadline(formData, kind);
+  assertRichTextWithinLimit(description, MAX_EXAM_DESCRIPTION, "Description");
+  const resolvedPostType = resolvePostType(formData);
+  if ("error" in resolvedPostType) return { success: false, message: resolvedPostType.error };
+  const { postType } = resolvedPostType;
+  const resolvedDeadline = resolveExamDeadline(formData, postType);
   if ("error" in resolvedDeadline) {
     return { success: false, message: resolvedDeadline.error };
   }
   const { deadline } = resolvedDeadline;
+  const meta = getExamPostTypeMeta(postType);
   const category = readOptionalFormValue(formData, "category");
   const conductingBody = readOptionalFormValue(formData, "conductingBody");
   const session = readOptionalFormValue(formData, "session");
@@ -214,19 +205,18 @@ export async function createResult(formData: FormData) {
     safeNotificationLink = validateExternalUrl(notificationLink, "Notification link");
     safeCheckOrApplyLink = validateExternalUrl(
       checkOrApplyLink,
-      kind === "EXAM_NOTIFICATION" ? "Apply link" : "Result link",
+      meta.actionFieldLabel,
     );
   } catch (err) {
     return { success: false, message: err instanceof Error ? err.message : "Invalid URL." };
   }
 
-  const result = await prisma.$transaction(async (tx) => {
-    const newResult = await tx.examsAndResults.create({
+  const exam = await prisma.$transaction(async (tx) => {
+    const newExam = await tx.exam.create({
       data: {
         title,
         description,
-        kind,
-        type,
+        postType,
         category,
         conductingBody,
         session,
@@ -235,85 +225,96 @@ export async function createResult(formData: FormData) {
         checkOrApplyLink: safeCheckOrApplyLink,
         authorId: user.id,
       },
-      include: { author: { select: { id: true, name: true, handle: true, avatarUrl: true, institutionVerifiedAt: true, followers: { where: { followerId: user.id }, select: { followerId: true } } } }, votes: { where: { userId: user.id }, select: { voteType: true } }, bookmarks: { where: { userId: user.id }, select: { id: true } } }
+      include: {
+        author: {
+          select: {
+            id: true,
+            name: true,
+            handle: true,
+            avatarUrl: true,
+            institutionVerifiedAt: true,
+            followers: { where: { followerId: user.id }, select: { followerId: true } },
+          },
+        },
+        votes: { where: { userId: user.id }, select: { voteType: true } },
+        bookmarks: { where: { userId: user.id }, select: { id: true } },
+      },
     });
 
     await tx.userActivity.create({
       data: {
         userId: user.id,
         action: "PUBLISHED",
-        moduleType: "RESULT",
-        entityId: newResult.id,
-        entityTitle: `${newResult.title}|||${kind}`,
+        moduleType: "EXAM",
+        entityId: newExam.id,
+        entityTitle: `${newExam.title}|||${postType}`,
       },
     });
     await tx.user.update({
       where: { id: user.id },
-      data: { resultCount: { increment: 1 } },
+      data: { examCount: { increment: 1 } },
     });
 
-    return newResult;
+    return newExam;
   });
 
   await notifyFollowersOfActivity({
     actorId: user.id,
     type: "content-published",
-    targetType: "Result",
-    targetId: result.id,
-    title: `${user.email?.split("@")[0] || "Someone"} posted a new ${
-      kind === "EXAM_NOTIFICATION" ? "exam notification" : "result"
-    }`,
+    targetType: "Exam",
+    targetId: exam.id,
+    title: `${user.email?.split("@")[0] || "Someone"} posted a new ${meta.activityNoun}`,
     body: `${title}${category ? ` (${category})` : ""}${conductingBody ? ` - ${conductingBody}` : ""}${
-      kind === "EXAM_NOTIFICATION" && deadline
-        ? ` - Apply by ${deadline.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}`
+      deadline && meta.deadlineDisplayPrefix
+        ? ` - ${meta.deadlineDisplayPrefix} ${deadline.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}`
         : ""
     }`,
   });
 
-  // Purge the cached result pages: publish must be visible at once, not after the TTL.
-  revalidateContent("RESULT", user.id);
+  // Purge the cached exam pages: publish must be visible at once, not after the TTL.
+  revalidateContent("EXAM", user.id);
 
-  return { success: true, data: result };
+  return { success: true, data: exam };
 }
 
-export async function updateResult(formData: FormData, resultId: string) {
+export async function updateExam(formData: FormData, examId: string) {
   // Frozen owners may edit (to correct content before appealing).
-  const user = await requireCurrentUser("Log in to edit this result.");
-  const writeLimit = await enforceRateLimit({ namespace: "result:edit", key: user.id, limit: 20, window: "10 m" });
+  const user = await requireCurrentUser("Log in to edit this exam post.");
+  const writeLimit = await enforceRateLimit({ namespace: "exam:edit", key: user.id, limit: 20, window: "10 m" });
   if (!writeLimit.allowed) return { success: false as const, error: writeLimit.error };
 
   const title = readFormValue(formData, "title");
   const description = readFormValue(formData, "description");
-  assertRichTextWithinLimit(description, MAX_RESULT_DESCRIPTION, "Description");
+  assertRichTextWithinLimit(description, MAX_EXAM_DESCRIPTION, "Description");
   const category = readOptionalFormValue(formData, "category");
   const conductingBody = readOptionalFormValue(formData, "conductingBody");
   const session = readOptionalFormValue(formData, "session");
   const notificationLink = readOptionalFormValue(formData, "notificationLink");
   const checkOrApplyLink = readOptionalFormValue(formData, "checkOrApplyLink");
 
-  const result = await prisma.examsAndResults.findUnique({
-    where: { id: resultId },
-    select: { authorId: true, kind: true, type: true },
+  const exam = await prisma.exam.findUnique({
+    where: { id: examId },
+    select: { authorId: true, postType: true },
   });
 
-  if (!result) {
-    throw new Error("Result not found.");
+  if (!exam) {
+    throw new Error("Exam post not found.");
   }
-  if (!(await isAuthorizedOrAdmin(result.authorId, user.id))) {
-    throw new Error("Not authorized to edit this result.");
+  if (!(await isAuthorizedOrAdmin(exam.authorId, user.id))) {
+    throw new Error("Not authorized to edit this exam post.");
   }
 
-  const fields = resolvePostFields(formData, {
-    kind: result.kind,
-    type: result.type,
+  const resolvedPostType = resolvePostType(formData, {
+    postType: exam.postType,
   });
-  if ("error" in fields) return { success: false, message: fields.error };
-  const { kind, type } = fields;
-  const resolvedDeadline = resolveExamDeadline(formData, kind);
+  if ("error" in resolvedPostType) return { success: false, message: resolvedPostType.error };
+  const { postType } = resolvedPostType;
+  const resolvedDeadline = resolveExamDeadline(formData, postType);
   if ("error" in resolvedDeadline) {
     return { success: false, message: resolvedDeadline.error };
   }
   const { deadline } = resolvedDeadline;
+  const meta = getExamPostTypeMeta(postType);
 
   let safeNotificationLink: string | null;
   let safeCheckOrApplyLink: string | null;
@@ -321,19 +322,18 @@ export async function updateResult(formData: FormData, resultId: string) {
     safeNotificationLink = validateExternalUrl(notificationLink, "Notification link");
     safeCheckOrApplyLink = validateExternalUrl(
       checkOrApplyLink,
-      kind === "EXAM_NOTIFICATION" ? "Apply link" : "Result link",
+      meta.actionFieldLabel,
     );
   } catch (err) {
     return { success: false, message: err instanceof Error ? err.message : "Invalid URL." };
   }
 
-  const updatedResult = await prisma.examsAndResults.update({
-    where: { id: resultId },
+  const updatedExam = await prisma.exam.update({
+    where: { id: examId },
     data: {
       title,
       description,
-      kind,
-      type,
+      postType,
       category,
       conductingBody,
       session,
@@ -344,63 +344,71 @@ export async function updateResult(formData: FormData, resultId: string) {
     },
   });
 
-  // Purge the cached result pages: edit must be visible at once, not after the TTL.
-  revalidateContent("RESULT", result.authorId);
+  // Purge the cached exam pages: edit must be visible at once, not after the TTL.
+  revalidateContent("EXAM", exam.authorId);
 
-  return { success: true, data: updatedResult };
+  return { success: true, data: updatedExam };
 }
 
-export async function deleteResult(resultId: string) {
+export async function deleteExam(examId: string) {
   // Frozen owners may delete own content (read/edit/delete allowed, create blocked).
-  const user = await requireCurrentUser("Log in to delete this result.");
-  const writeLimit = await enforceRateLimit({ namespace: "result:delete", key: user.id, limit: 20, window: "10 m" });
+  const user = await requireCurrentUser("Log in to delete this exam post.");
+  const writeLimit = await enforceRateLimit({ namespace: "exam:delete", key: user.id, limit: 20, window: "10 m" });
   if (!writeLimit.allowed) return { success: false as const, error: writeLimit.error };
 
-  const result = await prisma.examsAndResults.findUnique({
-    where: { id: resultId },
+  const exam = await prisma.exam.findUnique({
+    where: { id: examId },
     select: { authorId: true, totalVotes: true, totalComments: true },
   });
 
-  if (!result) {
-    throw new Error("Result not found.");
+  if (!exam) {
+    throw new Error("Exam post not found.");
   }
   const deletedByType = await resolvePostDeletePermission(
     user.id,
-    result.authorId,
+    exam.authorId,
   );
 
   await prisma.$transaction(async (tx) => {
-    await tx.examsAndResults.update({
-      where: { id: resultId },
+    await tx.exam.update({
+      where: { id: examId },
       data: { isDeleted: true, deletedByType, deletedById: user.id },
     });
 
-     await tx.user.update({
-       where: { id: result.authorId },
-       data: { resultCount: { decrement: 1 } },
-     });
+    await tx.user.update({
+      where: { id: exam.authorId },
+      data: { examCount: { decrement: 1 } },
+    });
 
-     if (result.totalVotes !== 0) {
+    if (exam.totalVotes !== 0) {
       await tx.user.update({
-        where: { id: result.authorId },
-        data: { reputation: { decrement: result.totalVotes } },
+        where: { id: exam.authorId },
+        data: { reputation: { decrement: exam.totalVotes } },
       });
     }
 
-    // Hide this content's activity so a deleted result stops appearing in
+    // Hide this content's activity so a deleted post stops appearing in
     // anyone's activity feed at once (not after the cache TTL).
-    await hideContentActivity(tx, "RESULT", resultId)
+    await hideContentActivity(tx, "EXAM", examId);
 
-    // Delete every notification pointing at this result and its comments.
-    await deleteAllNotificationsForContent(tx, "RESULT", resultId)
+    // Delete every notification pointing at this post and its comments.
+    await deleteAllNotificationsForContent(tx, "EXAM", examId);
   });
 
-  // Purge the cached result pages: soft delete must be visible at once, not after the TTL.
-  revalidateContent("RESULT", result.authorId);
+  // Purge the cached exam pages: soft delete must be visible at once, not after the TTL.
+  revalidateContent("EXAM", exam.authorId);
 
   // Purge every bookmarker's Bookmarks tab so a soft-deleted post stops
   // inflating their bookmark count or showing a phantom "show more" arrow.
-  await revalidateBookmarkersForDeletedContent("RESULT", resultId);
+  await revalidateBookmarkersForDeletedContent("EXAM", examId);
 
-  return { success: true, data: { deletedId: resultId, isDeleted: true as const, deletedByType, totalComments: result.totalComments } };
+  return {
+    success: true,
+    data: {
+      deletedId: examId,
+      isDeleted: true as const,
+      deletedByType,
+      totalComments: exam.totalComments,
+    },
+  };
 }

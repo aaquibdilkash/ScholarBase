@@ -71,10 +71,10 @@ const loaders = {
     tag: "help",
     type: "help-post",
   }),
-  results: createContentTrending({
-    module: "RESULT",
-    tag: "results",
-    type: "result",
+  exams: createContentTrending({
+    module: "EXAM",
+    tag: "exams",
+    type: "exam",
   }),
   contributions: createContentTrending({
     module: "CONTRIBUTION",
@@ -116,7 +116,7 @@ export const getTrendingCallForPapers = () => loaders.callForPapers.fetch();
 export const getTrendingJournals = () => loaders.journals.fetch();
 export const getTrendingResearchTools = () => loaders.researchTools.fetch();
 export const getTrendingHelpPosts = () => loaders.helpPosts.fetch();
-export const getTrendingResults = () => loaders.results.fetch();
+export const getTrendingExams = () => loaders.exams.fetch();
 export const getTrendingContributions = () => loaders.contributions.fetch();
 export const getTrendingSurveys = () => loaders.surveys.fetch();
 export const getTrendingGrants = () => loaders.grants.fetch();

@@ -47,13 +47,13 @@ export const MAX_JOURNAL_PUBLISHER = 128;
 export const MAX_JOURNAL_WEBSITE = 128;
 export const MAX_JOURNAL_SUBJECT_AREA = 64;
 
-export const MAX_RESULT_TITLE = 128;
-export const MAX_RESULT_CATEGORY = 32;
-export const MAX_RESULT_CONDUCTING_BODY = 32;
-export const MAX_RESULT_SESSION = 32;
-export const MAX_RESULT_DESCRIPTION = 2048;
-export const MAX_RESULT_NOTIFICATION_LINK = 512;
-export const MAX_RESULT_CHECK_OR_APPLY_LINK = 512;
+export const MAX_EXAM_TITLE = 128;
+export const MAX_EXAM_CATEGORY = 32;
+export const MAX_EXAM_CONDUCTING_BODY = 32;
+export const MAX_EXAM_SESSION = 32;
+export const MAX_EXAM_DESCRIPTION = 2048;
+export const MAX_EXAM_NOTIFICATION_LINK = 512;
+export const MAX_EXAM_CHECK_OR_APPLY_LINK = 512;
 
 export const MAX_SUPERVISOR_NAME = 128;
 export const MAX_SUPERVISOR_UNIVERSITY = 128;
@@ -275,7 +275,8 @@ export const MODULE_TO_CONTENT_TYPE: Record<string, string> = {
   RESEARCH_TOOL: "researchTool",
   RESEARCH_GRANT: "researchGrant",
   COURSE: "course",
-  RESULT: "result",
+  EXAM: "exam",
+  RESULT: "exam",
   CONTRIBUTION: "contribution",
   HELP_POST: "help",
   CALL_FOR_PAPER: "callForPaper",
@@ -294,7 +295,8 @@ export const MODULE_TO_CONTENT_TYPE: Record<string, string> = {
   RESEARCH_GRANT_COMMENT: "researchGrantComment",
   COURSE_COMMENT: "courseComment",
   JOURNAL_COMMENT: "journalComment",
-  RESULT_COMMENT: "resultComment",
+  EXAM_COMMENT: "examComment",
+  RESULT_COMMENT: "examComment",
   SURVEY_COMMENT: "surveyComment",
   CALL_FOR_PAPER_COMMENT: "callForPaperComment",
   ADMISSION_COMMENT: "admissionComment",

@@ -202,7 +202,7 @@ enum EmbeddingEntityType {
   RESEARCH_GRANT
   COURSE
   JOURNAL
-  RESULT
+  EXAM
   RESEARCH_SURVEY
   CALL_FOR_PAPER
   ADMISSION
@@ -279,14 +279,20 @@ enum ReviewDecision {
   REJECT
 }
 
-/// What an ExamsAndResults row is. An exam notification announces an exam
-/// (dates, eligibility, application window); a result notification declares an
-/// outcome. They are separate rows because they publish at different times and
-/// link to different documents. `type` describes the outcome subject for a
-/// result notification, and is always EXAM for an exam notification.
-enum ResultKind {
+/// What an Exam row is. Covers the full exam lifecycle (applications,
+/// correction windows, schedules, city intimation, admit cards, answer keys,
+/// results, cut-offs, counselling, and general notices) in one `postType` enum.
+enum ExamPostType {
   RESULT_NOTIFICATION
   EXAM_NOTIFICATION
+  CORRECTION_WINDOW
+  EXAM_SCHEDULE
+  CITY_INTIMATION
+  ADMIT_CARD
+  ANSWER_KEY
+  CUTOFF
+  COUNSELLING
+  OTHER
 }
 
 /// Append-only manuscript history. One row per status change, assignment,
@@ -730,16 +736,16 @@ model JournalBookmark {
   @@index([userId, createdAt(sort: Desc)])
 }
 
-model ExamsAndResultsBookmark {
-  id                String   @id @default(cuid())
-  examsAndResultsId String
-  userId            String
-  createdAt         DateTime @default(now())
+model ExamBookmark {
+  id        String   @id @default(cuid())
+  examId    String
+  userId    String
+  createdAt DateTime @default(now())
 
-  examsAndResults ExamsAndResults @relation(fields: [examsAndResultsId], references: [id], onDelete: Cascade)
-  user            User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  exam Exam @relation(fields: [examId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  @@unique([examsAndResultsId, userId])
+  @@unique([examId, userId])
   @@index([userId, createdAt(sort: Desc)])
 }
 
@@ -1276,7 +1282,7 @@ model User {
   researchToolCount        Int @default(0)
   recommendationCount      Int @default(0)
   supervisorCount          Int @default(0)
-  resultCount              Int @default(0)
+  examCount                Int @default(0)
   contributionCount        Int @default(0)
   publicationCount         Int @default(0)
   surveyCount              Int @default(0)
@@ -1296,7 +1302,7 @@ model User {
   researchGrantBookmarks    ResearchGrantBookmark[]
   courseBookmarks           CourseBookmark[]
   journalBookmarks          JournalBookmark[]
-  examsAndResultsBookmarks  ExamsAndResultsBookmark[]
+  examBookmarks             ExamBookmark[]
   surveyBookmarks           SurveyBookmark[]
   callForPaperBookmarks     CallForPaperBookmark[]
   admissionBookmarks        AdmissionBookmark[]
@@ -1370,10 +1376,10 @@ model User {
   journalReviewComments     JournalReviewComment[]
   journalReviewCommentVotes JournalReviewCommentVote[]
 
-  examsAndResults             ExamsAndResults[]
-  examsAndResultsVotes        ExamsAndResultsVote[]
-  examsAndResultsComments     ExamsAndResultsComment[]
-  examsAndResultsCommentVotes ExamsAndResultsCommentVote[]
+  exams            Exam[]
+  examVotes        ExamVote[]
+  examComments     ExamComment[]
+  examCommentVotes ExamCommentVote[]
 
   // Digest email frequency control (Notification Digest system)
   //
@@ -2224,29 +2230,25 @@ model JournalReviewCommentVote {
   @@unique([commentId, userId])
 }
 
-model ExamsAndResults {
-  id               String     @id @default(cuid())
+model Exam {
+  id               String       @id @default(cuid())
   title            String
   description      String
-  /// An exam notification or a result/outcome post.
-  kind             ResultKind @default(RESULT_NOTIFICATION)
-  /// Outcome subject for RESULT_NOTIFICATION rows: ADMISSION | VACANCY | EVENT |
-  /// EXAM | OTHER. An EXAM_NOTIFICATION row is always stored with type EXAM.
-  type             String // ADMISSION | VACANCY | EVENT | EXAM | OTHER
+  /// Lifecycle stage / notice category for this exam post.
+  postType         ExamPostType @default(RESULT_NOTIFICATION)
   category         String? // e.g. "NET", "JRF", "SET", "GATE"
   conductingBody   String? // e.g. "UGC", "NTA", "CBSE"
   session          String? // e.g. "June 2024", "December 2024"
-  /// Last date to apply. Required for an exam notification so its publish
-  /// notification can say "Apply by <date>"; null for result notifications.
+  /// Relevant closing / application / challenge date; null when not applicable.
   deadline         DateTime?
   notificationLink String?
   checkOrApplyLink String?
-  createdAt        DateTime   @default(now())
-  updatedAt        DateTime   @updatedAt
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
   editedAt         DateTime?
   authorId         String
-  isFrozen         Boolean    @default(false)
-  hasActiveAppeal  Boolean    @default(false)
+  isFrozen         Boolean      @default(false)
+  hasActiveAppeal  Boolean      @default(false)
 
   // ZERO-COMPUTE FIELDS
   totalVotes     Int                         @default(0)
@@ -2264,40 +2266,39 @@ model ExamsAndResults {
 
   author User @relation(fields: [authorId], references: [id], onDelete: Cascade)
 
-  votes     ExamsAndResultsVote[]
-  bookmarks ExamsAndResultsBookmark[]
-  comments  ExamsAndResultsComment[]
+  votes     ExamVote[]
+  bookmarks ExamBookmark[]
+  comments  ExamComment[]
 
   @@index([createdAt(sort: Desc)])
   @@index([authorId, createdAt(sort: Desc)])
   @@index([trendingScore(sort: Desc)])
   // Filter + deadline paths for the list controls.
   @@index([isDeleted, deadline])
-  @@index([isDeleted, kind])
-  @@index([isDeleted, type])
+  @@index([isDeleted, postType])
 }
 
-model ExamsAndResultsVote {
-  id                String   @id @default(cuid())
-  examsAndResultsId String
-  userId            String
-  voteType          VoteType
-  createdAt         DateTime @default(now())
+model ExamVote {
+  id        String   @id @default(cuid())
+  examId    String
+  userId    String
+  voteType  VoteType
+  createdAt DateTime @default(now())
 
-  examsAndResults ExamsAndResults @relation(fields: [examsAndResultsId], references: [id], onDelete: Cascade)
-  user            User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  exam Exam @relation(fields: [examId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  @@unique([examsAndResultsId, userId])
+  @@unique([examId, userId])
 }
 
-model ExamsAndResultsComment {
-  id                String    @id @default(cuid())
-  content           String
-  examsAndResultsId String
-  parentId          String?
-  createdAt         DateTime  @default(now())
-  updatedAt         DateTime  @updatedAt
-  editedAt          DateTime?
+model ExamComment {
+  id        String    @id @default(cuid())
+  content   String
+  examId    String
+  parentId  String?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  editedAt  DateTime?
 
   // TOMBSTONING & COUNTERS
   authorId        String
@@ -2310,27 +2311,27 @@ model ExamsAndResultsComment {
   isFrozen        Boolean        @default(false)
   hasActiveAppeal Boolean        @default(false)
 
-  examsAndResults ExamsAndResults @relation(fields: [examsAndResultsId], references: [id], onDelete: Cascade)
-  author          User            @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  exam   Exam @relation(fields: [examId], references: [id], onDelete: Cascade)
+  author User @relation(fields: [authorId], references: [id], onDelete: Cascade)
 
-  parent  ExamsAndResultsComment?  @relation("ExamsAndResultsReplies", fields: [parentId], references: [id], onDelete: Cascade)
-  replies ExamsAndResultsComment[] @relation("ExamsAndResultsReplies")
+  parent  ExamComment?  @relation("ExamReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies ExamComment[] @relation("ExamReplies")
 
-  votes    ExamsAndResultsCommentVote[]
+  votes    ExamCommentVote[]
   mentions Json?
 
-  @@index([examsAndResultsId, createdAt(sort: Desc)])
+  @@index([examId, createdAt(sort: Desc)])
 }
 
-model ExamsAndResultsCommentVote {
+model ExamCommentVote {
   id        String   @id @default(cuid())
   commentId String
   userId    String
   voteType  VoteType
   createdAt DateTime @default(now())
 
-  comment ExamsAndResultsComment @relation(fields: [commentId], references: [id], onDelete: Cascade)
-  user    User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  comment ExamComment @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  user    User        @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([commentId, userId])
 }

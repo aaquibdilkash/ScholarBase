@@ -88,11 +88,19 @@ const MIGRATION = (
       "prisma/migrations/20261210140000_journal_filter_and_subject_search_indexes/migration.sql",
     ),
     "utf8",
+  ) +
+  readFileSync(
+    join(
+      process.cwd(),
+      "prisma/migrations/20261210160000_exams_module_and_post_types/migration.sql",
+    ),
+    "utf8",
   )
 )
-  // Results became ExamsAndResults in a later migration. Normalise the legacy
+  // Results became ExamsAndResults, and then Exam. Normalise the legacy
   // index names so the assertions check the indexes that exist today.
-  .replaceAll("Result_", "ExamsAndResults_");
+  .replaceAll("ExamsAndResults_", "Exam_")
+  .replaceAll("Result_", "Exam_");
 
 function hasIndex(name: string): boolean {
   return new RegExp(`CREATE INDEX IF NOT EXISTS "${name}"`).test(MIGRATION);

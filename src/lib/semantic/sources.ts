@@ -23,7 +23,7 @@ import {
   buildResearchGrantText,
   buildResearchSurveyText,
   buildResearchToolText,
-  buildResultText,
+  buildExamText,
   buildScholarText,
   buildSocialPostText,
   buildSupervisorText,
@@ -214,8 +214,8 @@ export async function loadEmbeddingSources(
       return collect(rows, buildJournalText);
     }
 
-    case "RESULT": {
-      const rows = await prisma.examsAndResults.findMany({
+    case "EXAM": {
+      const rows = await prisma.exam.findMany({
         where,
         select: {
           id: true,
@@ -227,7 +227,7 @@ export async function loadEmbeddingSources(
           session: true,
         },
       });
-      return collect(rows, buildResultText);
+      return collect(rows, buildExamText);
     }
 
     case "RESEARCH_SURVEY": {

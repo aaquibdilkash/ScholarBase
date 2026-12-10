@@ -54,13 +54,13 @@ describe("CONTENT_LIST_CONFIGS", () => {
       "CALL_FOR_PAPER",
       "CONTRIBUTION",
       "COURSE",
+      "EXAM",
       "FEED",
       "HELP_POST",
       "JOURNAL",
       "RESEARCH_GRANT",
       "RESEARCH_SURVEY",
       "RESEARCH_TOOL",
-      "RESULT",
       "SUPERVISOR",
     ]);
     expect(DIRECTORY_KEYS).toEqual(["SCHOLAR_DIRECTORY"]);
@@ -223,14 +223,10 @@ describe("CONTENT_LIST_CONFIGS", () => {
     );
   });
 
-  it("RESULT selects the kind and outbound links its list card renders", () => {
-    // Regression: `ResultCard` badges a row by kind/type and renders the
-    // "View official notification" / "Check result" actions from these
-    // columns. Omitting them made the list page drop the badge and both
-    // buttons while the detail page still showed them.
-    const result = CONTENT_LIST_CONFIGS.RESULT;
-    for (const field of ["kind", "type", "notificationLink", "checkOrApplyLink"]) {
-      expect(result.select[field], field).toBe(true);
+  it("EXAM selects the postType and outbound links its list card renders", () => {
+    const exam = CONTENT_LIST_CONFIGS.EXAM;
+    for (const field of ["postType", "notificationLink", "checkOrApplyLink"]) {
+      expect(exam.select[field], field).toBe(true);
     }
   });
 
@@ -238,7 +234,7 @@ describe("CONTENT_LIST_CONFIGS", () => {
     "ADMISSION",
     "ACADEMIC_POSITION",
     "CALL_FOR_PAPER",
-    "RESULT",
+    "EXAM",
     "RESEARCH_GRANT",
   ] as const)(
     "%s wires a deadline sort predicate so passed deadlines are hidden",

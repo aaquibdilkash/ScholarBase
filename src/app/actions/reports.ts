@@ -120,9 +120,9 @@ const MODULE_MODEL_MAP: Record<ReportModule, ModuleConfig> = {
     model: "conversation",
     reportCountField: "reportCount",
   },
-  RESULT: {
-    delegate: prisma.examsAndResults as unknown as ModuleConfig["delegate"],
-    model: "examsAndResults",
+  EXAM: {
+    delegate: prisma.exam as unknown as ModuleConfig["delegate"],
+    model: "exam",
     reportCountField: "reportCount",
   },
   CONTRIBUTION: {
@@ -196,9 +196,9 @@ const MODULE_MODEL_MAP: Record<ReportModule, ModuleConfig> = {
     model: "journalComment",
     reportCountField: "reportCount",
   },
-  RESULT_COMMENT: {
-    delegate: prisma.examsAndResultsComment as unknown as ModuleConfig["delegate"],
-    model: "examsAndResultsComment",
+  EXAM_COMMENT: {
+    delegate: prisma.examComment as unknown as ModuleConfig["delegate"],
+    model: "examComment",
     reportCountField: "reportCount",
   },
   SURVEY_COMMENT: {

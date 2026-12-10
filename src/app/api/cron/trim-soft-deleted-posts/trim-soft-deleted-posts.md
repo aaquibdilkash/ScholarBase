@@ -25,7 +25,7 @@ DECLARE
   content_tables text[] := ARRAY[
     'Article', 'SocialPost', 'HelpPost', 'Contribution',
     'Publication', 'ResearchTool', 'ResearchGrant', 'Course',
-    'ExamsAndResults', 'ResearchSurvey', 'CallForPaper',
+    'Exam', 'ResearchSurvey', 'CallForPaper',
     'Admission', 'AcademicPosition', 'Recommendation', 'JournalReview'
   ];
 
@@ -34,7 +34,7 @@ DECLARE
     'ArticleComment', 'SocialComment', 'HelpPostComment', 'ContributionComment',
     'AcademicPositionComment', 'AdmissionComment', 'CallForPaperComment', 'SupervisorComment',
     'RecommendationComment', 'ResearchToolComment', 'ResearchGrantComment', 'CourseComment',
-    'JournalComment', 'JournalReviewComment', 'ExamsAndResultsComment', 'PublicationComment', 'SurveyComment'
+    'JournalComment', 'JournalReviewComment', 'ExamComment', 'PublicationComment', 'SurveyComment'
   ];
 BEGIN
   -- =========================================================================

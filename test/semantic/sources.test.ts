@@ -24,7 +24,7 @@ vi.mock("@/lib/db", () => {
       researchGrant: delegate("researchGrant"),
       course: delegate("course"),
       journal: delegate("journal"),
-      examsAndResults: delegate("examsAndResults"),
+      exam: delegate("exam"),
       researchSurvey: delegate("researchSurvey"),
       callForPaper: delegate("callForPaper"),
       admission: delegate("admission"),
@@ -173,8 +173,8 @@ const CASES: Case[] = [
     text: "Journal: Journal of Graphs\nSubject area: CS\nPublisher: Graph Press",
   },
   {
-    entityType: "RESULT",
-    delegate: "examsAndResults",
+    entityType: "EXAM",
+    delegate: "exam",
     row: {
       id: "r1",
       isDeleted: false,

@@ -1,4 +1,4 @@
-import { RESULTS_BASE_PATH } from "@/lib/results/routes";
+import { EXAMS_BASE_PATH } from "@/lib/exams/routes";
 
 /** Posts vs Comments vs Recommendations vs Journal Reviews sub-view toggle used across the admin content tables. */
 export type ContentView = "posts" | "comments" | "recommendations" | "journalReviews";
@@ -26,7 +26,7 @@ export const ADMIN_SECTIONS: AdminSection[] = [
   { id: "events", title: "Call for Papers", href: "/call-for-papers" },
   { id: "academicPositions", title: "Academic Positions", href: "/academic-positions" },
   { id: "help", title: "Help", href: "/help" },
-  { id: "results", title: "Exams & Results", href: RESULTS_BASE_PATH },
+  { id: "exams", title: "Exams", href: EXAMS_BASE_PATH },
   { id: "contributions", title: "Contributions", href: "/contributions" },
   { id: "supervisors", title: "Supervisors", href: "/supervisor" },
   { id: "surveys", title: "Surveys", href: "/surveys" },
@@ -50,7 +50,7 @@ export const SECTION_CONTENT_TYPES: Record<string, string> = {
   events: "callForPaper",
   academicPositions: "academicPosition",
   help: "help",
-  results: "result",
+  exams: "exam",
   contributions: "contribution",
   supervisors: "supervisor",
   recommendations: "recommendation",

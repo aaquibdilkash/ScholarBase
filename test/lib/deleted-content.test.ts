@@ -8,7 +8,7 @@ const rows = vi.hoisted(() => ({
   callForPaper: [] as Array<{ id: string; authorId: string | null; isDeleted: boolean; deletedByType: string | null; hasActiveAppeal: boolean }>,
   researchGrant: [] as Array<{ id: string; authorId: string | null; isDeleted: boolean; deletedByType: string | null; hasActiveAppeal: boolean }>,
   helpPost: [] as Array<{ id: string; authorId: string | null; isDeleted: boolean; deletedByType: string | null; hasActiveAppeal: boolean }>,
-  result: [] as Array<{ id: string; authorId: string | null; isDeleted: boolean; deletedByType: string | null; hasActiveAppeal: boolean }>,
+  exam: [] as Array<{ id: string; authorId: string | null; isDeleted: boolean; deletedByType: string | null; hasActiveAppeal: boolean }>,
   academicPosition: [] as Array<{ id: string; authorId: string | null; isDeleted: boolean; deletedByType: string | null; hasActiveAppeal: boolean }>,
   admission: [] as Array<{ id: string; authorId: string | null; isDeleted: boolean; deletedByType: string | null; hasActiveAppeal: boolean }>,
   contribution: [] as Array<{ id: string; authorId: string | null; isDeleted: boolean; deletedByType: string | null; hasActiveAppeal: boolean }>,

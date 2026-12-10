@@ -73,6 +73,13 @@ const MIGRATION = (
       "prisma/migrations/20261210130000_journal_embedding_trigger_on_change/migration.sql",
     ),
     "utf8",
+  ) +
+  readFileSync(
+    join(
+      process.cwd(),
+      "prisma/migrations/20261210160000_exams_module_and_post_types/migration.sql",
+    ),
+    "utf8",
   )
 )
   // The original migrations are intentionally immutable; the forward migrations
@@ -83,11 +90,15 @@ const MIGRATION = (
   .replaceAll("PHD_ADMISSION", "ADMISSION")
   .replaceAll("JobVacancy", "AcademicPosition")
   .replaceAll("JOB_VACANCY", "ACADEMIC_POSITION")
-  // Results became ExamsAndResults in a later migration. Normalise the legacy
-  // identifiers so the assertions below check the table that exists today.
-  .replaceAll("Result_", "ExamsAndResults_")
-  .replaceAll('"Result"', '"ExamsAndResults"')
-  .replaceAll("'Result'", "'ExamsAndResults'");
+  // Results became ExamsAndResults, and then Exam. Normalise the legacy
+  // identifiers so the assertions below check the table and enum that exist today.
+  .replaceAll("ExamsAndResults_", "Exam_")
+  .replaceAll("Result_", "Exam_")
+  .replaceAll('"ExamsAndResults"', '"Exam"')
+  .replaceAll("'ExamsAndResults'", "'Exam'")
+  .replaceAll('"Result"', '"Exam"')
+  .replaceAll("'Result'", "'Exam'")
+  .replaceAll("'RESULT'", "'EXAM'");
 
 const ENTITY_ENTRIES = Object.entries(EMBEDDING_TABLES) as Array<
   [EmbeddingEntityType, string]

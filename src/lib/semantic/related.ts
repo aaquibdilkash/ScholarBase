@@ -13,7 +13,7 @@ import { Prisma } from "@prisma/client";
 
 import prisma from "@/lib/db";
 import { stripHtmlTags } from "@/lib/html";
-import { resultHref } from "@/lib/results/routes";
+import { examHref } from "@/lib/exams/routes";
 
 import { clampMatchLimit, type SemanticMatch } from "./matching";
 import { EMBEDDING_TABLES, type EmbeddingEntityType } from "./text";
@@ -398,8 +398,8 @@ async function hydrateItems(
       break;
     }
 
-    case "RESULT": {
-      const rows = await prisma.examsAndResults.findMany({
+    case "EXAM": {
+      const rows = await prisma.exam.findMany({
         where,
         select: {
           id: true,
@@ -410,7 +410,7 @@ async function hydrateItems(
       });
 
       for (const row of rows) {
-        setItem(items, row.id, resultHref(row.id), row.title, {
+        setItem(items, row.id, examHref(row.id), row.title, {
           subtitle: row.conductingBody ?? undefined,
           avatarUrl: row.author?.avatarUrl ?? null,
           authorName: row.author?.name ?? undefined,

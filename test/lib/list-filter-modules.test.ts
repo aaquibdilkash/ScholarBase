@@ -7,11 +7,11 @@ import {
   ADMISSION_SORTS,
   CALL_FOR_PAPER_FILTERS,
   CALL_FOR_PAPER_SORTS,
+  EXAM_FILTERS,
+  EXAM_SORTS,
   openDeadlineWhere,
   RESEARCH_GRANT_FILTERS,
   RESEARCH_GRANT_SORTS,
-  RESULT_FILTERS,
-  RESULT_SORTS,
 } from "@/lib/list-filters/modules";
 import { toSortOrderByMap, toSortWhereMap } from "@/lib/list-filters/parse";
 import type { FilterSpec, ListSortOption } from "@/lib/list-filters/types";
@@ -40,7 +40,7 @@ const MODULES: ReadonlyArray<{
     filters: CALL_FOR_PAPER_FILTERS,
     sorts: CALL_FOR_PAPER_SORTS,
   },
-  { name: "RESULT", filters: RESULT_FILTERS, sorts: RESULT_SORTS },
+  { name: "EXAM", filters: EXAM_FILTERS, sorts: EXAM_SORTS },
   {
     name: "RESEARCH_GRANT",
     filters: RESEARCH_GRANT_FILTERS,

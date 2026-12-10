@@ -17,7 +17,7 @@ export type CommentEntityType =
   | "researchTool"
   | "researchGrant"
   | "course"
-  | "result"
+  | "exam"
   | "contribution"
   | "survey";
 

@@ -1,4 +1,4 @@
-import { Article, AcademicPosition, Admission, CallForPaper, User, Supervisor, Recommendation, SocialPost, HelpPost, ExamsAndResults, ResearchSurvey, User as Scholar } from "@prisma/client";
+import { Article, AcademicPosition, Admission, CallForPaper, User, Supervisor, Recommendation, SocialPost, HelpPost, Exam, ResearchSurvey, User as Scholar } from "@prisma/client";
 import type { VoteType } from "./votes";
 
 export type TrendingItemType =
@@ -10,7 +10,7 @@ export type TrendingItemType =
     | 'journal'
     | 'researchTool'
     | 'help-post'
-    | 'result'
+    | 'exam'
     | 'contribution'
     | 'publication'
     | 'survey'
@@ -66,7 +66,7 @@ export type TrendingItem =
     | (import("@prisma/client").Journal & TrendingItemBase & { type: 'journal' })
     | (import("@prisma/client").ResearchTool & TrendingItemBase & { type: 'researchTool' })
     | (HelpPost & TrendingItemBase & { type: 'help-post' })
-    | (ExamsAndResults & TrendingItemBase & { type: 'result' })
+    | (Exam & TrendingItemBase & { type: 'exam' })
     | (import("@prisma/client").Contribution & TrendingItemBase & { type: 'contribution' })
     | (import("@prisma/client").Publication & TrendingItemBase & { type: 'publication' })
     | (ResearchSurvey & TrendingItemBase & { type: 'survey' })

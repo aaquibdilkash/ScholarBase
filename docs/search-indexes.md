@@ -76,7 +76,7 @@ indexes every declared field, not only the high-traffic ones.
 | Grants | `ResearchGrant` | `title`, `amount`, `description`, `applyLink`, `infoLink` |
 | Courses | `Course` | `title`, `provider`, `instructor`, `format`, `level`, `description` |
 | Journals | `Journal` | `title`, `publisher`, `about`, ISSN-L, print ISSN, electronic ISSN |
-| Results | `ExamsAndResults` | `title`, `description`, `category`, `conductingBody`, `session` |
+| Exams | `Exam` | `title`, `description`, `category`, `conductingBody`, `session` |
 | Surveys | `ResearchSurvey` | `title`, `description` |
 | Calls for papers | `CallForPaper` | `title`, `location`, `description` |
 | Admissions | `Admission` | `university`, `department`, `description` |

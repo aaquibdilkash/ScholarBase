@@ -1,6 +1,6 @@
 import type { Notification } from "@prisma/client";
 
-import { resultHref } from "@/lib/results/routes";
+import { examHref } from "@/lib/exams/routes";
 
 /**
  * Everything we know about a notification target, in ONE registry.
@@ -61,7 +61,7 @@ const TARGETS = {
   researchTool: { link: (t: string) => `/research-tools/${t}`, label: "Research Tools", noun: "research tool" },
   researchGrant: { link: (t: string) => `/grants/${t}`, label: "Research Grants", noun: "research grant" },
   course: { link: (t: string) => `/learn/${t}`, label: "Courses", noun: "course" },
-  result: { link: (t: string) => resultHref(t), label: "Exams & Results", noun: "result" },
+  exam: { link: (t: string) => examHref(t), label: "Exams", noun: "exam update" },
   contribution: { link: (t: string) => `/contributions/${t}`, label: "Contributions", noun: "contribution" },
   publication: { link: (t: string) => `/publications/${t}`, label: "Publications", noun: "publication" },
   survey: { link: (t: string) => `/surveys/${t}`, label: "Research Survey", noun: "survey" },
@@ -123,7 +123,8 @@ const targetTypeAliases: Record<string, CanonicalTarget> = {
   researchtool: "researchTool",
   researchgrant: "researchGrant",
   course: "course",
-  result: "result",
+  exam: "exam",
+  result: "exam",
   contribution: "contribution",
   publication: "publication",
   survey: "survey",

@@ -10,7 +10,7 @@ import { deleteResearchGrant } from "@/app/actions/grants"
 import { deleteResearchTool } from "@/app/actions/researchTools"
 import { deleteCourse } from "@/app/actions/courses"
 import { deleteJournal } from "@/app/actions/journals"
-import { deleteResult } from "@/app/actions/results"
+import { deleteExam } from "@/app/actions/exams"
 import { deleteContribution } from "@/app/actions/contributions"
 import { deleteSurvey } from "@/app/actions/surveys"
 import { deleteSupervisor } from "@/app/actions/supervisors"
@@ -143,11 +143,11 @@ describe("RULE 3 & RULE 4: Top-level entity deletion and reputation reversal acr
       seedExtra: { title: "Nature Fake" },
     },
     {
-      name: "ExamsAndResults",
-      model: "examsAndResults",
-      counter: "resultCount",
-      deleter: (id: string) => deleteResult(id),
-      seedExtra: { title: "Benchmark Result" },
+      name: "Exam",
+      model: "exam",
+      counter: "examCount",
+      deleter: (id: string) => deleteExam(id),
+      seedExtra: { title: "Benchmark Exam" },
     },
     {
       name: "Contribution",

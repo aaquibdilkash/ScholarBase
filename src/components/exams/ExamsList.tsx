@@ -5,49 +5,46 @@ import { useIsFetching } from "@tanstack/react-query";
 import { useListSearch } from "@/hooks/useListSearch";
 import { useListFilters } from "@/hooks/useListFilters";
 import { listEmptyMessage } from "@/lib/list-search";
-import { RESULT_FILTERS, RESULT_SORTS } from "@/lib/list-filters/modules";
+import { EXAM_FILTERS, EXAM_SORTS } from "@/lib/list-filters/modules";
 import { serializeFilterValues } from "@/lib/list-filters/parse";
 import { DEFAULT_SORT, type FilterValues } from "@/lib/list-filters/types";
 import { SearchInput } from "@/components/ui/SearchInput";
 import { ListFilterBar } from "@/components/ui/filters/ListFilterBar";
-import { ResultCard } from "./ResultCard";
-import type { ResultWithAuthor } from "@/types/cards";
+import { ExamCard } from "./ExamCard";
+import type { ExamWithAuthor } from "@/types/cards";
 import { CacheBackedList } from "@/components/layout/CacheBackedList";
-import { getResults } from "@/app/actions/results";
-import { RESULTS_BASE_PATH } from "@/lib/results/routes";
+import { getExams } from "@/app/actions/exams";
+import { EXAMS_BASE_PATH } from "@/lib/exams/routes";
 
-export function ResultsList({
-  results,
+export function ExamsList({
+  exams,
   currentUserId,
   initialQuery,
   initialFilters,
   initialSort,
 }: {
-  results: ResultWithAuthor[];
+  exams: ExamWithAuthor[];
   currentUserId?: string;
   initialQuery?: string;
   initialFilters: FilterValues;
   initialSort: string;
 }) {
   const { query, setQuery, appliedQuery, isDebouncing, handleSearch, handleClear } = useListSearch(
-    RESULTS_BASE_PATH,
+    EXAMS_BASE_PATH,
     initialQuery,
   );
   const { values, appliedValues, appliedCount, sort, setSort, toggle, clearAll } =
-    useListFilters(RESULT_FILTERS, RESULTS_BASE_PATH, initialFilters, {
-      sorts: RESULT_SORTS,
+    useListFilters(EXAM_FILTERS, EXAMS_BASE_PATH, initialFilters, {
+      sorts: EXAM_SORTS,
       initialSort,
     });
   const filterKey = serializeFilterValues(appliedValues);
-  // Client-side search: the key tracks the applied term, filters, and ordering,
-  // so a change fetches its own first page instead of remounting the page.
   const queryKey = useMemo(
-    () => ["results", appliedQuery, filterKey, sort] as const,
+    () => ["exams", appliedQuery, filterKey, sort] as const,
     [appliedQuery, filterKey, sort],
   );
   const isFetching = useIsFetching({ queryKey, exact: true }) > 0;
   const isSearching = isDebouncing || isFetching;
-  // Only the server-rendered term, filter set, and ordering seed the cache.
   const isServerQuery =
     appliedQuery === (initialQuery ?? "") &&
     filterKey === serializeFilterValues(initialFilters) &&
@@ -67,19 +64,19 @@ export function ResultsList({
         />
       </form>
       <ListFilterBar
-        spec={RESULT_FILTERS}
+        spec={EXAM_FILTERS}
         values={values}
         onToggle={toggle}
         onClearAll={clearAll}
-        sort={{ options: RESULT_SORTS, value: sort, onChange: setSort }}
+        sort={{ options: EXAM_SORTS, value: sort, onChange: setSort }}
         className="mb-4"
       />
-      <CacheBackedList<ResultWithAuthor>
+      <CacheBackedList<ExamWithAuthor>
         queryKey={queryKey}
-        initialItems={isServerQuery ? results : undefined}
+        initialItems={isServerQuery ? exams : undefined}
         keepPreviousOnKeyChange
         fetchPage={(cursor) =>
-          getResults(
+          getExams(
             appliedQuery,
             10,
             cursor,
@@ -88,16 +85,16 @@ export function ResultsList({
           )
         }
         renderItem={(item) => (
-          <ResultCard
+          <ExamCard
             key={item.id}
-            result={item}
+            exam={item}
             currentUserId={currentUserId}
           />
         )}
         className="grid gap-6"
         emptyMessage={listEmptyMessage(
           appliedQuery,
-          "No exam notifications or results posted yet.",
+          "No exam updates posted yet.",
           appliedCount > 0,
         )}
       />
