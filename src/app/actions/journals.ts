@@ -31,6 +31,7 @@ import {
   MAX_JOURNAL_ISSN,
 } from "@/lib/constants";
 import { JOURNAL_FINDER_RESULT_LIMIT } from "@/constants/journal-finder";
+import type { FilterValues } from "@/lib/list-filters/types";
 import { VISIBLE_PARENT_COMMENT_WHERE } from "@/lib/comment-visibility";
 import { validateExternalUrl } from "@/lib/external-url";
 import { METRIC_BOUNDS } from "@/constants/journal-metrics";
@@ -435,10 +436,14 @@ export async function getJournals(
   q?: string,
   limit = 10,
   cursor?: string,
+  filters?: FilterValues,
 ) {
-  return loadContentPage("JOURNAL", { query: q, pageSize: limit, cursor }) as Promise<
-  JournalWithAuthor[]
->;
+  return loadContentPage("JOURNAL", {
+    query: q,
+    pageSize: limit,
+    cursor,
+    filters,
+  }) as Promise<JournalWithAuthor[]>;
 }
 
 export async function getJournalCardsByIds(

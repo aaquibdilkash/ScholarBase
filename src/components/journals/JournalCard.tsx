@@ -239,6 +239,17 @@ export function JournalCard({
               {journal.publisher}
             </span>
           )}
+          {journal.openAccess &&
+            journal.openAccess !== "UNKNOWN" &&
+            journal.openAccess !== "CLOSED" && (
+              <span className={CHIP_GREEN}>
+                {journal.openAccess === "DIAMOND"
+                  ? "Diamond OA"
+                  : journal.openAccess === "GOLD"
+                    ? "Gold OA"
+                    : "Hybrid OA"}
+              </span>
+            )}
           {journal.openAlexDoajListed && (
             <span className={CHIP_GREEN}>DOAJ listed</span>
           )}

@@ -19,6 +19,8 @@ import { revalidateTrending } from "@/lib/trending";
 import { getCurrentUser } from "@/lib/auth";
 import { isSearchableQuery } from "@/lib/search-guard";
 import { allowSearchRequest } from "@/lib/search-rate-limit";
+import { hasActiveFilters } from "@/lib/list-filters/parse";
+import { JOURNAL_FILTER_SPEC } from "@/lib/list-filters/journal";
 import { PUBLIC_SOCIAL_POST_SELECT } from "@/types/feed";
 import type { MentionUser } from "@/components/interactions/CommentThread";
 
@@ -395,6 +397,13 @@ export const CONTENT_LIST_CONFIGS = {
       jcrImpactFactor: true,
       jcrYear: true,
       jcrQuartile: true,
+      scopusIndexStatus: true,
+      scopusQuartile: true,
+      wosIndex: true,
+      wosQuartile: true,
+      sjrQuartile: true,
+      abdcRanking: true,
+      openAccess: true,
       printIssn: true,
       electronicIssn: true,
       website: true,
@@ -412,10 +421,12 @@ export const CONTENT_LIST_CONFIGS = {
       { field: "title" },
       { field: "publisher" },
       { field: "about" },
+      { field: "subjectArea" },
       { field: "issn" },
       { field: "printIssn" },
       { field: "electronicIssn" },
     ],
+    filters: JOURNAL_FILTER_SPEC,
     dateKeys: DATES,
   },
   RESULT: {
@@ -734,13 +745,17 @@ export async function loadContentPage(
     query?: string;
     pageSize?: number;
     cursor?: string;
+    /** Structured filters, validated against the module's spec. */
+    filters?: unknown;
     /** Ordering variant, for keys that declare more than one loader. */
     variant?: number;
   } = {},
 ): Promise<Record<string, unknown>[]> {
   const entry = CONTENT_LISTS[key] as Loader | Loader[];
   const loader = Array.isArray(entry) ? entry[args.variant ?? 0] : entry;
-  if (isSearchableQuery(args.query)) {
+  // Search and filters both leave the cached path, so both consume the same
+  // per-viewer budget. Otherwise filters would be a way around the throttle.
+  if (isSearchableQuery(args.query) || hasActiveFilters(args.filters)) {
     const viewer = await getCurrentUser();
     // Returns an empty page rather than throwing: callers are server-rendered
     // list pages whose empty state already renders, and an exception would tear

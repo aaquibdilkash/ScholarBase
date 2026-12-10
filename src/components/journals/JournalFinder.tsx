@@ -11,7 +11,9 @@ import { useAuthModal } from "@/components/interactions/AuthModal";
 import { InfoTooltip } from "@/components/ui/InfoTooltip";
 import { useFormDraft } from "@/hooks/useFormDraft";
 import { useUser } from "@/hooks/useUser";
+import { serializeFilterValues } from "@/lib/list-filters/parse";
 import type { JournalFinderMatch } from "@/lib/semantic/journal-finder";
+import { useJournalFilters } from "./JournalFilterContext";
 import { useJournalFinderResults } from "./JournalFinderResultsContext";
 
 type FinderResponse = {
@@ -24,11 +26,18 @@ export function JournalFinder() {
   const [draftFields, updateDraftField, resetDraft, isDraftRestored] =
     useFormDraft("journal-finder-abstract-v1", { abstract: "" });
   const abstract = draftFields.abstract;
-  const { setResults } = useJournalFinderResults();
+  const { results, setResults } = useJournalFinderResults();
+  const { values: filterValues } = useJournalFilters();
   const { user } = useUser();
   const { openAuthModal } = useAuthModal();
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [submittedFilterKey, setSubmittedFilterKey] = useState("");
+
+  const filterKey = serializeFilterValues(filterValues);
+  // Filters are applied on submit only, so changing them after a search must
+  // not silently narrow or re-run the matches.
+  const filtersChanged = results !== null && filterKey !== submittedFilterKey;
 
   async function submitAbstract(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -40,12 +49,13 @@ export function JournalFinder() {
     setError(null);
     setResults(null);
     setIsLoading(true);
+    setSubmittedFilterKey(filterKey);
 
     try {
       const response = await fetch("/api/journal-finder/find-by-abstract", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ abstract }),
+        body: JSON.stringify({ abstract, filters: filterValues }),
       });
       if (response.status === 401) {
         openAuthModal();
@@ -72,7 +82,7 @@ export function JournalFinder() {
   }
 
   return (
-    <div className="mb-8 space-y-3">
+    <div className="space-y-3">
       <form onSubmit={submitAbstract} className="sb-card p-4 sm:p-6">
         <div className="mb-2 flex items-center gap-2">
           <label
@@ -140,11 +150,24 @@ export function JournalFinder() {
               }
               className="sb-button-primary whitespace-nowrap px-5 py-2.5 text-sm disabled:cursor-not-allowed disabled:opacity-50"
             >
-              {isLoading ? "Finding matches…" : "Find journals"}
+              {isLoading
+                ? "Finding matches…"
+                : results !== null
+                  ? "Search again"
+                  : "Find journals"}
             </button>
           </div>
         </div>
       </form>
+
+      {filtersChanged && (
+        <p
+          role="status"
+          className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200"
+        >
+          Filters changed. Search again to apply them to your matches.
+        </p>
+      )}
 
       {error && (
         <p

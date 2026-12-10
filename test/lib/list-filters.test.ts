@@ -1,0 +1,142 @@
+import { describe, expect, it } from "vitest";
+
+import { JOURNAL_FILTER_SPEC } from "@/lib/list-filters/journal";
+import {
+  buildFilterHref,
+  countActiveFilters,
+  hasActiveFilters,
+  parseFilterParams,
+  parseFilterValues,
+  serializeFilterValues,
+} from "@/lib/list-filters/parse";
+import { buildFilterWhere } from "@/lib/list-filters/where";
+
+const spec = JOURNAL_FILTER_SPEC;
+
+describe("parseFilterParams", () => {
+  it("keeps declared values, drops unknown keys and values", () => {
+    const params = new URLSearchParams(
+      "wos=INDEXED&scopus=VERIFIED&evil=1",
+    );
+
+    expect(parseFilterParams(spec, params)).toEqual({
+      scopus: ["VERIFIED"],
+      wos: ["INDEXED"],
+    });
+  });
+
+  it("dedupes and orders values by the spec, not the URL", () => {
+    const params = new URLSearchParams("abdc=C,A_STAR,C");
+
+    expect(parseFilterParams(spec, params).abdc).toEqual(["A_STAR", "C"]);
+  });
+
+  it("accepts Next's searchParams record, including repeated keys", () => {
+    expect(
+      parseFilterParams(spec, {
+        q: "genomics",
+        tab: "latest",
+        abdc: ["C", "A_STAR"],
+      }),
+    ).toEqual({ abdc: ["A_STAR", "C"] });
+  });
+
+  it("treats an empty or unknown-only parameter as no filter", () => {
+    expect(parseFilterParams(spec, new URLSearchParams("wos=&x=y"))).toEqual({});
+  });
+});
+
+describe("parseFilterValues", () => {
+  it("accepts the app's array shape and a comma string", () => {
+    expect(parseFilterValues(spec, { wos: ["INDEXED"] })).toEqual({
+      wos: ["INDEXED"],
+    });
+    expect(parseFilterValues(spec, { abdc: "A,B" })).toEqual({
+      abdc: ["A", "B"],
+    });
+  });
+
+  it("ignores malformed payloads", () => {
+    expect(parseFilterValues(spec, null)).toEqual({});
+    expect(parseFilterValues(spec, "wos=SCIE")).toEqual({});
+    expect(parseFilterValues(spec, { wos: [1, true] })).toEqual({});
+  });
+});
+
+describe("hasActiveFilters", () => {
+  it("counts any non-empty selection, even an unknown key", () => {
+    expect(hasActiveFilters(undefined)).toBe(false);
+    expect(hasActiveFilters({})).toBe(false);
+    expect(hasActiveFilters({ wos: [] })).toBe(false);
+    expect(hasActiveFilters({ wos: ["SCIE"] })).toBe(true);
+    expect(hasActiveFilters({ unknown: ["x"] })).toBe(true);
+  });
+});
+
+describe("buildFilterWhere", () => {
+  it("returns an empty fragment when nothing is selected", () => {
+    expect(buildFilterWhere(spec, {})).toEqual({});
+    expect(buildFilterWhere(spec, { wos: [] })).toEqual({});
+  });
+
+  it("maps one filter to its column", () => {
+    expect(buildFilterWhere(spec, { wos: ["INDEXED"] })).toEqual({
+      wosIndex: { in: ["SCIE", "SSCI", "AHCI", "ESCI"] },
+    });
+  });
+
+  it("ANDs multiple filters and never trusts an unknown key", () => {
+    expect(
+      buildFilterWhere(spec, {
+        scopus: ["VERIFIED"],
+        abdc: ["A_STAR"],
+        wosIndex: ["HACK"],
+      }),
+    ).toEqual({
+      AND: [
+        { scopusIndexStatus: { in: ["VERIFIED"] } },
+        { abdcRanking: { in: ["A_STAR"] } },
+      ],
+    });
+  });
+});
+
+describe("serializeFilterValues", () => {
+  it("is canonical regardless of selection order", () => {
+    expect(
+      serializeFilterValues({ wos: ["SCIE", "SSCI"] }),
+    ).toBe(serializeFilterValues({ wos: ["SCIE", "SSCI"] }));
+    expect(serializeFilterValues({ wos: ["SCIE"], abdc: ["A"] })).toBe(
+      "wos:SCIE|abdc:A",
+    );
+  });
+});
+
+describe("countActiveFilters", () => {
+  it("counts selected options across fields", () => {
+    expect(countActiveFilters({})).toBe(0);
+    expect(countActiveFilters({ wos: ["SCIE", "SSCI"], abdc: ["A"] })).toBe(3);
+  });
+});
+
+describe("buildFilterHref", () => {
+  it("preserves unrelated params and writes readable comma values", () => {
+    expect(
+      buildFilterHref("/journal-finder", "?q=genomics&tab=latest", spec, {
+        wos: ["INDEXED"],
+      }),
+    ).toBe("/journal-finder?q=genomics&tab=latest&wos=INDEXED");
+  });
+
+  it("removes a filter parameter when its selection is cleared", () => {
+    expect(
+      buildFilterHref("/journal-finder", "?q=x&wos=SCIE", spec, {}),
+    ).toBe("/journal-finder?q=x");
+  });
+
+  it("drops the question mark when nothing remains", () => {
+    expect(buildFilterHref("/journal-finder", "?wos=SCIE", spec, {})).toBe(
+      "/journal-finder",
+    );
+  });
+});

@@ -4,37 +4,46 @@ import { useMemo } from "react";
 import { useIsFetching } from "@tanstack/react-query";
 import { useListSearch } from "@/hooks/useListSearch";
 import { listEmptyMessage } from "@/lib/list-search";
+import { serializeFilterValues } from "@/lib/list-filters/parse";
+import type { FilterValues } from "@/lib/list-filters/types";
 import { SearchInput } from "@/components/ui/SearchInput";
 import { JournalCard } from "./JournalCard";
 import type { JournalWithAuthor } from "@/types/cards";
 import { CacheBackedList } from "@/components/layout/CacheBackedList";
 import { getJournals } from "@/app/actions/journals";
+import { useJournalFilters } from "./JournalFilterContext";
 import { useJournalFinderResults } from "./JournalFinderResultsContext";
 
 export function JournalsList({
   journals,
   currentUserId,
   initialQuery,
+  initialFilters,
 }: {
   journals: JournalWithAuthor[];
   currentUserId?: string;
   initialQuery?: string;
+  initialFilters: FilterValues;
 }) {
   const { query, setQuery, appliedQuery, isDebouncing, handleSearch, handleClear } = useListSearch(
     "/journal-finder",
     initialQuery,
   );
+  const { appliedValues, appliedCount, clearAll } = useJournalFilters();
   const { results, setResults } = useJournalFinderResults();
-  // Client-side search: the key tracks the applied term, so a new term fetches
-  // its own first page instead of navigating and remounting the page.
+  const filterKey = serializeFilterValues(appliedValues);
+  // Client-side search: the key tracks the applied term and filters, so a new
+  // selection fetches its own first page instead of remounting the page.
   const queryKey = useMemo(
-    () => ["journals", appliedQuery] as const,
-    [appliedQuery],
+    () => ["journals", appliedQuery, filterKey] as const,
+    [appliedQuery, filterKey],
   );
   const isFetching = useIsFetching({ queryKey, exact: true }) > 0;
   const isSearching = isDebouncing || isFetching;
-  // Only the server-rendered term has data to seed the cache with.
-  const isServerQuery = appliedQuery === (initialQuery ?? "");
+  // Only the server-rendered term and filter set have data to seed the cache.
+  const isServerQuery =
+    appliedQuery === (initialQuery ?? "") &&
+    filterKey === serializeFilterValues(initialFilters);
 
   return (
     <div>
@@ -103,7 +112,7 @@ export function JournalsList({
             queryKey={queryKey}
             initialItems={isServerQuery ? journals : undefined}
             keepPreviousOnKeyChange
-            fetchPage={(cursor) => getJournals(appliedQuery, 10, cursor)}
+            fetchPage={(cursor) => getJournals(appliedQuery, 10, cursor, appliedValues)}
             renderItem={(journal) => (
               <JournalCard
                 key={journal.id}
@@ -116,6 +125,24 @@ export function JournalsList({
               appliedQuery,
               "No journals posted yet.",
             )}
+            emptyState={
+              appliedCount > 0 ? (
+                <div className="rounded-[24px] border border-dashed border-slate-200 bg-white/80 px-6 py-12 text-center dark:border-slate-700 dark:bg-slate-900/60">
+                  <p className="font-medium text-slate-500 dark:text-slate-400">
+                    {appliedQuery
+                      ? "No journals match your search and filters."
+                      : "No journals match these filters."}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={clearAll}
+                    className="mt-3 rounded-full border border-slate-300 px-4 py-1.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800"
+                  >
+                    Clear filters
+                  </button>
+                </div>
+              ) : undefined
+            }
           />
         </>
       )}

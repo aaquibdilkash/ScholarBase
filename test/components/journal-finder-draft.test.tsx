@@ -24,6 +24,7 @@ vi.mock("@/components/interactions/AuthModal", () => ({
 }));
 
 import { JournalFinder } from "@/components/journals/JournalFinder";
+import { JournalFilterProvider } from "@/components/journals/JournalFilterContext";
 import {
   JournalFinderResultsProvider,
   useJournalFinderResults,
@@ -65,9 +66,11 @@ describe("Journal Finder abstract draft", () => {
     await act(async () => {
       root.render(
         <JournalFinderResultsProvider>
-          <JournalFinderTabs />
-          <JournalFinder />
-          <ResultsProbe />
+          <JournalFilterProvider initialValues={{}}>
+            <JournalFinderTabs />
+            <JournalFinder />
+            <ResultsProbe />
+          </JournalFilterProvider>
         </JournalFinderResultsProvider>,
       );
     });

@@ -11,6 +11,8 @@ import { Prisma } from "@prisma/client";
 
 import { ENTITY_CONFIG, type ModuleKey } from "@/lib/transactions";
 import { isSearchableQuery } from "@/lib/search-guard";
+import type { FilterSpec } from "@/lib/list-filters/types";
+import { buildFilterWhere } from "@/lib/list-filters/where";
 
 import { createTriSplitList, type TriSplitLoader } from "./index";
 import { reviveDates } from "./cache";
@@ -43,6 +45,11 @@ export type ContentListArgs = {
   select: Record<string, unknown>;
   /** Free-text search fields, combined with OR + case-insensitive contains. */
   searchFields?: readonly SearchField[];
+  /**
+   * Structured filters this module accepts. Values are validated against the
+   * spec server-side; a filtered request bypasses the shared cache.
+   */
+  filters?: FilterSpec;
   /** `orderBy`; defaults to `createdAt desc`. */
   orderBy?: Record<string, unknown>;
   /**
@@ -142,6 +149,7 @@ type BaseListArgs = {
   where: Record<string, unknown>;
   select: Record<string, unknown>;
   searchFields?: readonly SearchField[];
+  filterSpec?: FilterSpec;
   orderBy?: Record<string, unknown>;
   dateKeys?: readonly string[];
   keyParts?: readonly string[];
@@ -172,7 +180,12 @@ function buildList(args: BaseListArgs): TriSplitLoader<Record<string, unknown>> 
     dateKeys,
     overlay: args.overlay,
     stitch: contentStitch(counterKeys, dateKeys, args.stitchOverrides),
-    buildWhere: (callArgs) => searchWhere(searchFields, callArgs, mode),
+    // Search and structured filters are ANDed: a journal must match the text
+    // and every selected filter group.
+    buildWhere: (callArgs) => ({
+      ...searchWhere(searchFields, callArgs, mode),
+      ...buildFilterWhere(args.filterSpec ?? [], callArgs.filters),
+    }),
   });
 }
 
@@ -199,6 +212,7 @@ export function createContentList(
     where: args.where,
     select: args.select,
     searchFields: args.searchFields,
+    filterSpec: args.filters,
     orderBy: args.orderBy,
     dateKeys: args.dateKeys,
     keyParts: args.keyParts,

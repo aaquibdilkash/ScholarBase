@@ -69,6 +69,13 @@ export async function POST(request: NextRequest) {
       ? body.abstract.trim()
       : "";
 
+  // Validated against the journal filter spec inside the matcher; unknown
+  // keys and values are dropped there. Never a column name from the client.
+  const filters =
+    typeof body === "object" && body !== null && "filters" in body
+      ? body.filters
+      : undefined;
+
   if (
     abstract.length < JOURNAL_FINDER_MIN_ABSTRACT_CHARACTERS ||
     abstract.length > JOURNAL_FINDER_MAX_ABSTRACT_CHARACTERS
@@ -102,7 +109,7 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const matches = await findJournalsForAbstract(abstract);
+    const matches = await findJournalsForAbstract(abstract, filters);
     const results = matches.map((journal) => ({
       ...journal,
       about: journal.about

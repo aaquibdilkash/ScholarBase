@@ -81,8 +81,22 @@ describe("POST /api/journal-finder/find-by-abstract", () => {
         onDegraded: "closed",
       }),
     );
-    expect(mocks.findJournalsForAbstract).toHaveBeenCalledWith(ABSTRACT.trim());
+    expect(mocks.findJournalsForAbstract).toHaveBeenCalledWith(
+      ABSTRACT.trim(),
+      undefined,
+    );
     expect(response.headers.get("cache-control")).toBe("no-store");
+  });
+
+  it("forwards filter values to the matcher for server-side validation", async () => {
+    const response = await POST(
+      makeRequest({ abstract: ABSTRACT, filters: { wos: ["INDEXED"] } }),
+    );
+
+    expect(response.status).toBe(200);
+    expect(mocks.findJournalsForAbstract).toHaveBeenCalledWith(ABSTRACT.trim(), {
+      wos: ["INDEXED"],
+    });
   });
 
   it("rejects abstracts that are too short before rate limiting", async () => {

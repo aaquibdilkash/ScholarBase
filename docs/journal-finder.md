@@ -5,6 +5,25 @@ up to ten journals ranked by semantic similarity to the journal's available
 scope and subject information. The page also retains the searchable journal
 catalogue and its trending view.
 
+## Catalogue filters
+
+The catalogue and the abstract matcher share one filter definition,
+`JOURNAL_FILTER_SPEC` in `src/lib/list-filters/journal.ts`: Scopus indexing,
+Web of Science indexing, JCR quartile, SJR (SCImago) quartile, ABDC tier, and
+open-access tier. Every option is backed by a file in the repository's `data/`
+folder; Scopus and WoS quartiles are omitted because their source files do not
+carry them. Values are whitelisted server-side; the client only sends option
+values, never column names.
+
+- The catalogue applies them through the Tri-Split `buildWhere`, so a filtered
+  request takes the uncached path and shares the 30/min search budget.
+- The abstract matcher appends the same predicates to the pgvector query. A
+  filtered search uses a materialized CTE and an exact distance sort instead of
+  the HNSW index, which post-filters `WHERE` and can starve the `LIMIT`. Filters
+  are applied on submit only.
+- Partial indexes on live rows back the filter columns; see
+  `prisma/migrations/20261210140000_journal_filter_and_subject_search_indexes`.
+
 Journal profiles, add/edit pages, and the abstract-matching endpoint use the
 `/journal-finder` namespace. The previous `/journals` page and API paths
 permanently redirect so existing links continue to work.

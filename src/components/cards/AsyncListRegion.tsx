@@ -13,12 +13,16 @@ import { ListErrorBoundary } from "./ListErrorBoundary";
  *   <AsyncListRegion
  *     key={q}
  *     fetcher={async () => {
- *       const journals = await getJournals(q, 10);
+ *       const journals = await getJournals(q, 10, undefined, filters);
  *       return { journals, userId: user?.id };
  *     }}
  *   >
  *     {({ journals, userId }) => (
- *       <JournalsList journals={journals} currentUserId={userId} />
+ *       <JournalsList
+ *         journals={journals}
+ *         currentUserId={userId}
+ *         initialFilters={filters}
+ *       />
  *     )}
  *   </AsyncListRegion>
  *

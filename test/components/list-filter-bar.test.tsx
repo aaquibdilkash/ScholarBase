@@ -1,0 +1,105 @@
+/**
+ * @vitest-environment jsdom
+ *
+ * The filter bar is the shared UI every list module reuses: one chip per
+ * declared filter, a count on the chip, a multi-select panel, and a clear-all.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import React, { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+
+import { ListFilterBar } from "@/components/ui/filters/ListFilterBar";
+import { JOURNAL_FILTER_SPEC } from "@/lib/list-filters/journal";
+import type { FilterValues } from "@/lib/list-filters/types";
+
+describe("ListFilterBar", () => {
+  let container: HTMLDivElement;
+  let root: Root;
+
+  beforeEach(() => {
+    (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean })
+      .IS_REACT_ACT_ENVIRONMENT = true;
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+  });
+
+  afterEach(() => {
+    act(() => root.unmount());
+    container.remove();
+  });
+
+  const draw = (
+    values: FilterValues,
+    handlers: {
+      onToggle?: (key: string, value: string) => void;
+      onClearAll?: () => void;
+    } = {},
+  ) =>
+    act(() => {
+      root.render(
+        <ListFilterBar
+          spec={JOURNAL_FILTER_SPEC}
+          values={values}
+          onToggle={handlers.onToggle ?? (() => {})}
+          onClearAll={handlers.onClearAll ?? (() => {})}
+        />,
+      );
+    });
+
+  const chip = (label: string) =>
+    Array.from(container.querySelectorAll("button")).find((button) =>
+      button.textContent?.startsWith(label),
+    )!;
+
+  const trigger = () => chip("Web of Science");
+
+  it("renders one chip per declared filter", () => {
+    draw({});
+
+    expect(container.textContent).toContain("Scopus");
+    expect(container.textContent).toContain("Web of Science");
+    expect(container.textContent).toContain("ABDC");
+  });
+
+  it("opens a multi-select panel and reports toggles", () => {
+    const onToggle = vi.fn();
+    draw({}, { onToggle });
+
+    act(() => trigger().click());
+    const checkboxes =
+      container.querySelectorAll<HTMLInputElement>('input[type="checkbox"]');
+    expect(checkboxes).toHaveLength(1);
+
+    act(() => checkboxes[0].click());
+    expect(onToggle).toHaveBeenCalledWith("wos", "INDEXED");
+  });
+
+  it("shows the selected count and clears everything", () => {
+    const onClearAll = vi.fn();
+    draw({ wos: ["INDEXED"], abdc: ["A"] }, { onClearAll });
+
+    expect(container.textContent).toContain("Web of Science1");
+    expect(container.textContent).toContain("ABDC1");
+    const clear = Array.from(container.querySelectorAll("button")).find(
+      (button) => button.textContent === "Clear all",
+    )!;
+    act(() => clear.click());
+    expect(onClearAll).toHaveBeenCalled();
+  });
+
+  it("closes the panel on Escape and returns focus to the chip", () => {
+    draw({});
+    act(() => trigger().click());
+    expect(container.querySelector('input[type="checkbox"]')).not.toBeNull();
+
+    act(() => {
+      trigger().dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+      );
+    });
+
+    expect(container.querySelector('input[type="checkbox"]')).toBeNull();
+    expect(document.activeElement).toBe(trigger());
+  });
+});

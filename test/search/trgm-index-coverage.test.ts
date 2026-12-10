@@ -81,6 +81,13 @@ const MIGRATION = (
       "prisma/migrations/20261205185000_journal_print_electronic_issns/migration.sql",
     ),
     "utf8",
+  ) +
+  readFileSync(
+    join(
+      process.cwd(),
+      "prisma/migrations/20261210140000_journal_filter_and_subject_search_indexes/migration.sql",
+    ),
+    "utf8",
   )
 )
   // Results became ExamsAndResults in a later migration. Normalise the legacy

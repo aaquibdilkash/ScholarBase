@@ -31,6 +31,22 @@ function sqlText(call: unknown): string {
   return query.sql ?? query.text ?? query.strings?.join("?") ?? "";
 }
 
+/**
+ * The mocked `$queryRaw` is a tag function, so a call is the template strings
+ * array plus its interpolated values. Nested `Prisma.sql` fragments live among
+ * those values, and their column text is only in the fragment itself.
+ */
+function nestedSqlText(call: unknown): string {
+  if (Array.isArray(call)) return call.map(nestedSqlText).join(" ");
+  if (call && typeof call === "object" && "sql" in call) {
+    const fragment = call as { sql: string; values?: unknown[] };
+    return [fragment.sql, ...(fragment.values ?? []).map(nestedSqlText)].join(
+      " ",
+    );
+  }
+  return typeof call === "string" ? call : "";
+}
+
 describe("journal finder matching", () => {
   beforeEach(() => {
     mocks.queryRaw.mockReset();
@@ -114,17 +130,37 @@ describe("journal finder matching", () => {
     ).resolves.toEqual([expected]);
 
     const query = sqlText(mocks.queryRaw.mock.calls[0][0]);
+    const fragments = nestedSqlText(mocks.queryRaw.mock.calls[0]);
     expect(mocks.embedTexts).toHaveBeenCalledWith([
       "A sufficiently long research abstract.",
     ]);
     expect(query).toContain('journal."isDeleted" = false');
     expect(query).toContain('journal."embedding" IS NOT NULL');
-    expect(query).toContain('journal."jcrDisciplines"');
-    expect(query).toContain('journal."wosCategories"');
-    expect(query).toContain('journal."scopusSubjectAreas"');
-    expect(query).toContain('journal."doajKeywords"');
+    expect(fragments).toContain('journal."jcrDisciplines"');
+    expect(fragments).toContain('journal."wosCategories"');
+    expect(fragments).toContain('journal."scopusSubjectAreas"');
+    expect(fragments).toContain('journal."doajKeywords"');
     expect(query).toContain("ORDER BY journal.");
     expect(query).toContain("LIMIT ?");
+  });
+
+  it("uses an exact scan over the filtered set instead of post-filtered HNSW", async () => {
+    mocks.embedTexts.mockResolvedValue([Array.from({ length: 384 }, () => 1)]);
+    mocks.queryRaw.mockResolvedValue([]);
+
+    await findJournalsForAbstract("A sufficiently long research abstract.", {
+      scopus: ["VERIFIED"],
+    });
+
+    const query = sqlText(mocks.queryRaw.mock.calls[0][0]);
+    // HNSW applies WHERE after choosing candidates, so a selective filter
+    // starves the LIMIT. The materialized CTE forces an exact sort instead.
+    expect(query).toContain("WITH matched AS MATERIALIZED");
+    expect(nestedSqlText(mocks.queryRaw.mock.calls[0])).toContain(
+      'journal."scopusIndexStatus"',
+    );
+    expect(query).toContain("ORDER BY matched.");
+    expect(query).not.toContain("ORDER BY journal.");
   });
 
   it("reports embedding failures before querying the journal index", async () => {
