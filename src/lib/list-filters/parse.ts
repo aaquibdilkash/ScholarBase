@@ -177,3 +177,17 @@ export function toSortOrderByMap(
     ),
   );
 }
+
+/**
+ * The per-request `where` map a list loader accepts, derived from the same
+ * sort options the UI renders. Options without `where` are skipped.
+ */
+export function toSortWhereMap(
+  sorts: readonly ListSortOption[] | undefined,
+): Record<string, () => Record<string, unknown>> {
+  return Object.fromEntries(
+    (sorts ?? []).flatMap((sort) =>
+      sort.where ? [[sort.value, sort.where] as const] : [],
+    ),
+  );
+}

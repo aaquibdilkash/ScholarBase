@@ -8,6 +8,19 @@
 import { parseFilterValues } from "./parse";
 import type { FilterSpec } from "./types";
 
+/**
+ * Combines non-empty Prisma `where` fragments with `AND` so top-level `OR` /
+ * `AND` keys from separate fragments never overwrite one another.
+ */
+export function andWhereClauses(
+  ...clauses: readonly Record<string, unknown>[]
+): Record<string, unknown> {
+  const active = clauses.filter((clause) => Object.keys(clause).length > 0);
+  if (active.length === 0) return {};
+  if (active.length === 1) return active[0];
+  return { AND: active };
+}
+
 export function buildFilterWhere(
   spec: FilterSpec,
   input: unknown,
@@ -31,7 +44,5 @@ export function buildFilterWhere(
     }
   }
 
-  if (clauses.length === 0) return {};
-  if (clauses.length === 1) return clauses[0];
-  return { AND: clauses };
+  return andWhereClauses(...clauses);
 }

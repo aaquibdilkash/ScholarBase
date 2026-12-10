@@ -55,11 +55,16 @@ export const DEFAULT_SORT = "newest";
 /**
  * One ordering a list can switch to.
  *
- * `orderBy` is plain Prisma data read by the server list loader; the client
- * only sees `value` and `label`.
+ * `orderBy` and `where` are read by the server list loader; the client only
+ * sees `value` and `label`.
  */
 export type ListSortOption = {
   value: string;
   label: string;
   orderBy?: Record<string, unknown> | Record<string, unknown>[];
+  /**
+   * Optional Prisma `where` fragment evaluated per request when this ordering
+   * is active (for example, hiding opportunities whose deadline has passed).
+   */
+  where?: () => Record<string, unknown>;
 };;

@@ -12,7 +12,7 @@ import { Prisma } from "@prisma/client";
 import { ENTITY_CONFIG, type ModuleKey } from "@/lib/transactions";
 import { isSearchableQuery } from "@/lib/search-guard";
 import type { FilterSpec } from "@/lib/list-filters/types";
-import { buildFilterWhere } from "@/lib/list-filters/where";
+import { andWhereClauses, buildFilterWhere } from "@/lib/list-filters/where";
 
 import { createTriSplitList, type TriSplitLoader } from "./index";
 import { reviveDates } from "./cache";
@@ -53,6 +53,8 @@ export type ContentListArgs = {
    * default bypasses the shared cache.
    */
   sorts?: Record<string, Record<string, unknown> | Record<string, unknown>[]>;
+  /** Per-request `where` predicates keyed by the URL `?sort=` value. */
+  sortWhere?: Record<string, () => Record<string, unknown>>;
   /** `orderBy`; defaults to `createdAt desc`. */
   orderBy?: Record<string, unknown>;
   /**
@@ -145,6 +147,14 @@ type ListOverlay = {
   stateKeys?: readonly string[];
 };
 
+function sortWhere(
+  sortWhereMap: Record<string, () => Record<string, unknown>> | undefined,
+  callArgs: Record<string, unknown>,
+): Record<string, unknown> {
+  const key = typeof callArgs.sort === "string" ? callArgs.sort : "";
+  return key && sortWhereMap?.[key] ? sortWhereMap[key]() : {};
+}
+
 /** Everything the two public builders below have in common. */
 type BaseListArgs = {
   tag: string;
@@ -154,6 +164,7 @@ type BaseListArgs = {
   searchFields?: readonly SearchField[];
   filterSpec?: FilterSpec;
   sorts?: Record<string, Record<string, unknown> | Record<string, unknown>[]>;
+  sortWhere?: Record<string, () => Record<string, unknown>>;
   orderBy?: Record<string, unknown>;
   dateKeys?: readonly string[];
   keyParts?: readonly string[];
@@ -184,12 +195,14 @@ function buildList(args: BaseListArgs): TriSplitLoader<Record<string, unknown>> 
     dateKeys,
     overlay: args.overlay,
     stitch: contentStitch(counterKeys, dateKeys, args.stitchOverrides),
-    // Search and structured filters are ANDed: a row must match the text and
-    // every selected filter group.
-    buildWhere: (callArgs) => ({
-      ...searchWhere(searchFields, callArgs, mode),
-      ...buildFilterWhere(args.filterSpec ?? [], callArgs.filters),
-    }),
+    // Search, structured filters, and sort-level filters (e.g. hiding closed
+    // deadlines) are ANDed: a row must satisfy all three.
+    buildWhere: (callArgs) =>
+      andWhereClauses(
+        searchWhere(searchFields, callArgs, mode),
+        buildFilterWhere(args.filterSpec ?? [], callArgs.filters),
+        sortWhere(args.sortWhere, callArgs),
+      ),
     // Only a named non-default ordering resolves here; the factory then uses
     // its fixed default for the cached path.
     buildOrderBy: (callArgs) => {
@@ -224,6 +237,7 @@ export function createContentList(
     searchFields: args.searchFields,
     filterSpec: args.filters,
     sorts: args.sorts,
+    sortWhere: args.sortWhere,
     orderBy: args.orderBy,
     dateKeys: args.dateKeys,
     keyParts: args.keyParts,

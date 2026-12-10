@@ -9,8 +9,9 @@ import {
   parseFilterValues,
   serializeFilterValues,
   toSortOrderByMap,
+  toSortWhereMap,
 } from "@/lib/list-filters/parse";
-import { buildFilterWhere } from "@/lib/list-filters/where";
+import { andWhereClauses, buildFilterWhere } from "@/lib/list-filters/where";
 import type { ListSortOption } from "@/lib/list-filters/types";
 
 const spec = JOURNAL_FILTER_SPEC;
@@ -176,5 +177,45 @@ describe("toSortOrderByMap", () => {
 
   it("returns an empty map when there are no sorts", () => {
     expect(toSortOrderByMap(undefined)).toEqual({});
+  });
+});
+
+describe("toSortWhereMap", () => {
+  const deadlineWhere = () => ({ deadline: { not: null } });
+  const sorts: ListSortOption[] = [
+    { value: "newest", label: "Newest" },
+    {
+      value: "deadline",
+      label: "Deadline",
+      orderBy: [{ deadline: "asc" }, { id: "desc" }],
+      where: deadlineWhere,
+    },
+  ];
+
+  it("keeps only options that declare a where builder", () => {
+    expect(toSortWhereMap(sorts)).toEqual({
+      deadline: deadlineWhere,
+    });
+  });
+
+  it("returns an empty map when there are no sorts", () => {
+    expect(toSortWhereMap(undefined)).toEqual({});
+  });
+});
+
+describe("andWhereClauses", () => {
+  it("drops empty clauses and preserves a single clause without wrapping", () => {
+    expect(andWhereClauses({}, {})).toEqual({});
+    expect(andWhereClauses({}, { OR: [{ a: 1 }] })).toEqual({
+      OR: [{ a: 1 }],
+    });
+  });
+
+  it("ANDs multiple clauses so separate OR predicates do not overwrite", () => {
+    const search = { OR: [{ title: { contains: "mit" } }] };
+    const deadline = { OR: [{ deadline: { gte: new Date("2026-12-10") } }, { deadline: null }] };
+    expect(andWhereClauses(search, {}, deadline)).toEqual({
+      AND: [search, deadline],
+    });
   });
 });

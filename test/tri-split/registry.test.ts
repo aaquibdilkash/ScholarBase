@@ -233,6 +233,21 @@ describe("CONTENT_LIST_CONFIGS", () => {
       expect(result.select[field], field).toBe(true);
     }
   });
+
+  it.each([
+    "ADMISSION",
+    "ACADEMIC_POSITION",
+    "CALL_FOR_PAPER",
+    "RESULT",
+    "RESEARCH_GRANT",
+  ] as const)(
+    "%s wires a deadline sort predicate so passed deadlines are hidden",
+    (key) => {
+      const config = CONTENT_LIST_CONFIGS[key];
+      expect(config.sorts?.deadline).toBeDefined();
+      expect(typeof config.sortWhere?.deadline).toBe("function");
+    },
+  );
 });
 
 /**

@@ -19,7 +19,11 @@ import { revalidateTrending } from "@/lib/trending";
 import { getCurrentUser } from "@/lib/auth";
 import { isSearchableQuery } from "@/lib/search-guard";
 import { allowSearchRequest } from "@/lib/search-rate-limit";
-import { hasActiveFilters, toSortOrderByMap } from "@/lib/list-filters/parse";
+import {
+  hasActiveFilters,
+  toSortOrderByMap,
+  toSortWhereMap,
+} from "@/lib/list-filters/parse";
 import { JOURNAL_FILTER_SPEC } from "@/lib/list-filters/journal";
 import {
   ACADEMIC_POSITION_FILTERS,
@@ -345,6 +349,7 @@ export const CONTENT_LIST_CONFIGS = {
     ],
     filters: RESEARCH_GRANT_FILTERS,
     sorts: toSortOrderByMap(RESEARCH_GRANT_SORTS),
+    sortWhere: toSortWhereMap(RESEARCH_GRANT_SORTS),
     dateKeys: [...DATES, "deadline"] as const,
   },
 
@@ -480,6 +485,7 @@ export const CONTENT_LIST_CONFIGS = {
     ],
     filters: RESULT_FILTERS,
     sorts: toSortOrderByMap(RESULT_SORTS),
+    sortWhere: toSortWhereMap(RESULT_SORTS),
     dateKeys: [...DATES, "deadline"] as const,
   },
 
@@ -547,6 +553,7 @@ export const CONTENT_LIST_CONFIGS = {
     ],
     filters: CALL_FOR_PAPER_FILTERS,
     sorts: toSortOrderByMap(CALL_FOR_PAPER_SORTS),
+    sortWhere: toSortWhereMap(CALL_FOR_PAPER_SORTS),
     dateKeys: [...DATES, "eventDate", "deadline"] as const,
   },
 
@@ -583,6 +590,7 @@ export const CONTENT_LIST_CONFIGS = {
     ],
     filters: ADMISSION_FILTERS,
     sorts: toSortOrderByMap(ADMISSION_SORTS),
+    sortWhere: toSortWhereMap(ADMISSION_SORTS),
     dateKeys: [...DATES, "deadline"] as const,
   },
 
@@ -630,6 +638,7 @@ export const CONTENT_LIST_CONFIGS = {
     ],
     filters: ACADEMIC_POSITION_FILTERS,
     sorts: toSortOrderByMap(ACADEMIC_POSITION_SORTS),
+    sortWhere: toSortWhereMap(ACADEMIC_POSITION_SORTS),
     dateKeys: [...DATES, "startDate", "deadline"] as const,
   },
 

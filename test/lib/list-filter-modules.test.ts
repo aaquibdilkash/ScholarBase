@@ -7,12 +7,13 @@ import {
   ADMISSION_SORTS,
   CALL_FOR_PAPER_FILTERS,
   CALL_FOR_PAPER_SORTS,
+  openDeadlineWhere,
   RESEARCH_GRANT_FILTERS,
   RESEARCH_GRANT_SORTS,
   RESULT_FILTERS,
   RESULT_SORTS,
 } from "@/lib/list-filters/modules";
-import { toSortOrderByMap } from "@/lib/list-filters/parse";
+import { toSortOrderByMap, toSortWhereMap } from "@/lib/list-filters/parse";
 import type { FilterSpec, ListSortOption } from "@/lib/list-filters/types";
 
 /**
@@ -69,6 +70,14 @@ describe.each(MODULES)("$name list controls", ({ filters, sorts }) => {
     );
   });
 
+  it("builds a where map for deadline sorts so closed opportunities are excluded", () => {
+    const whereMap = toSortWhereMap(sorts);
+    expect(Object.keys(whereMap)).toEqual(["deadline"]);
+    expect(
+      sorts.filter((sort) => sort.value !== "deadline" && sort.where),
+    ).toEqual([]);
+  });
+
   it("declares unique filter keys with at least one option", () => {
     expect(new Set(filters.map((field) => field.key)).size).toBe(
       filters.length,
@@ -77,5 +86,17 @@ describe.each(MODULES)("$name list controls", ({ filters, sorts }) => {
       expect(field.options.length).toBeGreaterThan(0);
       expect(field.column).toBeTruthy();
     }
+  });
+});
+
+describe("openDeadlineWhere", () => {
+  it("uses the start of the current UTC day so same-day deadlines stay open", () => {
+    const now = new Date("2026-12-10T18:45:00.000Z");
+    expect(openDeadlineWhere(now)).toEqual({
+      OR: [
+        { deadline: { gte: new Date("2026-12-10T00:00:00.000Z") } },
+        { deadline: null },
+      ],
+    });
   });
 });

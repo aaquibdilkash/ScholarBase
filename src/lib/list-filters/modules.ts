@@ -19,6 +19,24 @@ import {
 
 import type { FilterSpec, ListSortOption } from "./types";
 
+/**
+ * Excludes entries whose deadline has passed while keeping rolling/undated
+ * (`deadline: null`) entries, which fall to the bottom via `nulls: "last"`.
+ *
+ * Date inputs are stored at UTC midnight, so comparing against the start of the
+ * current UTC day keeps an opportunity closing today open until the day ends.
+ */
+export function openDeadlineWhere(
+  now: Date = new Date(),
+): Record<string, unknown> {
+  const startOfTodayUtc = new Date(
+    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()),
+  );
+  return {
+    OR: [{ deadline: { gte: startOfTodayUtc } }, { deadline: null }],
+  };
+}
+
 const deadlineOrder = [
   { deadline: { sort: "asc", nulls: "last" } },
   { id: "desc" },
@@ -33,6 +51,12 @@ const eventDateOrder = [
 ];
 
 const newest: ListSortOption = { value: "newest", label: "Newest" };
+const deadlineSort: ListSortOption = {
+  value: "deadline",
+  label: "Deadline",
+  orderBy: deadlineOrder,
+  where: () => openDeadlineWhere(),
+};
 
 export const ADMISSION_FILTERS: FilterSpec = [
   { key: "level", label: "Level", column: "level", options: ADMISSION_LEVELS },
@@ -40,7 +64,7 @@ export const ADMISSION_FILTERS: FilterSpec = [
 
 export const ADMISSION_SORTS: readonly ListSortOption[] = [
   newest,
-  { value: "deadline", label: "Deadline", orderBy: deadlineOrder },
+  deadlineSort,
 ];
 
 export const ACADEMIC_POSITION_FILTERS: FilterSpec = [
@@ -60,7 +84,7 @@ export const ACADEMIC_POSITION_FILTERS: FilterSpec = [
 
 export const ACADEMIC_POSITION_SORTS: readonly ListSortOption[] = [
   newest,
-  { value: "deadline", label: "Deadline", orderBy: deadlineOrder },
+  deadlineSort,
   { value: "startDate", label: "Start date", orderBy: startDateOrder },
 ];
 
@@ -75,7 +99,7 @@ export const CALL_FOR_PAPER_FILTERS: FilterSpec = [
 
 export const CALL_FOR_PAPER_SORTS: readonly ListSortOption[] = [
   newest,
-  { value: "deadline", label: "Deadline", orderBy: deadlineOrder },
+  deadlineSort,
   { value: "eventDate", label: "Event date", orderBy: eventDateOrder },
 ];
 
@@ -96,7 +120,7 @@ export const RESULT_FILTERS: FilterSpec = [
 
 export const RESULT_SORTS: readonly ListSortOption[] = [
   newest,
-  { value: "deadline", label: "Deadline", orderBy: deadlineOrder },
+  deadlineSort,
 ];
 
 /** Grants have no enum columns yet; only the deadline ordering applies. */
@@ -104,5 +128,5 @@ export const RESEARCH_GRANT_FILTERS: FilterSpec = [];
 
 export const RESEARCH_GRANT_SORTS: readonly ListSortOption[] = [
   newest,
-  { value: "deadline", label: "Deadline", orderBy: deadlineOrder },
+  deadlineSort,
 ];
