@@ -57,7 +57,7 @@ export async function collectScrapeCreators(opts: ScrapeCreatorsCollectOptions):
         depth: parentId ? 1 : 0,
         authorId: opts.anonymize ? anonymizeAuthorId(opts.studySalt, "instagram", authorId, c.user?.username ?? "unknown") : authorId,
         authorUsername: opts.anonymize ? null : (c.user?.username ?? null),
-        authorDisplayName: c.user?.full_name ?? c.user?.username ?? null,
+        authorDisplayName: opts.anonymize ? null : (c.user?.full_name ?? c.user?.username ?? null),
         createdAt: c.created_at ? new Date(c.created_at).toISOString() : new Date().toISOString(),
         updatedAt: null,
         likeCount: c.comment_like_count ?? 0,

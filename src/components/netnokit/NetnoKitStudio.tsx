@@ -385,7 +385,7 @@ export default function NetnoKitStudio() {
                   type="button"
                   onClick={() => handleExport("csv")}
                   disabled={!!exporting}
-                  className="sb-button-soft min-h-10"
+                  className="sb-button-soft min-h-11 flex-1 gap-2"
                 >
                   {exporting === "csv" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
                   CSV
@@ -394,7 +394,7 @@ export default function NetnoKitStudio() {
                   type="button"
                   onClick={() => handleExport("xlsx")}
                   disabled={!!exporting}
-                  className="sb-button-soft min-h-10"
+                  className="sb-button-soft min-h-11 flex-1 gap-2"
                 >
                   {exporting === "xlsx" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
                   Excel
@@ -418,7 +418,7 @@ export default function NetnoKitStudio() {
                   <article key={comment.commentId} className="rounded-xl border border-slate-200/80 bg-white/55 p-3 dark:border-slate-800 dark:bg-slate-900/50">
                     <p className="text-sm leading-6 text-slate-700 dark:text-slate-300">{comment.cleanedText || comment.text}</p>
                     <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
-                      {comment.authorDisplayName || comment.authorUsername || "Anonymous author"} · {comment.likeCount} likes
+                      {comment.authorDisplayName || comment.authorUsername || comment.authorId || "Anonymous author"} · {comment.likeCount} likes
                     </p>
                   </article>
                 ))}

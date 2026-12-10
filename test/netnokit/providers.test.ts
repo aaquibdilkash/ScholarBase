@@ -77,6 +77,8 @@ describe("collectYouTube", () => {
     });
     expect(out).toHaveLength(1);
     expect(out[0].authorId).toMatch(/^Participant_/);
+    expect(out[0].authorUsername).toBeNull();
+    expect(out[0].authorDisplayName).toBeNull();
   });
 });
 
@@ -110,5 +112,20 @@ describe("collectScrapeCreators", () => {
     expect(out).toHaveLength(1);
     expect(out[0].authorUsername).toBe("alice");
     expect(out[0].text).toBe("nice post");
+  });
+
+  it("anonymizes instagram authors when requested", async () => {
+    const out = await collectScrapeCreators({
+      url: "https://www.instagram.com/p/ABC123/",
+      apiKey: "key",
+      maxComments: 10,
+      includeReplies: false,
+      anonymize: true,
+      studySalt: "salt",
+    });
+    expect(out).toHaveLength(1);
+    expect(out[0].authorId).toMatch(/^Participant_/);
+    expect(out[0].authorUsername).toBeNull();
+    expect(out[0].authorDisplayName).toBeNull();
   });
 });
