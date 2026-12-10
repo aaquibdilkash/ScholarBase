@@ -15,6 +15,7 @@ import { actionErrorMessage, friendlyActionError } from "@/lib/utils";
 import { SafeExternalLink } from "@/components/ui/SafeExternalLink";
 import { SmartExternalLink } from "@/components/ui/SmartExternalLink";
 import type { ResearchGrantWithAuthor } from "@/types/cards";
+import { formatDate } from "@/utils/date";
 
 export function ResearchGrantCard({
   grant,
@@ -145,6 +146,22 @@ export function ResearchGrantCard({
               Amount:
             </span>{" "}
             {amountLabel}
+          </p>
+        )}
+        {(grant.deadline || grant.deadlineLabel) && (
+          <p className="mb-1 text-sm text-slate-600 dark:text-slate-300">
+            <span className="font-semibold text-slate-800 dark:text-slate-100">
+              Last date:
+            </span>{" "}
+            {grant.deadlineLabel || formatDate(grant.deadline)}
+          </p>
+        )}
+        {grant.eligibility && (
+          <p className="mb-3 text-sm text-slate-600 dark:text-slate-300">
+            <span className="font-semibold text-slate-800 dark:text-slate-100">
+              Eligibility:
+            </span>{" "}
+            {grant.eligibility}
           </p>
         )}
         <RichContent

@@ -1,6 +1,7 @@
 "use server";
 
 import type { ResearchGrantWithAuthor } from "@/types/cards";
+import type { FilterValues } from "@/lib/list-filters/types";
 
 import {
   loadContentPage,
@@ -15,14 +16,41 @@ import prisma from "@/lib/db";
 import { resolvePostDeletePermission } from "@/lib/deletion";
 import { getActiveUser, requireCurrentUser, isAuthorizedOrAdmin } from "@/lib/auth";
 import { enforceRateLimit } from "@/lib/rate-limit";
-import { readFormValue, assertRichTextWithinLimit } from "@/lib/form";
+import { readFormValue, readOptionalFormValue, assertRichTextWithinLimit } from "@/lib/form";
 import { notifyFollowersOfActivity, deleteAllNotificationsForContent } from "@/lib/notifications";
 import { validateExternalUrl } from "@/lib/external-url";
 import {
   COMMENT_PAGE_SIZE,
   MAX_RESEARCH_GRANT_DESCRIPTION,
+  MAX_RESEARCH_GRANT_DEADLINE_LABEL,
+  MAX_RESEARCH_GRANT_ELIGIBILITY,
 } from "@/lib/constants";
 import { VISIBLE_PARENT_COMMENT_WHERE } from "@/lib/comment-visibility";
+
+/** Parses the optional last date; throws on a malformed value. */
+function parseGrantDeadline(raw: string | null): Date | null {
+  if (!raw?.trim()) return null;
+  const deadline = new Date(raw);
+  if (Number.isNaN(deadline.getTime())) {
+    throw new Error("Last date to apply is not a valid date.");
+  }
+  return deadline;
+}
+
+/** Trims an optional grant field and enforces its bound. */
+function parseGrantText(
+  raw: string | null,
+  max: number,
+  label: string,
+): string | null {
+  const value = raw?.trim();
+  if (!value) return null;
+  if (value.length > max) {
+    throw new Error(`${label} must be ${max} characters or fewer.`);
+  }
+  return value;
+}
+
 export async function createResearchGrant(formData: FormData) {
   const auth = await getActiveUser("Please log in to share a research grant.");
   if (auth.frozen) return { success: false, error: auth.message, message: auth.message };
@@ -38,9 +66,23 @@ export async function createResearchGrant(formData: FormData) {
   const infoLink = readFormValue(formData, "infoLink");
   let safeApplyLink: string | null;
   let safeInfoLink: string | null;
+  let deadline: Date | null;
+  let deadlineLabel: string | null;
+  let eligibility: string | null;
   try {
     safeApplyLink = validateExternalUrl(applyLink, "Apply link", undefined, true);
     safeInfoLink = validateExternalUrl(infoLink, "Information link");
+    deadline = parseGrantDeadline(readOptionalFormValue(formData, "deadline"));
+    deadlineLabel = parseGrantText(
+      readOptionalFormValue(formData, "deadlineLabel"),
+      MAX_RESEARCH_GRANT_DEADLINE_LABEL,
+      "Deadline note",
+    );
+    eligibility = parseGrantText(
+      readOptionalFormValue(formData, "eligibility"),
+      MAX_RESEARCH_GRANT_ELIGIBILITY,
+      "Eligibility",
+    );
   } catch (err) {
     return { success: false, message: err instanceof Error ? err.message : "Invalid URL." };
   }
@@ -53,6 +95,9 @@ export async function createResearchGrant(formData: FormData) {
         description,
         applyLink: safeApplyLink,
         infoLink: safeInfoLink,
+        deadline,
+        deadlineLabel,
+        eligibility,
         authorId: user.id,
       },
       include: {
@@ -119,9 +164,23 @@ export async function updateResearchGrant(formData: FormData, grantId: string) {
   const infoLink = readFormValue(formData, "infoLink");
   let safeApplyLink: string | null;
   let safeInfoLink: string | null;
+  let deadline: Date | null;
+  let deadlineLabel: string | null;
+  let eligibility: string | null;
   try {
     safeApplyLink = validateExternalUrl(applyLink, "Apply link", undefined, true);
     safeInfoLink = validateExternalUrl(infoLink, "Information link");
+    deadline = parseGrantDeadline(readOptionalFormValue(formData, "deadline"));
+    deadlineLabel = parseGrantText(
+      readOptionalFormValue(formData, "deadlineLabel"),
+      MAX_RESEARCH_GRANT_DEADLINE_LABEL,
+      "Deadline note",
+    );
+    eligibility = parseGrantText(
+      readOptionalFormValue(formData, "eligibility"),
+      MAX_RESEARCH_GRANT_ELIGIBILITY,
+      "Eligibility",
+    );
   } catch (err) {
     return { success: false, message: err instanceof Error ? err.message : "Invalid URL." };
   }
@@ -146,6 +205,9 @@ export async function updateResearchGrant(formData: FormData, grantId: string) {
       description,
       applyLink: safeApplyLink,
       infoLink: safeInfoLink,
+      deadline,
+      deadlineLabel,
+      eligibility,
       editedAt: new Date(),
     },
   });
@@ -226,10 +288,16 @@ export async function getResearchGrants(
   q?: string,
   limit = 10,
   cursor?: string,
+  filters?: FilterValues,
+  sort?: string,
 ) {
-  return loadContentPage("RESEARCH_GRANT", { query: q, pageSize: limit, cursor }) as Promise<
-  ResearchGrantWithAuthor[]
->;
+  return loadContentPage("RESEARCH_GRANT", {
+    query: q,
+    pageSize: limit,
+    cursor,
+    filters,
+    sort,
+  }) as Promise<ResearchGrantWithAuthor[]>;
 }
 
 export const getResearchGrantById = cache(
@@ -243,6 +311,9 @@ export const getResearchGrantById = cache(
         description: true,
         applyLink: true,
         infoLink: true,
+        deadline: true,
+        deadlineLabel: true,
+        eligibility: true,
         createdAt: true,
         updatedAt: true,
         editedAt: true,

@@ -24,6 +24,24 @@ values, never column names.
 - Partial indexes on live rows back the filter columns; see
   `prisma/migrations/20261210140000_journal_filter_and_subject_search_indexes`.
 
+## Filter roadmap
+
+The spec type is the extension point. Candidates, each already backed by a
+`Journal` column unless noted:
+
+- **APC** (has / none) and **DOAJ listed**: boolean field kind.
+- **JCR impact factor**, **SJR score**, **h-index**, **weeks to publication**:
+  range field kind.
+- **Subject area** (JCR disciplines, SCImago areas, Scopus ASJC): needs an
+  array-containment operator and a searchable multi-select, since the option
+  list is large.
+- **Publisher** and **language**: text / many-option select.
+- **Sort** by impact factor, votes, or rating: needs loader `buildOrderBy`
+  support plus a stable cursor tiebreaker (already designed for elsewhere).
+- **Country / region**: present in the `/data` sources but not yet in the
+  schema, so it needs an import first.
+
+
 Journal profiles, add/edit pages, and the abstract-matching endpoint use the
 `/journal-finder` namespace. The previous `/journals` page and API paths
 permanently redirect so existing links continue to work.

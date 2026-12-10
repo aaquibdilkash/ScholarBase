@@ -9,6 +9,7 @@ import {
 } from "@/app/actions/reviews";
 import { ActionResultMessage } from "@/components/workspace/ActionResultMessage";
 import { FieldLabel } from "@/components/ui/FieldLabel";
+import { Select } from "@/components/ui/Select";
 import { TextField } from "@/components/ui/TextField";
 import { SubmitBtn } from "@/components/ui/SubmitBtn";
 import { useFormDraft, useResetDraftOnSuccess } from "@/hooks/useFormDraft";
@@ -93,7 +94,7 @@ export function ReviewReportForm({
           <FieldLabel htmlFor="review-decision" tip="Your recommendation. The editor makes the final decision; a split set of reports is normal.">
             Recommendation
           </FieldLabel>
-          <select
+          <Select
             id="review-decision"
             className="sb-input mt-1"
             value={decision}
@@ -106,7 +107,7 @@ export function ReviewReportForm({
                 {option.label}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
       </div>
 

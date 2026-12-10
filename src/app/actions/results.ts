@@ -1,6 +1,7 @@
 "use server";
 
 import type { ResultWithAuthor } from "@/types/cards";
+import type { FilterValues } from "@/lib/list-filters/types";
 
 import {
   loadContentPage,
@@ -101,10 +102,16 @@ export async function getResults(
   q?: string,
   limit = 10,
   cursor?: string,
+  filters?: FilterValues,
+  sort?: string,
 ) {
-  return loadContentPage("RESULT", { query: q, pageSize: limit, cursor }) as Promise<
-  ResultWithAuthor[]
->;
+  return loadContentPage("RESULT", {
+    query: q,
+    pageSize: limit,
+    cursor,
+    filters,
+    sort,
+  }) as Promise<ResultWithAuthor[]>;
 }
 
 export const getResult = cache(async (id: string, userId?: string) => {

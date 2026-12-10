@@ -14,6 +14,15 @@ import { CallForPapersList } from "@/components/call-for-papers/CallForPapersLis
 import { getTrendingCallForPapers } from "@/lib/trending";
 import { TrendingList } from "@/components/feed/TrendingList";
 import { getCallForPapers } from "@/app/actions/call-for-papers";
+import {
+  CALL_FOR_PAPER_FILTERS,
+  CALL_FOR_PAPER_SORTS,
+} from "@/lib/list-filters/modules";
+import {
+  parseFilterParams,
+  serializeFilterValues,
+} from "@/lib/list-filters/parse";
+import { DEFAULT_SORT } from "@/lib/list-filters/types";
 import { AsyncListRegion } from "@/components/cards/AsyncListRegion";
 
 type TrendingItem = import("@/types/trending").TrendingItem;
@@ -21,9 +30,19 @@ type TrendingItem = import("@/types/trending").TrendingItem;
 export default async function CallForPapersPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; tab?: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { q, tab } = await searchParams;
+  const params = await searchParams;
+  const q = typeof params.q === "string" ? params.q : undefined;
+  const tab = typeof params.tab === "string" ? params.tab : undefined;
+  const initialFilters = parseFilterParams(CALL_FOR_PAPER_FILTERS, params);
+  const requestedSort = typeof params.sort === "string" ? params.sort : "";
+  const initialSort = CALL_FOR_PAPER_SORTS.some(
+    (option) => option.value === requestedSort,
+  )
+    ? requestedSort
+    : DEFAULT_SORT;
+  const appliedSort = initialSort === DEFAULT_SORT ? undefined : initialSort;
   // Auth is resolved lazily (no top-level await) so the shell heading/tabs
   // render instantly while the AsyncListRegion fetchers suspend as needed.
   const supabasePromise = createClient();
@@ -57,13 +76,19 @@ export default async function CallForPapersPage({
       }
       all={
         <AsyncListRegion
-          key={q}
+          key={`${q ?? ""}|${serializeFilterValues(initialFilters)}|${initialSort}`}
           fetcher={async () => {
             const supabase = await supabasePromise;
             const {
               data: { user },
             } = await supabase.auth.getUser();
-            const callForPapers = await getCallForPapers(q ?? "", 10);
+            const callForPapers = await getCallForPapers(
+              q ?? "",
+              10,
+              undefined,
+              initialFilters,
+              appliedSort,
+            );
             return { callForPapers, userId: user?.id };
           }}
         >
@@ -72,6 +97,8 @@ export default async function CallForPapersPage({
               callForPapers={callForPapers}
               currentUserId={userId}
               initialQuery={q ?? ""}
+              initialFilters={initialFilters}
+              initialSort={initialSort}
             />
           )}
         </AsyncListRegion>

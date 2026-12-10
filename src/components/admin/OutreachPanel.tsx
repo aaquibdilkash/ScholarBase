@@ -10,6 +10,7 @@ import {
 import { AdminTable } from "@/components/admin/AdminTable";
 import { AdminPagination } from "@/components/admin/AdminPagination";
 import { Button } from "@/components/ui/button";
+import { Select } from "@/components/ui/Select";
 import { ConfirmationModal } from "@/components/ui/ConfirmationModal";
 import { useToast } from "@/components/ui/Toast";
 import { OutreachForm } from "@/components/admin/OutreachForm";
@@ -460,7 +461,7 @@ export function OutreachPanel() {
                 </label>
                 <label>
                   <span className="sr-only">Filter outreach contacts by status</span>
-                  <select
+                  <Select
                     value={statusFilter}
                     onChange={(event) => handleStatusFilterChange(event.target.value as OutreachStatusFilter)}
                     className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 sm:w-40"
@@ -471,7 +472,7 @@ export function OutreachPanel() {
                     <option value="BOUNCED">Bounced</option>
                     <option value="REPLIED">Replied</option>
                     <option value="UNSUBSCRIBED">Unsubscribed</option>
-                  </select>
+                  </Select>
                 </label>
               </div>
 

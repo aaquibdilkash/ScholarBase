@@ -8,8 +8,10 @@ import {
   parseFilterParams,
   parseFilterValues,
   serializeFilterValues,
+  toSortOrderByMap,
 } from "@/lib/list-filters/parse";
 import { buildFilterWhere } from "@/lib/list-filters/where";
+import type { ListSortOption } from "@/lib/list-filters/types";
 
 const spec = JOURNAL_FILTER_SPEC;
 
@@ -138,5 +140,41 @@ describe("buildFilterHref", () => {
     expect(buildFilterHref("/journal-finder", "?wos=SCIE", spec, {})).toBe(
       "/journal-finder",
     );
+  });
+
+  it("writes and removes the sort parameter", () => {
+    expect(buildFilterHref("/grants", "?q=x", spec, {}, "deadline")).toBe(
+      "/grants?q=x&sort=deadline",
+    );
+    expect(
+      buildFilterHref("/grants", "?q=x&sort=deadline", spec, {}, ""),
+    ).toBe("/grants?q=x");
+  });
+
+  it("leaves sort untouched when the page has no sort control", () => {
+    expect(buildFilterHref("/grants", "?q=x&sort=deadline", spec, {})).toBe(
+      "/grants?q=x&sort=deadline",
+    );
+  });
+});
+
+describe("toSortOrderByMap", () => {
+  const sorts: ListSortOption[] = [
+    { value: "newest", label: "Newest" },
+    {
+      value: "deadline",
+      label: "Deadline",
+      orderBy: [{ deadline: "asc" }, { id: "desc" }],
+    },
+  ];
+
+  it("keeps only options that declare an ordering", () => {
+    expect(toSortOrderByMap(sorts)).toEqual({
+      deadline: [{ deadline: "asc" }, { id: "desc" }],
+    });
+  });
+
+  it("returns an empty map when there are no sorts", () => {
+    expect(toSortOrderByMap(undefined)).toEqual({});
   });
 });

@@ -9,6 +9,12 @@ import { TrendingList } from "@/components/feed/TrendingList";
 import { getResults } from "@/app/actions/results";
 import { AsyncListRegion } from "@/components/cards/AsyncListRegion";
 import { RESULTS_ADD_PATH, RESULTS_BASE_PATH } from "@/lib/results/routes";
+import { RESULT_FILTERS, RESULT_SORTS } from "@/lib/list-filters/modules";
+import {
+  parseFilterParams,
+  serializeFilterValues,
+} from "@/lib/list-filters/parse";
+import { DEFAULT_SORT } from "@/lib/list-filters/types";
 
 export const metadata: Metadata = buildMetadata({
   title: SEO_PAGES.examsAndResults.title,
@@ -22,9 +28,19 @@ type TrendingItem = import("@/types/trending").TrendingItem;
 export default async function ExamsAndResultsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; tab?: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { q, tab } = await searchParams;
+  const params = await searchParams;
+  const q = typeof params.q === "string" ? params.q : undefined;
+  const tab = typeof params.tab === "string" ? params.tab : undefined;
+  const initialFilters = parseFilterParams(RESULT_FILTERS, params);
+  const requestedSort = typeof params.sort === "string" ? params.sort : "";
+  const initialSort = RESULT_SORTS.some(
+    (option) => option.value === requestedSort,
+  )
+    ? requestedSort
+    : DEFAULT_SORT;
+  const appliedSort = initialSort === DEFAULT_SORT ? undefined : initialSort;
   const supabasePromise = createClient();
 
   return (
@@ -56,13 +72,19 @@ export default async function ExamsAndResultsPage({
       }
       all={
         <AsyncListRegion
-          key={q}
+          key={`${q ?? ""}|${serializeFilterValues(initialFilters)}|${initialSort}`}
           fetcher={async () => {
             const supabase = await supabasePromise;
             const {
               data: { user },
             } = await supabase.auth.getUser();
-            const results = await getResults(q ?? "", 10);
+            const results = await getResults(
+              q ?? "",
+              10,
+              undefined,
+              initialFilters,
+              appliedSort,
+            );
             return { results, userId: user?.id };
           }}
         >
@@ -71,6 +93,8 @@ export default async function ExamsAndResultsPage({
               results={results}
               initialQuery={q ?? ""}
               currentUserId={userId}
+              initialFilters={initialFilters}
+              initialSort={initialSort}
             />
           )}
         </AsyncListRegion>

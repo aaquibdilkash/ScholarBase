@@ -19,8 +19,20 @@ import { revalidateTrending } from "@/lib/trending";
 import { getCurrentUser } from "@/lib/auth";
 import { isSearchableQuery } from "@/lib/search-guard";
 import { allowSearchRequest } from "@/lib/search-rate-limit";
-import { hasActiveFilters } from "@/lib/list-filters/parse";
+import { hasActiveFilters, toSortOrderByMap } from "@/lib/list-filters/parse";
 import { JOURNAL_FILTER_SPEC } from "@/lib/list-filters/journal";
+import {
+  ACADEMIC_POSITION_FILTERS,
+  ACADEMIC_POSITION_SORTS,
+  ADMISSION_FILTERS,
+  ADMISSION_SORTS,
+  CALL_FOR_PAPER_FILTERS,
+  CALL_FOR_PAPER_SORTS,
+  RESEARCH_GRANT_FILTERS,
+  RESEARCH_GRANT_SORTS,
+  RESULT_FILTERS,
+  RESULT_SORTS,
+} from "@/lib/list-filters/modules";
 import { PUBLIC_SOCIAL_POST_SELECT } from "@/types/feed";
 import type { MentionUser } from "@/components/interactions/CommentThread";
 
@@ -314,6 +326,9 @@ export const CONTENT_LIST_CONFIGS = {
       description: true,
       applyLink: true,
       infoLink: true,
+      deadline: true,
+      deadlineLabel: true,
+      eligibility: true,
       createdAt: true,
       updatedAt: true,
       editedAt: true,
@@ -328,7 +343,9 @@ export const CONTENT_LIST_CONFIGS = {
       { field: "applyLink" },
       { field: "infoLink" },
     ],
-    dateKeys: DATES,
+    filters: RESEARCH_GRANT_FILTERS,
+    sorts: toSortOrderByMap(RESEARCH_GRANT_SORTS),
+    dateKeys: [...DATES, "deadline"] as const,
   },
 
   COURSE: {
@@ -461,7 +478,9 @@ export const CONTENT_LIST_CONFIGS = {
       { field: "conductingBody" },
       { field: "session" },
     ],
-    dateKeys: DATES,
+    filters: RESULT_FILTERS,
+    sorts: toSortOrderByMap(RESULT_SORTS),
+    dateKeys: [...DATES, "deadline"] as const,
   },
 
   RESEARCH_SURVEY: {
@@ -526,6 +545,8 @@ export const CONTENT_LIST_CONFIGS = {
       { field: "location" },
       { field: "description" },
     ],
+    filters: CALL_FOR_PAPER_FILTERS,
+    sorts: toSortOrderByMap(CALL_FOR_PAPER_SORTS),
     dateKeys: [...DATES, "eventDate", "deadline"] as const,
   },
 
@@ -560,6 +581,8 @@ export const CONTENT_LIST_CONFIGS = {
       { field: "location" },
       { field: "description" },
     ],
+    filters: ADMISSION_FILTERS,
+    sorts: toSortOrderByMap(ADMISSION_SORTS),
     dateKeys: [...DATES, "deadline"] as const,
   },
 
@@ -605,6 +628,8 @@ export const CONTENT_LIST_CONFIGS = {
       { field: "location" },
       { field: "description" },
     ],
+    filters: ACADEMIC_POSITION_FILTERS,
+    sorts: toSortOrderByMap(ACADEMIC_POSITION_SORTS),
     dateKeys: [...DATES, "startDate", "deadline"] as const,
   },
 
@@ -747,15 +772,22 @@ export async function loadContentPage(
     cursor?: string;
     /** Structured filters, validated against the module's spec. */
     filters?: unknown;
+    /** Named ordering (`?sort=`); any non-default value leaves the cache. */
+    sort?: string;
     /** Ordering variant, for keys that declare more than one loader. */
     variant?: number;
   } = {},
 ): Promise<Record<string, unknown>[]> {
   const entry = CONTENT_LISTS[key] as Loader | Loader[];
   const loader = Array.isArray(entry) ? entry[args.variant ?? 0] : entry;
-  // Search and filters both leave the cached path, so both consume the same
-  // per-viewer budget. Otherwise filters would be a way around the throttle.
-  if (isSearchableQuery(args.query) || hasActiveFilters(args.filters)) {
+  // Search, filters and a non-default sort all leave the cached path, so they
+  // consume the same per-viewer budget. Otherwise any of them would be a way
+  // around the throttle.
+  if (
+    isSearchableQuery(args.query) ||
+    hasActiveFilters(args.filters) ||
+    (typeof args.sort === "string" && args.sort.length > 0)
+  ) {
     const viewer = await getCurrentUser();
     // Returns an empty page rather than throwing: callers are server-rendered
     // list pages whose empty state already renders, and an exception would tear

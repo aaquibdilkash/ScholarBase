@@ -5,6 +5,7 @@ import { useFormStatus } from "react-dom";
 
 import { createConferenceEditionAction, type VenueActionResult } from "@/app/actions/publishing";
 import { FieldLabel } from "@/components/ui/FieldLabel";
+import { Select } from "@/components/ui/Select";
 import { ContentImageUploadField } from "@/components/upload/ContentImageUploadField";
 import { TextField } from "@/components/ui/TextField";
 import { useFormDraft, useResetDraftOnSuccess } from "@/hooks/useFormDraft";
@@ -81,7 +82,7 @@ export function ConferenceEditionForm({ venueId }: { venueId: string }) {
       <input type="hidden" name="venueId" value={venueId} />
       <div className="sm:col-span-2 border-b border-[var(--card-border)] pb-1"><h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Edition identity</h3><p className="mt-1 text-xs text-slate-500">Define the occurrence and its permanent citation key.</p></div>
       <div><FieldLabel htmlFor={`${venueId}-edition-year`} tip="The calendar year of this actual conference occurrence.">Year</FieldLabel><input required id={`${venueId}-edition-year`} name="year" type="number" min="2000" max="2200" className="sb-input" placeholder="2027" {...input("year")} /></div>
-      <div><FieldLabel htmlFor={`${venueId}-edition-term`} optional tip="Leave blank for annual or biennial editions; use H1/H2 or Q1-Q4 for multiple events in a year.">Term</FieldLabel><select id={`${venueId}-edition-term`} name="term" className="sb-input" {...input("term")}><option value="">Annual / biennial</option><option value="h1">H1</option><option value="h2">H2</option><option value="q1">Q1</option><option value="q2">Q2</option><option value="q3">Q3</option><option value="q4">Q4</option></select></div>
+      <div><FieldLabel htmlFor={`${venueId}-edition-term`} optional tip="Leave blank for annual or biennial editions; use H1/H2 or Q1-Q4 for multiple events in a year.">Term</FieldLabel><Select id={`${venueId}-edition-term`} name="term" className="sb-input" {...input("term")}><option value="">Annual / biennial</option><option value="h1">H1</option><option value="h2">H2</option><option value="q1">Q1</option><option value="q2">Q2</option><option value="q3">Q3</option><option value="q4">Q4</option></Select></div>
       <TextField id={`${venueId}-edition-slug`} name="slug" label="Edition key" tip="Stable URL key, for example 2027, 2027-h1, or 2027-q3." maxLength={64} className="sb-input" placeholder="2027-q1" required {...text("slug")} />
       <TextField id={`${venueId}-edition-label`} name="label" label="Display label" tip="The public title shown on the edition page and in citations." maxLength={120} className="sb-input" placeholder="ScholarBase Conference 2027 — Q1" required {...text("label")} />
       <div className="sm:col-span-2 border-b border-[var(--card-border)] pb-1 pt-2"><h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Proceedings</h3><p className="mt-1 text-xs text-slate-500">Add the volume identifiers used by published conference papers.</p></div>

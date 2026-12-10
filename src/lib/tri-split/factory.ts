@@ -26,6 +26,9 @@ import { createCachedPage, normalizePageSize } from "./cache";
 import { getLiveOverlay, type OverlayTables } from "./overlay";
 import { stitchLiveState, type StitchOptions } from "./stitch";
 
+/** Prisma ordering: one key or a list with a tiebreaker. */
+type OrderBy = Record<string, unknown> | Record<string, unknown>[];
+
 /** Config for one module's list. */
 export type TriSplitConfig<TCached, TItem> = {
   /** Cache tag, e.g. `"academicPositions-public"`. Purge it on content mutations. */
@@ -36,8 +39,8 @@ export type TriSplitConfig<TCached, TItem> = {
   keyParts?: readonly string[];
   /** Viewer-agnostic projection. Must NOT include viewer state. */
   select: Record<string, unknown>;
-  /** `orderBy` for the uncached (filtered) path. */
-  orderBy: Record<string, unknown>;
+  /** Default `orderBy` (the cached ordering). */
+  orderBy: OrderBy;
   /** Base `where`, excluding viewer-specific and search filters. */
   where?: Record<string, unknown>;
   /** Columns holding `Date`s, serialized into the cache. */
@@ -48,6 +51,14 @@ export type TriSplitConfig<TCached, TItem> = {
   stitch: StitchOptions<TCached, TItem>;
   /** Extra `where` fragments derived from caller args (search, tabs). */
   buildWhere?: (args: Record<string, unknown>) => Record<string, unknown>;
+  /**
+   * Ordering for a request. A sort other than the default takes the uncached
+   * path (the cached loader is fixed at creation time), so it must be stable
+   * and end with a unique key for cursor pagination.
+   */
+  buildOrderBy?: (
+    args: Record<string, unknown>,
+  ) => OrderBy | undefined;
 };
 
 /** What a configured loader exposes. */
@@ -66,12 +77,13 @@ export function createTriSplitList<TCached, TItem>(
     model,
     keyParts = [],
     select,
-    orderBy,
+    orderBy: defaultOrderBy,
     where: baseWhere = {},
     dateKeys = [],
     overlay,
     stitch,
     buildWhere,
+    buildOrderBy,
   } = config;
 
   // The viewer-agnostic loader. Deliberately takes no identity: it is the
@@ -85,7 +97,7 @@ export function createTriSplitList<TCached, TItem>(
       return delegate.findMany({
         where: baseWhere,
         select,
-        orderBy,
+        orderBy: defaultOrderBy,
         take: limit,
         ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
       });
@@ -102,11 +114,13 @@ export function createTriSplitList<TCached, TItem>(
       const limit = normalizePageSize(args.pageSize as number | undefined);
       const cursor = args.cursor as string | undefined;
 
-      // Any caller-supplied filter (search text, a viewer-scoped tab) makes
-      // the result non-shareable, so it bypasses the cache entirely. The
-      // cached path serves the plain, unfiltered first page only.
+      // Any caller-supplied filter (search text, a viewer-scoped tab) or a
+      // non-default ordering makes the result non-shareable, so it bypasses
+      // the cache entirely. The cached path serves the plain first page only.
       const filters = buildWhere?.(args) ?? {};
-      const isFiltered = Object.keys(filters).length > 0;
+      const orderBy = buildOrderBy?.(args) ?? defaultOrderBy;
+      const hasSort = typeof args.sort === "string" && args.sort.length > 0;
+      const isFiltered = Object.keys(filters).length > 0 || hasSort;
 
       const rows = isFiltered
         ? await (prisma as unknown as Record<string, {

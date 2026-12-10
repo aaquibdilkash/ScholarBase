@@ -160,3 +160,90 @@ describe("useListFilters", () => {
     expect(window.location.pathname).toBe("/journal-finder");
   });
 });
+
+function SortHost({ initialSort }: { initialSort?: string }) {
+  const { sort, setSort } = useListFilters(
+    JOURNAL_FILTER_SPEC,
+    "/grants",
+    {},
+    {
+      sorts: [
+        { value: "newest", label: "Newest" },
+        {
+          value: "deadline",
+          label: "Deadline",
+          orderBy: [{ deadline: "asc" }],
+        },
+      ],
+      initialSort,
+    },
+  );
+
+  return (
+    <>
+      <button id="sort-deadline" onClick={() => setSort("deadline")}>
+        deadline
+      </button>
+      <button id="sort-newest" onClick={() => setSort("newest")}>
+        newest
+      </button>
+      <span data-testid="sort">{sort}</span>
+    </>
+  );
+}
+
+describe("useListFilters sort", () => {
+  let container: HTMLDivElement;
+  let root: Root;
+
+  beforeEach(() => {
+    (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean })
+      .IS_REACT_ACT_ENVIRONMENT = true;
+    window.history.replaceState({}, "", "/grants?tab=latest");
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+  });
+
+  afterEach(() => {
+    act(() => root.unmount());
+    container.remove();
+    window.history.replaceState({}, "", "/");
+  });
+
+  const draw = (initialSort?: string) =>
+    act(() => {
+      root.render(<SortHost initialSort={initialSort} />);
+    });
+  const sort = () => container.querySelector('[data-testid="sort"]')!.textContent;
+  const click = (selector: string) =>
+    act(() => {
+      container
+        .querySelector(selector)!
+        .dispatchEvent(
+          new MouseEvent("click", { bubbles: true, cancelable: true }),
+        );
+    });
+
+  it("defaults to newest and ignores an unknown sort", () => {
+    draw();
+    expect(sort()).toBe("newest");
+
+    draw("not-a-sort");
+    expect(sort()).toBe("newest");
+  });
+
+  it("honours a known initial sort", () => {
+    draw("deadline");
+    expect(sort()).toBe("deadline");
+  });
+
+  it("writes the selected sort to the URL and removes it on newest", () => {
+    draw();
+    click("#sort-deadline");
+    expect(window.location.search).toBe("?tab=latest&sort=deadline");
+
+    click("#sort-newest");
+    expect(window.location.search).toBe("?tab=latest");
+  });
+});

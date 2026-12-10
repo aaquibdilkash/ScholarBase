@@ -45,11 +45,14 @@ export type ContentListArgs = {
   select: Record<string, unknown>;
   /** Free-text search fields, combined with OR + case-insensitive contains. */
   searchFields?: readonly SearchField[];
-  /**
-   * Structured filters this module accepts. Values are validated against the
-   * spec server-side; a filtered request bypasses the shared cache.
-   */
+  /** Structured filters this module accepts. Values are validated against the
+   * spec server-side; a filtered request bypasses the shared cache. */
   filters?: FilterSpec;
+  /**
+   * Named orderings, keyed by the URL `?sort=` value. Any sort other than the
+   * default bypasses the shared cache.
+   */
+  sorts?: Record<string, Record<string, unknown> | Record<string, unknown>[]>;
   /** `orderBy`; defaults to `createdAt desc`. */
   orderBy?: Record<string, unknown>;
   /**
@@ -150,6 +153,7 @@ type BaseListArgs = {
   select: Record<string, unknown>;
   searchFields?: readonly SearchField[];
   filterSpec?: FilterSpec;
+  sorts?: Record<string, Record<string, unknown> | Record<string, unknown>[]>;
   orderBy?: Record<string, unknown>;
   dateKeys?: readonly string[];
   keyParts?: readonly string[];
@@ -180,12 +184,18 @@ function buildList(args: BaseListArgs): TriSplitLoader<Record<string, unknown>> 
     dateKeys,
     overlay: args.overlay,
     stitch: contentStitch(counterKeys, dateKeys, args.stitchOverrides),
-    // Search and structured filters are ANDed: a journal must match the text
-    // and every selected filter group.
+    // Search and structured filters are ANDed: a row must match the text and
+    // every selected filter group.
     buildWhere: (callArgs) => ({
       ...searchWhere(searchFields, callArgs, mode),
       ...buildFilterWhere(args.filterSpec ?? [], callArgs.filters),
     }),
+    // Only a named non-default ordering resolves here; the factory then uses
+    // its fixed default for the cached path.
+    buildOrderBy: (callArgs) => {
+      const key = typeof callArgs.sort === "string" ? callArgs.sort : "";
+      return key ? args.sorts?.[key] : undefined;
+    },
   });
 }
 
@@ -213,6 +223,7 @@ export function createContentList(
     select: args.select,
     searchFields: args.searchFields,
     filterSpec: args.filters,
+    sorts: args.sorts,
     orderBy: args.orderBy,
     dateKeys: args.dateKeys,
     keyParts: args.keyParts,

@@ -11,6 +11,7 @@ import { CommentSection } from "@/components/interactions/CommentSection";
 import { VoteButton } from "@/components/interactions/VoteButton";
 import { BookmarkButton } from "@/components/interactions/BookmarkButton";
 import { RichContent } from "@/components/content/RichContent";
+import { formatDate } from "@/utils/date";
 import DetailPageCardShell from "@/components/cards/DetailPageCardShell";
 import { JsonLd } from "@/components/seo/JsonLd";
 import {
@@ -205,6 +206,22 @@ export default async function ResearchGrantDetailPage({
             Amount:
           </span>{" "}
           {grant.amount}
+        </p>
+      )}
+      {(grant.deadline || grant.deadlineLabel) && (
+        <p className="mb-1 text-sm text-slate-600 dark:text-slate-300">
+          <span className="font-semibold text-slate-800 dark:text-slate-100">
+            Last date:
+          </span>{" "}
+          {grant.deadlineLabel || formatDate(grant.deadline)}
+        </p>
+      )}
+      {grant.eligibility && (
+        <p className="mb-4 text-sm text-slate-600 dark:text-slate-300">
+          <span className="font-semibold text-slate-800 dark:text-slate-100">
+            Eligibility:
+          </span>{" "}
+          {grant.eligibility}
         </p>
       )}
       <RichContent content={grant.description} />

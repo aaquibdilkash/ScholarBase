@@ -15,15 +15,31 @@ import { getTrendingAdmissions } from "@/lib/trending";
 import { TrendingList } from "@/components/feed/TrendingList";
 import { getAdmissions } from "@/app/actions/admissions";
 import { AsyncListRegion } from "@/components/cards/AsyncListRegion";
+import { ADMISSION_FILTERS, ADMISSION_SORTS } from "@/lib/list-filters/modules";
+import {
+  parseFilterParams,
+  serializeFilterValues,
+} from "@/lib/list-filters/parse";
+import { DEFAULT_SORT } from "@/lib/list-filters/types";
 
 type TrendingItem = import("@/types/trending").TrendingItem;
 
 export default async function AdmissionsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; tab?: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { q, tab } = await searchParams;
+  const params = await searchParams;
+  const q = typeof params.q === "string" ? params.q : undefined;
+  const tab = typeof params.tab === "string" ? params.tab : undefined;
+  const initialFilters = parseFilterParams(ADMISSION_FILTERS, params);
+  const requestedSort = typeof params.sort === "string" ? params.sort : "";
+  const initialSort = ADMISSION_SORTS.some(
+    (option) => option.value === requestedSort,
+  )
+    ? requestedSort
+    : DEFAULT_SORT;
+  const appliedSort = initialSort === DEFAULT_SORT ? undefined : initialSort;
   // Auth is resolved lazily (no top-level await) so the ListPageShell
   // heading/tabs render instantly while the AsyncListRegion fetchers suspend.
   const supabasePromise = createClient();
@@ -57,13 +73,19 @@ export default async function AdmissionsPage({
       }
       all={
         <AsyncListRegion
-          key={q}
+          key={`${q ?? ""}|${serializeFilterValues(initialFilters)}|${initialSort}`}
           fetcher={async () => {
             const supabase = await supabasePromise;
             const {
               data: { user },
             } = await supabase.auth.getUser();
-            const admissions = await getAdmissions(q ?? "", 10);
+            const admissions = await getAdmissions(
+              q ?? "",
+              10,
+              undefined,
+              initialFilters,
+              appliedSort,
+            );
             return { admissions, userId: user?.id };
           }}
         >
@@ -72,6 +94,8 @@ export default async function AdmissionsPage({
               admissions={admissions}
               currentUserId={userId}
               initialQuery={q ?? ""}
+              initialFilters={initialFilters}
+              initialSort={initialSort}
             />
           )}
         </AsyncListRegion>

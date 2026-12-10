@@ -1,6 +1,7 @@
 "use server";
 
 import type { CallForPaperWithAuthor } from "@/types/cards";
+import type { FilterValues } from "@/lib/list-filters/types";
 
 import {
   loadContentPage,
@@ -38,10 +39,16 @@ export async function getCallForPapers(
   q?: string,
   limit = 10,
   cursor?: string,
+  filters?: FilterValues,
+  sort?: string,
 ) {
-  return loadContentPage("CALL_FOR_PAPER", { query: q, pageSize: limit, cursor }) as Promise<
-  CallForPaperWithAuthor[]
->;
+  return loadContentPage("CALL_FOR_PAPER", {
+    query: q,
+    pageSize: limit,
+    cursor,
+    filters,
+    sort,
+  }) as Promise<CallForPaperWithAuthor[]>;
 }
 
 export const getEvent = cache(async (id: string, userId?: string) => {

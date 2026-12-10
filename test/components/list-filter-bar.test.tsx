@@ -102,4 +102,34 @@ describe("ListFilterBar", () => {
     expect(container.querySelector('input[type="checkbox"]')).toBeNull();
     expect(document.activeElement).toBe(trigger());
   });
+
+  it("renders the sort control and reports changes", () => {
+    const onChange = vi.fn();
+    act(() => {
+      root.render(
+        <ListFilterBar
+          spec={[]}
+          values={{}}
+          onToggle={() => {}}
+          onClearAll={() => {}}
+          sort={{
+            options: [
+              { value: "newest", label: "Newest" },
+              { value: "deadline", label: "Deadline" },
+            ],
+            value: "newest",
+            onChange,
+          }}
+        />,
+      );
+    });
+
+    expect(container.textContent).toContain("Sort");
+    const select = container.querySelector("select")!;
+    act(() => {
+      select.value = "deadline";
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    expect(onChange).toHaveBeenCalledWith("deadline");
+  });
 });

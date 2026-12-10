@@ -5,6 +5,7 @@ import { useActionState } from "react";
 import { createPublicationNoticeAction, type PublicationIntegrityResult } from "@/app/actions/publication-integrity";
 import { Editor } from "@/components/ui/Editor";
 import { FieldLabel } from "@/components/ui/FieldLabel";
+import { Select } from "@/components/ui/Select";
 import { ActionResultMessage } from "@/components/workspace/ActionResultMessage";
 import { SubmitBtn } from "@/components/ui/SubmitBtn";
 import { TextField } from "@/components/ui/TextField";
@@ -36,9 +37,9 @@ export function PublicationNoticeForm({ manuscriptId }: { manuscriptId: string }
       <input type="hidden" name="manuscriptId" value={manuscriptId} />
       <div>
         <FieldLabel htmlFor="publication-notice-type" tip="This record is immutable. If the situation changes, add a later notice rather than editing or deleting this one.">Notice type</FieldLabel>
-        <select id="publication-notice-type" name="type" className="sb-input" value={draft.type} onChange={(event) => updateDraftField("type", event.target.value)}>
+        <Select id="publication-notice-type" name="type" className="sb-input" value={draft.type} onChange={(event) => updateDraftField("type", event.target.value)}>
           {PUBLICATION_NOTICE_TYPES.map((value) => <option key={value} value={value}>{TYPE_LABELS[value]}</option>)}
-        </select>
+        </Select>
       </div>
       <TextField id="publication-notice-title" name="title" label="Notice title" tip="A concise public title describing the correction, retraction, or expression of concern." maxLength={160} className="sb-input" placeholder="Correction to the published record" required value={draft.title} onValueChange={(value) => updateDraftField("title", value)} />
       <div>

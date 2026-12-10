@@ -48,3 +48,18 @@ export type FilterSpec = readonly FilterField[];
 
 /** Whitelisted selections: field key -> selected option values. */
 export type FilterValues = Record<string, string[]>;
+
+/** The ordering every list falls back to; omitted from the URL. */
+export const DEFAULT_SORT = "newest";
+
+/**
+ * One ordering a list can switch to.
+ *
+ * `orderBy` is plain Prisma data read by the server list loader; the client
+ * only sees `value` and `label`.
+ */
+export type ListSortOption = {
+  value: string;
+  label: string;
+  orderBy?: Record<string, unknown> | Record<string, unknown>[];
+};;

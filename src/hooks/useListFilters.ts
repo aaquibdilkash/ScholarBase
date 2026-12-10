@@ -8,7 +8,12 @@ import {
   sanitizeFieldSelection,
   serializeFilterValues,
 } from "@/lib/list-filters/parse";
-import type { FilterSpec, FilterValues } from "@/lib/list-filters/types";
+import {
+  DEFAULT_SORT,
+  type FilterSpec,
+  type FilterValues,
+  type ListSortOption,
+} from "@/lib/list-filters/types";
 
 /**
  * Coalesce rapid chip toggles into one list fetch. The filtered path bypasses
@@ -29,9 +34,22 @@ export function useListFilters(
   spec: FilterSpec,
   pathname: string,
   initialValues: FilterValues = {},
+  options: {
+    /** Orderings the list exposes. Omit for a page with no sort control. */
+    sorts?: readonly ListSortOption[];
+    initialSort?: string;
+  } = {},
 ) {
+  const sorts = options.sorts ?? [];
+  const hasSorts = sorts.length > 0;
   const [values, setValues] = useState<FilterValues>(initialValues);
   const [appliedValues, setAppliedValues] = useState<FilterValues>(initialValues);
+  const [sort, setSort] = useState(() =>
+    hasSorts && options.initialSort
+      ? (sorts.find((option) => option.value === options.initialSort)?.value ??
+        DEFAULT_SORT)
+      : DEFAULT_SORT,
+  );
 
   const toggle = useCallback(
     (key: string, option: string) => {
@@ -82,16 +100,22 @@ export function useListFilters(
 
   // Shallow URL sync: no RSC fetch, no skeleton, but reload/share still works.
   useEffect(() => {
+    const sortParam = hasSorts
+      ? sort === DEFAULT_SORT
+        ? ""
+        : sort
+      : undefined;
     const href = buildFilterHref(
       pathname,
       window.location.search,
       spec,
       appliedValues,
+      sortParam,
     );
     if (`${window.location.pathname}${window.location.search}` !== href) {
       window.history.replaceState(null, "", href);
     }
-  }, [pathname, spec, appliedValues]);
+  }, [pathname, spec, appliedValues, sort, hasSorts]);
 
   const activeCount = useMemo(() => countActiveFilters(values), [values]);
   const appliedCount = useMemo(
@@ -109,5 +133,9 @@ export function useListFilters(
     toggle,
     clearField,
     clearAll,
+    /** Selected ordering; `DEFAULT_SORT` when the list has no sort control. */
+    sort,
+    setSort,
+    hasSorts,
   };
 }

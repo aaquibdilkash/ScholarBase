@@ -34,6 +34,8 @@ export const NO_SEARCH_MATCH = "No match found.";
 export function listEmptyMessage(
   query: string | undefined,
   emptyMessage: string,
+  hasFilters = false,
 ): string {
-  return (query ?? "").trim() ? NO_SEARCH_MATCH : emptyMessage;
+  if ((query ?? "").trim()) return NO_SEARCH_MATCH;
+  return hasFilters ? NO_SEARCH_MATCH : emptyMessage;
 }

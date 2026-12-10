@@ -6,6 +6,7 @@ import { useFormStatus } from "react-dom";
 import { createConferenceProgramItemAction, type VenueActionResult } from "@/app/actions/publishing";
 import { InfoTooltip } from "@/components/ui/InfoTooltip";
 import { FieldLabel } from "@/components/ui/FieldLabel";
+import { Select } from "@/components/ui/Select";
 import { TextField } from "@/components/ui/TextField";
 import { useFormDraft, useResetDraftOnSuccess } from "@/hooks/useFormDraft";
 
@@ -60,7 +61,7 @@ export function ConferenceProgramForm({ editionId }: { editionId: string }) {
 
   return <form action={action} className="mt-4 grid gap-3 sm:grid-cols-2">
     <input type="hidden" name="editionId" value={editionId} />
-    <div><label className="sb-label inline-flex items-center gap-1.5" htmlFor={`${editionId}-program-type`}>Type <InfoTooltip message="Use Paper or Poster for accepted submissions; use Keynote, Workshop, or Break for event sessions." /></label><select id={`${editionId}-program-type`} name="type" className="sb-input" {...input("type")}><option value="KEYNOTE">Keynote</option><option value="INVITED_TALK">Invited talk</option><option value="PAPER">Paper</option><option value="POSTER">Poster</option><option value="WORKSHOP">Workshop</option><option value="BREAK">Break</option><option value="OTHER">Other</option></select></div>
+    <div><label className="sb-label inline-flex items-center gap-1.5" htmlFor={`${editionId}-program-type`}>Type <InfoTooltip message="Use Paper or Poster for accepted submissions; use Keynote, Workshop, or Break for event sessions." /></label><Select id={`${editionId}-program-type`} name="type" className="sb-input" {...input("type")}><option value="KEYNOTE">Keynote</option><option value="INVITED_TALK">Invited talk</option><option value="PAPER">Paper</option><option value="POSTER">Poster</option><option value="WORKSHOP">Workshop</option><option value="BREAK">Break</option><option value="OTHER">Other</option></Select></div>
     <TextField id={`${editionId}-program-title`} name="title" label="Title" tip="The public schedule title, up to 200 characters." maxLength={200} className="sb-input" required {...text("title")} />
     <TextField id={`${editionId}-program-speakers`} name="speakers" label="Speakers" optional tip="Names and affiliations of the speakers or presenters." maxLength={500} className="sb-input" placeholder="Names, affiliations" {...text("speakers")} />
     <TextField id={`${editionId}-program-track`} name="track" label="Track" optional tip="The program track or subject area for this item." maxLength={120} className="sb-input" {...text("track")} />

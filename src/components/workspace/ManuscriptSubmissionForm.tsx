@@ -12,6 +12,7 @@ import {
   type ManuscriptSubmitResult,
 } from "@/app/actions/manuscripts";
 import { FieldLabel } from "@/components/ui/FieldLabel";
+import { Select } from "@/components/ui/Select";
 import { CharacterCounter } from "@/components/ui/CharacterCounter";
 import { RorOrganizationPicker } from "@/components/workspace/RorOrganizationPicker";
 import {
@@ -558,10 +559,10 @@ export function ManuscriptSubmissionForm(props: ManuscriptSubmissionProps) {
 
         {!isInvitation && props.venueType === "CONFERENCE" ? (
           <Field id="submission-edition" label="Conference edition" tooltip="Every conference occurrence has its own CFP, review record, and proceedings volume.">
-            <select id="submission-edition" name="editionId" className="sb-input" value={editionId} onChange={(event) => setEditionId(event.target.value)} required>
+            <Select id="submission-edition" name="editionId" className="sb-input" value={editionId} onChange={(event) => setEditionId(event.target.value)} required>
               <option value="">Choose an open edition</option>
               {(props.editions ?? []).map((edition) => <option key={edition.id} value={edition.id}>{edition.label}{edition.volume ? ` · Volume ${edition.volume}` : ""}</option>)}
-            </select>
+            </Select>
           </Field>
         ) : null}
 

@@ -15,15 +15,34 @@ import { getTrendingGrants } from "@/lib/trending";
 import { TrendingList } from "@/components/feed/TrendingList";
 import { getResearchGrants } from "@/app/actions/grants";
 import { AsyncListRegion } from "@/components/cards/AsyncListRegion";
+import {
+  RESEARCH_GRANT_FILTERS,
+  RESEARCH_GRANT_SORTS,
+} from "@/lib/list-filters/modules";
+import {
+  parseFilterParams,
+  serializeFilterValues,
+} from "@/lib/list-filters/parse";
+import { DEFAULT_SORT } from "@/lib/list-filters/types";
 
 type TrendingItem = import("@/types/trending").TrendingItem;
 
 export default async function ResearchGrantsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; tab?: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { q, tab } = await searchParams;
+  const params = await searchParams;
+  const q = typeof params.q === "string" ? params.q : undefined;
+  const tab = typeof params.tab === "string" ? params.tab : undefined;
+  const initialFilters = parseFilterParams(RESEARCH_GRANT_FILTERS, params);
+  const requestedSort = typeof params.sort === "string" ? params.sort : "";
+  const initialSort = RESEARCH_GRANT_SORTS.some(
+    (option) => option.value === requestedSort,
+  )
+    ? requestedSort
+    : DEFAULT_SORT;
+  const appliedSort = initialSort === DEFAULT_SORT ? undefined : initialSort;
   const supabasePromise = createClient();
 
   return (
@@ -55,13 +74,19 @@ export default async function ResearchGrantsPage({
       }
       all={
         <AsyncListRegion
-          key={q}
+          key={`${q ?? ""}|${serializeFilterValues(initialFilters)}|${initialSort}`}
           fetcher={async () => {
             const supabase = await supabasePromise;
             const {
               data: { user },
             } = await supabase.auth.getUser();
-            const grants = await getResearchGrants(q ?? "", 10);
+            const grants = await getResearchGrants(
+              q ?? "",
+              10,
+              undefined,
+              initialFilters,
+              appliedSort,
+            );
             return { grants, userId: user?.id };
           }}
         >
@@ -70,6 +95,8 @@ export default async function ResearchGrantsPage({
               grants={grants}
               currentUserId={userId}
               initialQuery={q ?? ""}
+              initialFilters={initialFilters}
+              initialSort={initialSort}
             />
           )}
         </AsyncListRegion>

@@ -131,6 +131,9 @@ export const GRANT_AMOUNT_TIP = "The funding amount or fellowship details (e.g.,
 export const GRANT_APPLY_LINK_TIP = "URL to the grant application portal or an email address for applications.";
 export const GRANT_INFO_LINK_TIP = "URL to detailed information about the grant.";
 export const GRANT_DESCRIPTION_TIP = "Eligibility criteria, application process, and required documents.";
+export const GRANT_DEADLINE_TIP = "Last date to apply. Leave empty when the grant is rolling.";
+export const GRANT_DEADLINE_LABEL_TIP = "Optional short text shown instead of the date, e.g. \"Rolling\" or \"Open until filled\".";
+export const GRANT_ELIGIBILITY_TIP = "Who can apply: degree, experience, institution, or other requirements.";
 
 // -----------------------------------------------------------------------------
 // SUPERVISORS MODULE

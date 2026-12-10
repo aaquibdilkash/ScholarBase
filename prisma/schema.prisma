@@ -1701,6 +1701,12 @@ model ResearchGrant {
   description     String
   applyLink       String?
   infoLink        String?
+  /// Last date to apply. Orderable; `deadlineLabel` overrides its display.
+  deadline        DateTime?
+  /// Free-text override for vague deadlines ("Rolling", "Open until filled").
+  deadlineLabel   String?
+  /// Who can apply, in plain text.
+  eligibility     String?
   authorId        String
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
@@ -1730,6 +1736,8 @@ model ResearchGrant {
   @@index([createdAt(sort: Desc)])
   @@index([authorId, createdAt(sort: Desc)])
   @@index([trendingScore(sort: Desc)])
+  // Deadline ordering for the list controls.
+  @@index([isDeleted, deadline])
 }
 
 model ResearchGrantVote {
@@ -2263,6 +2271,10 @@ model ExamsAndResults {
   @@index([createdAt(sort: Desc)])
   @@index([authorId, createdAt(sort: Desc)])
   @@index([trendingScore(sort: Desc)])
+  // Filter + deadline paths for the list controls.
+  @@index([isDeleted, deadline])
+  @@index([isDeleted, kind])
+  @@index([isDeleted, type])
 }
 
 model ExamsAndResultsVote {
@@ -2637,6 +2649,10 @@ model CallForPaper {
   @@index([createdAt(sort: Desc)])
   @@index([authorId, createdAt(sort: Desc)])
   @@index([trendingScore(sort: Desc)])
+  // Filter + deadline/event-date paths for the list controls.
+  @@index([isDeleted, deadline])
+  @@index([isDeleted, eventDate])
+  @@index([isDeleted, category])
 }
 
 model CallForPaperVote {
@@ -2743,6 +2759,9 @@ model Admission {
   @@index([createdAt(sort: Desc)])
   @@index([authorId, createdAt(sort: Desc)])
   @@index([trendingScore(sort: Desc)])
+  // Filter + deadline paths for the list controls.
+  @@index([isDeleted, deadline])
+  @@index([isDeleted, level])
 }
 
 model AdmissionVote {
@@ -2853,6 +2872,11 @@ model AcademicPosition {
   @@index([createdAt(sort: Desc)])
   @@index([authorId, createdAt(sort: Desc)])
   @@index([trendingScore(sort: Desc)])
+  // Filter + deadline/start-date paths for the list controls.
+  @@index([isDeleted, deadline])
+  @@index([isDeleted, startDate])
+  @@index([isDeleted, positionType])
+  @@index([isDeleted, employmentType])
 }
 
 model AcademicPositionVote {

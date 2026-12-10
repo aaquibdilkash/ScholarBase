@@ -6,7 +6,7 @@
  * dropped, duplicates collapse, and the result is ordered by the spec so the
  * same selection always serializes identically (stable query keys and URLs).
  */
-import type { FilterSpec, FilterValues } from "./types";
+import type { FilterSpec, FilterValues, ListSortOption } from "./types";
 
 /** Option values are joined with this in the URL. Values may not contain it. */
 const VALUE_SEPARATOR = ",";
@@ -135,12 +135,17 @@ export function serializeFilterValues(values: FilterValues): string {
  * Writes the selected filters into the URL, preserving every other parameter
  * (`q`, `tab`, ...). An empty selection removes the parameter entirely so the
  * URL falls back to the plain list.
+ *
+ * `sort` is tri-state: `undefined` leaves the parameter untouched (a page with
+ * no sort control), `""` removes it (the default ordering), and any other value
+ * writes `?sort=value`.
  */
 export function buildFilterHref(
   pathname: string,
   currentSearch: string,
   spec: FilterSpec,
   values: FilterValues,
+  sort?: string,
 ): string {
   const params = new URLSearchParams(currentSearch);
   for (const field of spec) {
@@ -151,6 +156,24 @@ export function buildFilterHref(
       params.delete(field.key);
     }
   }
+  if (sort !== undefined) {
+    if (sort) params.set("sort", sort);
+    else params.delete("sort");
+  }
   const search = params.toString().replaceAll("%2C", ",");
   return search ? `${pathname}?${search}` : pathname;
+}
+
+/**
+ * The `orderBy` map a list loader accepts, derived from the same sort options
+ * the UI renders. Options without `orderBy` (the default) are skipped.
+ */
+export function toSortOrderByMap(
+  sorts: readonly ListSortOption[] | undefined,
+): Record<string, Record<string, unknown> | Record<string, unknown>[]> {
+  return Object.fromEntries(
+    (sorts ?? []).flatMap((sort) =>
+      sort.orderBy ? [[sort.value, sort.orderBy] as const] : [],
+    ),
+  );
 }

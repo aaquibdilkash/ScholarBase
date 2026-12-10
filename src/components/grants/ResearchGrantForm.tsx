@@ -19,6 +19,9 @@ import {
   GRANT_APPLY_LINK_TIP,
   GRANT_INFO_LINK_TIP,
   GRANT_DESCRIPTION_TIP,
+  GRANT_DEADLINE_TIP,
+  GRANT_DEADLINE_LABEL_TIP,
+  GRANT_ELIGIBILITY_TIP,
 } from "@/constants/tooltips";
 
 import {
@@ -27,6 +30,8 @@ import {
   MAX_RESEARCH_GRANT_DESCRIPTION,
   MAX_RESEARCH_GRANT_APPLY_LINK,
   MAX_RESEARCH_GRANT_INFO_LINK,
+  MAX_RESEARCH_GRANT_DEADLINE_LABEL,
+  MAX_RESEARCH_GRANT_ELIGIBILITY,
 } from "@/lib/constants";
 import { getRichTextLength } from "@/lib/html";
 
@@ -36,6 +41,10 @@ export type ResearchGrantFormValues = {
   description: string;
   applyLink: string;
   infoLink: string;
+  /** `YYYY-MM-DD` for the date input. */
+  deadline: string;
+  deadlineLabel: string;
+  eligibility: string;
 };
 
 export default function ResearchGrantForm({
@@ -54,6 +63,9 @@ export default function ResearchGrantForm({
     description: initialValues?.description ?? "",
     applyLink: initialValues?.applyLink ?? "",
     infoLink: initialValues?.infoLink ?? "",
+    deadline: initialValues?.deadline ?? "",
+    deadlineLabel: initialValues?.deadlineLabel ?? "",
+    eligibility: initialValues?.eligibility ?? "",
   };
 
   const draftKey = mode === "edit" ? null : "draft_research_grant_create";
@@ -136,6 +148,44 @@ export default function ResearchGrantForm({
         maxLength={MAX_RESEARCH_GRANT_AMOUNT}
         value={draftFields.amount}
         onValueChange={(value) => updateDraftField("amount", value)}
+      />
+
+      <div className="grid gap-5 md:grid-cols-2">
+        <div>
+          <FieldLabel tip={GRANT_DEADLINE_TIP}>Last Date to Apply</FieldLabel>
+          <input
+            type="date"
+            name="deadline"
+            className="sb-input"
+            value={draftFields.deadline}
+            onChange={(event) =>
+              updateDraftField("deadline", event.target.value)
+            }
+          />
+        </div>
+        <TextField
+          id="grant-deadline-label"
+          name="deadlineLabel"
+          label="Deadline Note"
+          optional
+          tip={GRANT_DEADLINE_LABEL_TIP}
+          placeholder="e.g., Rolling or Open until filled"
+          maxLength={MAX_RESEARCH_GRANT_DEADLINE_LABEL}
+          value={draftFields.deadlineLabel}
+          onValueChange={(value) => updateDraftField("deadlineLabel", value)}
+        />
+      </div>
+
+      <TextField
+        id="grant-eligibility"
+        name="eligibility"
+        label="Eligibility"
+        optional
+        tip={GRANT_ELIGIBILITY_TIP}
+        placeholder="e.g., PhD in any discipline, within 5 years of award"
+        maxLength={MAX_RESEARCH_GRANT_ELIGIBILITY}
+        value={draftFields.eligibility}
+        onValueChange={(value) => updateDraftField("eligibility", value)}
       />
 
       <div className="grid gap-5 md:grid-cols-2">

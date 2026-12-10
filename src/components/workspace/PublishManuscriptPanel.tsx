@@ -8,6 +8,7 @@ import {
 } from "@/app/actions/manuscripts";
 import { ActionResultMessage } from "@/components/workspace/ActionResultMessage";
 import { FieldLabel } from "@/components/ui/FieldLabel";
+import { Select } from "@/components/ui/Select";
 import { SubmitBtn } from "@/components/ui/SubmitBtn";
 
 /**
@@ -73,10 +74,10 @@ function PublishForm({ candidate }: { candidate: PublishCandidate }) {
 
       {candidate.venueType === "JOURNAL" && candidate.availableIssues.length > 0 ? (
         <Field label="Journal issue" tooltip="The issue owns the publication volume and number. Publishing into an issue keeps the archive and citations consistent.">
-          <select className="sb-input" name="journalIssueId" required defaultValue="">
+          <Select className="sb-input" name="journalIssueId" required defaultValue="">
             <option value="">Choose an open issue</option>
             {candidate.availableIssues.map((issue) => <option key={issue.id} value={issue.id}>Volume {issue.volume}, Issue {issue.number}{issue.title ? ` — ${issue.title}` : ""}</option>)}
-          </select>
+          </Select>
         </Field>
       ) : null}
 

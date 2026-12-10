@@ -1,6 +1,7 @@
 "use server";
 
 import type { AdmissionWithAuthor } from "@/types/cards";
+import type { FilterValues } from "@/lib/list-filters/types";
 import {
   loadContentPage,
   revalidateContent,
@@ -56,10 +57,16 @@ export async function getAdmissions(
   q?: string,
   limit = 10,
   cursor?: string,
+  filters?: FilterValues,
+  sort?: string,
 ) {
-  return loadContentPage("ADMISSION", { query: q, pageSize: limit, cursor }) as Promise<
-  AdmissionWithAuthor[]
->;
+  return loadContentPage("ADMISSION", {
+    query: q,
+    pageSize: limit,
+    cursor,
+    filters,
+    sort,
+  }) as Promise<AdmissionWithAuthor[]>;
 }
 
 export const getAdmission = cache(async (id: string, userId?: string) => {
