@@ -22,6 +22,7 @@ type NotificationRow = {
   type: string;
   targetId: string | null;
   readAt: Date | null;
+  body?: string;
 };
 
 const FAN_OUT_PAYLOAD = {
@@ -169,6 +170,16 @@ describe("fan-out: happy path", () => {
     await process(FAN_OUT_PAYLOAD);
     expect(createManyArgs.length).toBeGreaterThan(0);
     expect(createManyArgs.every((a) => a.skipDuplicates === true)).toBe(true);
+  });
+
+  it("stores a rich-text body as plain text", async () => {
+    seedFollowers(1);
+    await process({
+      ...FAN_OUT_PAYLOAD,
+      body: "<p>Ada <strong>posted</strong> something</p>",
+    });
+
+    expect(notifications[0].body).toBe("Ada posted something");
   });
 });
 

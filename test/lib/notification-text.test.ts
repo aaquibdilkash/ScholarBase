@@ -1,5 +1,38 @@
 import { describe, expect, it } from "vitest";
-import { canonicalizeActorPrefix, formatRollupTitle } from "@/lib/notification-text";
+import {
+  canonicalizeActorPrefix,
+  formatNotificationPreview,
+  formatRollupTitle,
+} from "@/lib/notification-text";
+
+describe("formatNotificationPreview", () => {
+  it("strips rich-text markup from a notification body", () => {
+    expect(
+      formatNotificationPreview("<p>hello <strong>@randomlie3</strong></p>"),
+    ).toBe("hello @randomlie3");
+  });
+
+  it("decodes entities and collapses block whitespace to one line", () => {
+    expect(
+      formatNotificationPreview("<p>one &amp; two</p><p>three</p>"),
+    ).toBe("one & two three");
+  });
+
+  it("leaves an already-plain body unchanged", () => {
+    expect(
+      formatNotificationPreview('ada posted a response to "Research survey".'),
+    ).toBe('ada posted a response to "Research survey".');
+  });
+
+  it("does not treat comparison operators in plain text as markup", () => {
+    expect(formatNotificationPreview("score < 10 > 5")).toBe("score < 10 > 5");
+  });
+
+  it("handles empty and whitespace-only values", () => {
+    expect(formatNotificationPreview("")).toBe("");
+    expect(formatNotificationPreview(" <p> </p> ")).toBe("");
+  });
+});
 
 describe("canonicalizeActorPrefix", () => {
   it("keeps the actor prefix when none of the rollup markers are present", () => {

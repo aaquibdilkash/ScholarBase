@@ -2,7 +2,7 @@ import { Prisma } from "@prisma/client";
 import prisma from "@/lib/db";
 import { getModuleNoun } from "@/lib/notification-links";
 import { queueNotification, type NotificationPayload } from "@/lib/qstash";
-import { formatPublishedContentTitle, formatRollupTitle } from "@/lib/notification-text";
+import { formatNotificationPreview, formatPublishedContentTitle, formatRollupTitle } from "@/lib/notification-text";
 
 /**
  * Fan-out work bounds (P2-1).
@@ -118,9 +118,12 @@ export async function processNotificationPayload(payload: NotificationPayload) {
       select: { name: true, handle: true },
     });
     const actorName = actor?.handle || actor?.name || "A researcher";
-    const title = payload.type === "content-published"
-      ? formatPublishedContentTitle(payload.title, actorName, payload.targetType)
-      : formatPublishedContentTitle(payload.title, actorName, "");
+    const title = formatNotificationPreview(
+      payload.type === "content-published"
+        ? formatPublishedContentTitle(payload.title, actorName, payload.targetType)
+        : formatPublishedContentTitle(payload.title, actorName, ""),
+    );
+    const body = formatNotificationPreview(payload.body);
     // Resolved once for both rollup paths: a vote on a journal review must be
     // announced as "upvoted your journal review", not as a generic post.
     const noun = getModuleNoun(payload.targetType);
@@ -163,7 +166,7 @@ export async function processNotificationPayload(payload: NotificationPayload) {
             // relying on a separate "+2" chip in the inbox. The count is still
             // stored so the same-actor guard and the dedupe index keep working.
             title: formatRollupTitle(existingNotification.title, actorName, count - 1),
-            body: formatRollupBody(payload.type, actorName, count - 1, payload.body, noun),
+            body: formatRollupBody(payload.type, actorName, count - 1, body, noun),
             updatedAt: new Date(),
           },
         });
@@ -178,7 +181,7 @@ export async function processNotificationPayload(payload: NotificationPayload) {
           targetType: payload.targetType,
           targetId: payload.targetId,
           title,
-          body: formatRollupBody(payload.type, actorName, 0, payload.body, noun),
+          body: formatRollupBody(payload.type, actorName, 0, body, noun),
           count: 1,
         },
       });
@@ -210,9 +213,12 @@ export async function processNotificationPayload(payload: NotificationPayload) {
       select: { name: true, handle: true },
     });
     const actorName = actor?.handle || actor?.name || "A researcher";
-    const title = payload.type === "content-published"
-      ? formatPublishedContentTitle(payload.title, actorName, payload.targetType)
-      : formatPublishedContentTitle(payload.title, actorName, "");
+    const title = formatNotificationPreview(
+      payload.type === "content-published"
+        ? formatPublishedContentTitle(payload.title, actorName, payload.targetType)
+        : formatPublishedContentTitle(payload.title, actorName, ""),
+    );
+    const body = formatNotificationPreview(payload.body);
 
     while (chunks < MAX_FAN_OUT_CHUNKS) {
       const followers = await prisma.follows.findMany({
@@ -239,7 +245,7 @@ export async function processNotificationPayload(payload: NotificationPayload) {
           targetType: payload.targetType,
           targetId: payload.targetId,
           title,
-          body: payload.body,
+          body,
           count: 1,
         }));
 

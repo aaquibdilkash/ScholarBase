@@ -37,6 +37,21 @@ export function FilterMenu({
       document.removeEventListener("pointerdown", closeOnOutsidePointer);
   }, [open]);
 
+  // The panel is a full-width bottom sheet on phones: lock the page behind it
+  // so a swipe inside the list scrolls the options, not the document.
+  useEffect(() => {
+    if (!open) return;
+    const narrow =
+      window.matchMedia?.("(max-width: 639px)").matches ??
+      window.innerWidth < 640;
+    if (!narrow) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = previous;
+    };
+  }, [open]);
+
   const close = () => {
     setOpen(false);
     triggerRef.current?.focus();
@@ -60,7 +75,7 @@ export function FilterMenu({
         aria-controls={panelId}
         aria-haspopup="true"
         onClick={() => setOpen((current) => !current)}
-        className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 ${
+        className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1.5 text-xs font-semibold transition max-sm:min-h-9 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 ${
           count > 0
             ? "border-blue-300 bg-blue-50 text-blue-700 hover:bg-blue-100 dark:border-blue-800 dark:bg-blue-950/60 dark:text-blue-200 dark:hover:bg-blue-900/60"
             : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
@@ -79,43 +94,59 @@ export function FilterMenu({
       </button>
 
       {open && (
-        <div
-          id={panelId}
-          role="group"
-          aria-label={field.label}
-          className="z-40 rounded-2xl border border-slate-200 bg-white p-2 shadow-xl dark:border-slate-700 dark:bg-slate-900 max-sm:fixed max-sm:inset-x-3 max-sm:bottom-3 max-sm:max-h-[60vh] max-sm:overflow-y-auto sm:absolute sm:left-0 sm:top-full sm:mt-2 sm:w-72"
-        >
-          <p className="px-2 py-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-            {field.label}
-          </p>
-          <ul>
-            {field.options.map((option) => {
-              const checked = selected.includes(option.value);
-              return (
-                <li key={option.value}>
-                  <label className="flex cursor-pointer items-start gap-3 rounded-xl px-2 py-2 text-sm transition hover:bg-slate-50 dark:hover:bg-slate-800">
-                    <input
-                      type="checkbox"
-                      checked={checked}
-                      onChange={() => onToggle(option.value)}
-                      className="mt-0.5 h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500/40 dark:border-slate-600 dark:bg-slate-800"
-                    />
-                    <span>
-                      <span className="block font-medium text-slate-800 dark:text-slate-100">
-                        {option.label}
-                      </span>
-                      {option.description && (
-                        <span className="block text-xs text-slate-500 dark:text-slate-400">
-                          {option.description}
+        <>
+          <div
+            aria-hidden="true"
+            onClick={() => setOpen(false)}
+            className="hidden max-sm:fixed max-sm:inset-0 max-sm:z-30 max-sm:block max-sm:bg-slate-900/40"
+          />
+          <div
+            id={panelId}
+            role="group"
+            aria-label={field.label}
+            className="z-40 rounded-2xl border border-slate-200 bg-white p-2 shadow-xl dark:border-slate-700 dark:bg-slate-900 max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:max-h-[75vh] max-sm:overflow-y-auto max-sm:overscroll-contain max-sm:rounded-b-none max-sm:rounded-t-2xl max-sm:pb-4 sm:absolute sm:left-0 sm:top-full sm:mt-2 sm:w-72"
+          >
+            <div className="sticky top-0 z-10 flex items-center justify-between gap-2 bg-white px-2 py-1.5 dark:bg-slate-900 max-sm:border-b max-sm:border-slate-200 max-sm:dark:border-slate-700">
+              <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                {field.label}
+              </p>
+              <button
+                type="button"
+                onClick={close}
+                className="rounded-lg px-2 py-1 text-xs font-semibold text-blue-600 transition hover:text-blue-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 dark:text-blue-300 dark:hover:text-blue-200 sm:hidden"
+              >
+                Done
+              </button>
+            </div>
+            <ul>
+              {field.options.map((option) => {
+                const checked = selected.includes(option.value);
+                return (
+                  <li key={option.value}>
+                    <label className="flex cursor-pointer items-start gap-3 rounded-xl px-2 py-2 text-sm transition max-sm:py-2.5 hover:bg-slate-50 dark:hover:bg-slate-800">
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => onToggle(option.value)}
+                        className="mt-0.5 h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500/40 dark:border-slate-600 dark:bg-slate-800"
+                      />
+                      <span>
+                        <span className="block font-medium text-slate-800 dark:text-slate-100">
+                          {option.label}
                         </span>
-                      )}
-                    </span>
-                  </label>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
+                        {option.description && (
+                          <span className="block text-xs text-slate-500 dark:text-slate-400">
+                            {option.description}
+                          </span>
+                        )}
+                      </span>
+                    </label>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        </>
       )}
     </div>
   );

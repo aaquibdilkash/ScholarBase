@@ -283,6 +283,13 @@ describe("TARGETED rollup: NEW_VOTE copy names the module and the item", () => {
     expect(row.body).toBe('ada and 1 other upvoted your feed post "Machine Learning".');
   });
 
+  it("stores a rich-text body as plain text", async () => {
+    await process(vote({ body: "<p>Machine <strong>Learning</strong></p>" }));
+
+    const [row] = unread();
+    expect(row.body).toBe('ada upvoted your feed post "Machine Learning".');
+  });
+
   it("upvote with Untitled title omits the quoted title", async () => {
     await process(vote({ body: "Untitled" }));
 

@@ -8,7 +8,7 @@ import {
   markNotificationRead,
 } from "@/app/actions/notifications";
 import { getNotificationLink } from "@/lib/notification-links";
-import { formatPublishedContentTitle, canonicalizeActorPrefix } from "@/lib/notification-text";
+import { formatPublishedContentTitle, canonicalizeActorPrefix, formatNotificationPreview } from "@/lib/notification-text";
 import { formatTimeAgo } from "@/utils/time-ago";
 import { CacheBackedList } from "@/components/layout/CacheBackedList";
 import { UserAvatar } from "@/components/ui/UserAvatar";
@@ -116,7 +116,10 @@ export function NotificationCard({
   const displayTitle = notification.type === "content-published"
     ? formatPublishedContentTitle(notification.title, actorName, notification.targetType)
     : canonicalizeActorPrefix(notification.title, actorName);
-  const displayBody = canonicalizeActorPrefix(notification.body, actorName);
+  const displayBody = canonicalizeActorPrefix(
+    formatNotificationPreview(notification.body),
+    actorName,
+  );
   const markReadOnOpen = () => {
     if (notification.readAt) return;
     window.dispatchEvent(

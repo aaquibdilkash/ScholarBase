@@ -103,6 +103,48 @@ describe("ListFilterBar", () => {
     expect(document.activeElement).toBe(trigger());
   });
 
+  it("closes the panel from the backdrop and the Done button", () => {
+    draw({});
+    act(() => trigger().click());
+
+    const backdrop = container.querySelector('div[aria-hidden="true"]')!;
+    act(() => backdrop.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+    expect(container.querySelector('input[type="checkbox"]')).toBeNull();
+
+    act(() => trigger().click());
+    const done = Array.from(container.querySelectorAll("button")).find(
+      (button) => button.textContent === "Done",
+    )!;
+    act(() => done.click());
+    expect(container.querySelector('input[type="checkbox"]')).toBeNull();
+    expect(document.activeElement).toBe(trigger());
+  });
+
+  it("locks page scroll while the sheet is open on a phone", () => {
+    const originalMatchMedia = window.matchMedia;
+    window.matchMedia = ((query: string) => ({
+      matches: true,
+      media: query,
+      onchange: null,
+      addListener: () => {},
+      removeListener: () => {},
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      dispatchEvent: () => false,
+    })) as unknown as typeof window.matchMedia;
+
+    try {
+      draw({});
+      act(() => trigger().click());
+      expect(document.body.style.overflow).toBe("hidden");
+
+      act(() => trigger().click());
+      expect(document.body.style.overflow).toBe("");
+    } finally {
+      window.matchMedia = originalMatchMedia;
+    }
+  });
+
   it("renders the sort control and reports changes", () => {
     const onChange = vi.fn();
     act(() => {

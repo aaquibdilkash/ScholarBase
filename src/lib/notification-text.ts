@@ -1,3 +1,5 @@
+import { stripHtmlTags } from "@/lib/html";
+
 // Notification producers historically stored the actor prefix in the title
 // and body. Resolve that prefix at display time from the current profile.
 const ACTOR_MARKERS = [
@@ -20,6 +22,20 @@ function actorMarkerIndex(text: string) {
  * "Ada and 2 others commented" collapses back to "Ada commented".
  */
 const ROLLUP_SUFFIX = /\s+and\s+\d+\s+others?(?=\s|$)/;
+
+/**
+ * Notification bodies are denormalized previews, but several producers store
+ * the rich-text HTML of the content they point at. Strip the markup and
+ * collapse it to a single line so the inbox and digest show prose, never tags.
+ */
+export function formatNotificationPreview(value: string) {
+  const text = value ?? "";
+  // Only treat the value as markup when it actually contains a tag. Plain
+  // prose can legitimately contain comparison operators ("score < 10 > 5"),
+  // and stripping those would silently delete words.
+  const plain = /<\/?[a-z][^>]*>/i.test(text) ? stripHtmlTags(text) : text;
+  return plain.replace(/\s+/g, " ").trim();
+}
 
 export function canonicalizeActorPrefix(text: string, actorName: string) {
   const markerIndex = actorMarkerIndex(text);

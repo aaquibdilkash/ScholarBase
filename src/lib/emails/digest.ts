@@ -5,6 +5,7 @@ import { Resend } from "resend";
 import prisma from "@/lib/db";
 import { requireEnv } from "@/lib/env";
 import { getModuleLabel, getNotificationLink } from "@/lib/notification-links";
+import { formatNotificationPreview } from "@/lib/notification-text";
 import { queueNotification } from "@/lib/qstash";
 import {
   generateDigestHtml,
@@ -111,8 +112,8 @@ function groupByModule(rows: NotificationRow[]): DigestModuleGroup[] {
     notifications: rows.map((row) => ({
       id: row.id,
       type: row.type,
-      title: row.title,
-      body: row.body,
+      title: formatNotificationPreview(row.title),
+      body: formatNotificationPreview(row.body),
       createdAt: row.createdAt,
       link: buildNotificationLink(row),
     } satisfies DigestNotification)),

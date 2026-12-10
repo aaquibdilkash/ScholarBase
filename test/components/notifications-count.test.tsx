@@ -124,6 +124,18 @@ describe("NotificationCard clustered copy", () => {
     expect(container.textContent).toContain("ada and 2 others posted responses to");
   });
 
+  it("renders a rich-text notification body as plain text", () => {
+    draw(
+      makeNotification({
+        body: "<p>hello <strong>@randomlie3</strong></p>",
+      }),
+    );
+
+    expect(container.textContent).toContain("hello @randomlie3");
+    expect(container.textContent).not.toContain("<p>");
+    expect(container.textContent).not.toContain("<strong>");
+  });
+
   it("keeps the cluster suffix while resolving the actor prefix to the current profile", () => {
     draw(
       makeNotification({
