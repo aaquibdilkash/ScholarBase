@@ -31,16 +31,17 @@ function denied() {
 }
 
 export async function GET(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
   const user = await getCurrentUser();
   if (!user) return denied();
 
   const { id } = await params;
+  const fileId = new URL(request.url).searchParams.get("fileId")?.trim() || null;
 
-  // Latest file from the current round: a revision supersedes the round before
-  // it, and reviewers must read the version they were asked to assess.
+  // Serve the requested file when `fileId` is provided (still scoped to this
+  // manuscript), otherwise serve the latest manuscript PDF for the current round.
   const manuscript = await prisma.manuscript.findUnique({
     where: { id },
     select: {
@@ -48,12 +49,18 @@ export async function GET(
       venueId: true,
       authorId: true,
       round: true,
-      files: {
-        where: { kind: "MANUSCRIPT" },
-        orderBy: [{ round: "desc" }, { createdAt: "desc" }],
-        take: 1,
-        select: { filePath: true },
-      },
+      files: fileId
+        ? {
+            where: { id: fileId },
+            take: 1,
+            select: { filePath: true },
+          }
+        : {
+            where: { kind: "MANUSCRIPT" },
+            orderBy: [{ round: "desc" }, { createdAt: "desc" }],
+            take: 1,
+            select: { filePath: true },
+          },
     },
   });
 

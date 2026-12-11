@@ -23,14 +23,14 @@ export function ConferenceEditionPage({
   const date = edition.startsAt?.toLocaleDateString("en", { dateStyle: "long", timeZone: "UTC" });
 
   return (
-    <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-10">
+    <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-10">
       <VenueMasthead venue={venue} preview={preview} activeTab="archive" trail={conferenceEditionLabel(edition)} />
-      <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_17rem]">
-        <div className="space-y-6">
+      <div className="mt-6 grid gap-6 lg:mt-8 lg:grid-cols-[minmax(0,1fr)_18rem] lg:gap-8">
+        <div className="min-w-0 space-y-6">
           <section className="sb-card">
             <p className="text-xs font-semibold uppercase tracking-[0.14em] text-blue-700 dark:text-blue-300">Conference edition</p>
-            <h1 className="mt-2 text-2xl font-semibold leading-tight tracking-tight text-slate-950 dark:text-slate-50">{edition.label}</h1>
-            {edition.coverImageUrl ? <Image src={edition.coverImageUrl} alt="" width={960} height={320} unoptimized className="mt-4 h-48 w-full rounded-xl object-cover" /> : null}
+            <h1 className="mt-2 text-2xl font-bold leading-tight tracking-tight text-slate-950 dark:text-slate-50 sm:text-3xl">{edition.label}</h1>
+            {edition.coverImageUrl ? <Image src={edition.coverImageUrl} alt="" width={960} height={320} unoptimized className="mt-4 h-40 w-full rounded-xl object-cover sm:h-52" /> : null}
             <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
               {date ?? edition.year}{edition.location ? ` · ${edition.location}` : ""}{edition.volume ? ` · Proceedings volume ${edition.volume}` : ""}
             </p>

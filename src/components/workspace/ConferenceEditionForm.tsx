@@ -30,6 +30,7 @@ type EditionDraft = {
   submissionDeadline: string;
   notificationAt: string;
   cameraReadyAt: string;
+  maxSubmissionsPerAuthor: string;
 };
 
 const EMPTY_DRAFT: EditionDraft = {
@@ -50,6 +51,7 @@ const EMPTY_DRAFT: EditionDraft = {
   submissionDeadline: "",
   notificationAt: "",
   cameraReadyAt: "",
+  maxSubmissionsPerAuthor: "",
 };
 
 function Submit() {
@@ -98,6 +100,7 @@ export function ConferenceEditionForm({ venueId }: { venueId: string }) {
       <div className="sm:col-span-2"><FieldLabel optional tip="The cover shown on the public conference edition page.">Edition cover image</FieldLabel><ContentImageUploadField kind="conference-cover" value={draft.coverImageUrl} onChange={(value) => updateDraftField("coverImageUrl", value)} buttonLabel="Upload edition cover" /><input type="hidden" name="coverImageUrl" value={draft.coverImageUrl} /></div>
       <div className="sm:col-span-2 border-b border-[var(--card-border)] pb-1 pt-2"><h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Editorial schedule</h3><p className="mt-1 text-xs text-slate-500">Keep CFP, notification, and camera-ready milestones visible to the editorial team.</p></div>
       <div><FieldLabel htmlFor={`${venueId}-edition-cfp`} optional tip="The date submissions open for this edition.">CFP opens</FieldLabel><input id={`${venueId}-edition-cfp`} name="cfpOpenAt" type="date" className="sb-input" {...input("cfpOpenAt")} /></div>
+      <div><FieldLabel htmlFor={`${venueId}-edition-cap`} optional tip="Maximum non-withdrawn submissions one author may have in this edition. Leave blank for unlimited.">Max papers per author</FieldLabel><input id={`${venueId}-edition-cap`} name="maxSubmissionsPerAuthor" type="number" min="1" max="50" placeholder="Unlimited" className="sb-input" {...input("maxSubmissionsPerAuthor")} /></div>
       <div><FieldLabel htmlFor={`${venueId}-edition-deadline`} optional tip="The final date authors can submit to this edition.">Submission deadline</FieldLabel><input id={`${venueId}-edition-deadline`} name="submissionDeadline" type="date" className="sb-input" {...input("submissionDeadline")} /></div>
       <div><FieldLabel htmlFor={`${venueId}-edition-notification`} optional tip="The expected date authors receive an editorial decision.">Notification date</FieldLabel><input id={`${venueId}-edition-notification`} name="notificationAt" type="date" className="sb-input" {...input("notificationAt")} /></div>
       <div><FieldLabel htmlFor={`${venueId}-edition-camera-ready`} optional tip="The final date accepted authors can upload production files.">Camera-ready deadline</FieldLabel><input id={`${venueId}-edition-camera-ready`} name="cameraReadyAt" type="date" className="sb-input" {...input("cameraReadyAt")} /></div>

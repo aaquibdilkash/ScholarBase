@@ -77,17 +77,17 @@ function JournalArchive({
   }
 
   return (
-    <div className="grid gap-8 lg:grid-cols-[13rem_minmax(0,1fr)]">
-      <nav aria-label="Volumes" className="h-fit lg:sticky lg:top-6">
+    <div className="grid gap-6 lg:grid-cols-[14rem_minmax(0,1fr)] lg:gap-8">
+      <nav aria-label="Volumes" className="h-fit min-w-0 lg:sticky lg:top-6">
         <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-          {stats.articleCount} article{stats.articleCount === 1 ? "" : "s"} shown ·{" "}
-          {stats.volumeCount} volume{stats.volumeCount === 1 ? "" : "s"} shown
+          {stats.articleCount} article{stats.articleCount === 1 ? "" : "s"} ·{" "}
+          {stats.volumeCount} volume{stats.volumeCount === 1 ? "" : "s"}
         </h2>
-        <ul className="mt-3 space-y-1">
+        <ul className="mt-3 flex gap-1.5 overflow-x-auto pb-1 lg:block lg:space-y-1 lg:overflow-visible lg:pb-0">
           {issues.map((group) => (
-            <li key={`${group.volume}-${group.issue}`}>
+            <li key={`${group.volume}-${group.issue}`} className="shrink-0">
               <a
-                className="block rounded-lg px-2 py-1 text-sm text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-slate-100"
+                className="block whitespace-nowrap rounded-lg border border-[var(--card-border)] px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 hover:text-slate-950 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-slate-50 lg:border-0 lg:px-2 lg:py-1.5 lg:text-sm"
                 href={`#issue-${group.volume ?? "online"}-${group.issue ?? "online"}`}
               >
                 {group.volume === null
@@ -102,7 +102,7 @@ function JournalArchive({
         </ul>
       </nav>
 
-      <div className="space-y-8">
+      <div className="min-w-0 space-y-8">
         {issues.map((group) => (
           <section
             key={`${group.volume}-${group.issue}`}
@@ -170,9 +170,20 @@ function ConferenceArchive({
           <h2 className="text-lg font-semibold tracking-tight text-slate-950 dark:text-slate-50">Conference editions</h2>
           <ul className="mt-3 grid gap-3 sm:grid-cols-2">
             {editions.map((edition) => (
-              <li key={edition.id} className="sb-card">
-                <Link className="text-sm font-semibold text-blue-700 underline-offset-2 hover:underline dark:text-blue-300" href={`${base}/${venue.slug}/${edition.slug}`}>{edition.label}</Link>
-                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{edition.status.replace(/_/g, " ")}{edition.volume ? ` · Proceedings volume ${edition.volume}` : ""}</p>
+              <li key={edition.id} className="sb-card min-w-0">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <Link className="text-sm font-semibold text-blue-700 underline-offset-2 hover:underline dark:text-blue-300" href={`${base}/${venue.slug}/${edition.slug}`}>{edition.label}</Link>
+                  <span className="rounded-full border border-[var(--card-border)] px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:text-slate-300">
+                    {edition.status.replace(/_/g, " ")}
+                  </span>
+                </div>
+                <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
+                  {[
+                    edition.startsAt ? formatDate(edition.startsAt) : String(edition.year),
+                    edition.location,
+                    edition.volume ? `Proceedings Vol. ${edition.volume}` : null,
+                  ].filter(Boolean).join(" · ")}
+                </p>
               </li>
             ))}
           </ul>
@@ -298,7 +309,7 @@ export async function VenueArchivePage({
   const editions = editionPage.items;
 
   return (
-    <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-10">
+    <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-10">
       <VenueMasthead
         venue={result.venue}
         preview={result.preview}

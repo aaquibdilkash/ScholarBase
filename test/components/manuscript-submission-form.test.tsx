@@ -140,10 +140,10 @@ describe("ManuscriptSubmissionForm direct submission", () => {
       container
         .querySelector("form")!
         .dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
-      await new Promise((resolve) => setTimeout(resolve, 20));
     });
-
-    expect(submitDirect).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => {
+      expect(submitDirect).toHaveBeenCalledTimes(1);
+    });
     const formData = submitDirect.mock.calls[0][1] as FormData;
     expect(formData.get("venueSlug")).toBe("second26");
     expect(formData.get("editionId")).toBe("edition-1");
@@ -202,5 +202,39 @@ describe("ManuscriptSubmissionForm direct submission", () => {
     expect(dropzone().textContent).toContain("Choose a different PDF");
     expect(dropzone().textContent).not.toContain("Drop your PDF here");
     expect(dropzone().className).toContain("border-solid");
+  });
+
+  it("places Back between Cancel and Continue and blocks Enter from auto-submitting early", async () => {
+    await act(async () => {
+      root.render(
+        <ManuscriptSubmissionForm
+          kind="direct"
+          venueSlug="second26"
+          venueName="second26"
+          venueType="CONFERENCE"
+          editions={[{ id: "edition-1", label: "2026", slug: "2026", volume: null }]}
+          defaultAuthor={{ name: "Ada Author", email: "ada@example.com", orcid: null }}
+          initialCorrespondingAuthor={null}
+        />,
+      );
+    });
+
+    await act(async () => {
+      setValue(container.querySelector<HTMLSelectElement>("#submission-edition")!, "edition-1");
+      const titleInput = container.querySelector<HTMLInputElement>("#manuscript-title")!;
+      setValue(titleInput, "A paper");
+      setValue(container.querySelector<HTMLTextAreaElement>("#manuscript-abstract")!, "An abstract");
+      titleInput.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    });
+    expect(submitDirect).not.toHaveBeenCalled();
+
+    await act(async () => {
+      button(container, "Continue")!.click();
+    });
+
+    const footerButtons = [...container.querySelectorAll("form > div:last-child a, form > div:last-child button")].map(
+      (element) => element.textContent?.trim(),
+    );
+    expect(footerButtons).toEqual(["Cancel", "Back", "Continue"]);
   });
 });

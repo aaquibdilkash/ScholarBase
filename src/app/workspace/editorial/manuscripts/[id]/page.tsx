@@ -9,12 +9,17 @@ import { buildNoindexMetadata } from "@/lib/seo";
 import { formatDate } from "@/utils/date";
 import { formatFileSize } from "@/lib/format";
 import { buildAuthorList } from "@/lib/publishing/citations";
-import { getManuscriptPermissions } from "@/lib/publishing/access";
+import {
+  canReadManuscriptFile,
+  canViewManuscriptAuthors,
+  getManuscriptPermissions,
+} from "@/lib/publishing/access";
 import {
   EDITORIAL_ROLE_LABELS,
   MANUSCRIPT_EVENT_LABELS,
   MANUSCRIPT_STATUS_LABELS,
   REVIEW_DECISION_LABELS,
+  REVIEW_MODEL_LABELS,
 } from "@/lib/publishing/labels";
 import { reviewReportBody } from "@/lib/publishing/review-reports";
 import { findReviewerCandidates } from "@/lib/publishing/reviewer-suggestions";
@@ -28,6 +33,7 @@ import { ManuscriptStatusBadge } from "@/components/workspace/ManuscriptStatusBa
 import { AssignReviewerPanel } from "@/components/workspace/AssignReviewerPanel";
 import { ReviewReportForm } from "@/components/workspace/ReviewReportForm";
 import { ReviewConflictForm } from "@/components/workspace/ReviewConflictForm";
+import { ReviewInvitationCard } from "@/components/workspace/ReviewInvitationCard";
 import { EditorialRecusalForm } from "@/components/workspace/EditorialRecusalForm";
 import { DecisionPanel } from "@/components/workspace/DecisionPanel";
 import { DoiPanel } from "@/components/workspace/DoiPanel";
@@ -87,7 +93,15 @@ export default async function EditorialManuscriptPage({
       publishedAt: true,
       doi: true,
       doiStatus: true,
-      venue: { select: { name: true, slug: true, type: true, isPublished: true } },
+      venue: {
+        select: {
+          name: true,
+          slug: true,
+          type: true,
+          isPublished: true,
+          reviewModel: true,
+        },
+      },
       author: { select: { name: true, email: true, orcidUrl: true } },
       files: {
         orderBy: [{ round: "desc" }, { createdAt: "desc" }],
@@ -109,11 +123,14 @@ export default async function EditorialManuscriptPage({
           decision: true,
           inlineComments: true,
           isCompleted: true,
+          invitationStatus: true,
+          respondedAt: true,
+          declineReason: true,
           conflictDeclaredAt: true,
           conflictReason: true,
           assignedAt: true,
           completedAt: true,
-          reviewer: { select: { id: true, name: true, handle: true } },
+          reviewer: { select: { id: true, name: true, handle: true, email: true } },
         },
       },
       events: {
@@ -143,10 +160,17 @@ export default async function EditorialManuscriptPage({
   const permissions = await getManuscriptPermissions(user.id, manuscript);
   if (!permissions.isEditor && !permissions.isReviewer) notFound();
 
-  const authors = buildAuthorList(
-    { name: manuscript.author.name, orcidUrl: manuscript.author.orcidUrl },
-    manuscript.coAuthors,
+  const showAuthors = canViewManuscriptAuthors(
+    manuscript.venue.reviewModel,
+    permissions,
   );
+  const showFiles = canReadManuscriptFile(permissions);
+  const authors = showAuthors
+    ? buildAuthorList(
+        { name: manuscript.author.name, orcidUrl: manuscript.author.orcidUrl },
+        manuscript.coAuthors,
+      )
+    : [];
   const keywords = (manuscript.keywords ?? "")
     .split(",")
     .map((keyword) => keyword.trim())
@@ -191,7 +215,13 @@ export default async function EditorialManuscriptPage({
       ? await findReviewerCandidates({
           keywords,
           authorId: manuscript.authorId,
-          excludeIds: manuscript.reviews.map((review) => review.reviewer.id),
+          excludeIds: manuscript.reviews
+            .filter(
+              (review) =>
+                review.round === manuscript.round ||
+                Boolean(review.conflictDeclaredAt),
+            )
+            .map((review) => review.reviewer.id),
         })
       : [];
 
@@ -222,7 +252,9 @@ export default async function EditorialManuscriptPage({
         </div>
         <h1 className="sb-heading mt-2 text-2xl break-words">{manuscript.title}</h1>
         <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-          {manuscript.author.name ?? manuscript.author.email}
+          {showAuthors
+            ? manuscript.author.name ?? manuscript.author.email
+            : `Anonymous submission (${REVIEW_MODEL_LABELS[manuscript.venue.reviewModel]})`}
           {` · submitted ${formatDate(manuscript.createdAt)}`}
           {` · ${manuscript.round === 0 ? "initial submission" : `revision round ${manuscript.round}`}`}
           {` · ${completedReports} completed ${completedReports === 1 ? "report" : "reports"}`}
@@ -265,7 +297,34 @@ export default async function EditorialManuscriptPage({
             </section>
           ) : null}
 
-          {canReport && permissions.isReviewer && !ownTask?.conflictDeclaredAt ? (
+          {canReport &&
+          permissions.isReviewer &&
+          !ownTask?.conflictDeclaredAt &&
+          ownTask?.invitationStatus === "DECLINED" ? (
+            <section aria-labelledby="declined-heading" className="sb-card">
+              <h2 id="declined-heading" className="text-base font-semibold text-slate-950 dark:text-slate-50">
+                Review invitation declined
+              </h2>
+              <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
+                You declined this review request. The editorial desk has been notified and the manuscript files remain hidden.
+              </p>
+            </section>
+          ) : null}
+
+          {canReport &&
+          permissions.isReviewer &&
+          !ownTask?.conflictDeclaredAt &&
+          ownTask?.invitationStatus === "INVITED" ? (
+            <ReviewInvitationCard
+              manuscriptId={manuscript.id}
+              reviewModel={manuscript.venue.reviewModel}
+            />
+          ) : null}
+
+          {canReport &&
+          permissions.isReviewer &&
+          !ownTask?.conflictDeclaredAt &&
+          ownTask?.invitationStatus === "ACCEPTED" ? (
             <section aria-labelledby="report-heading" className="sb-card">
               <h2
                 id="report-heading"
@@ -296,6 +355,7 @@ export default async function EditorialManuscriptPage({
             </section>
           ) : null}
 
+          {showAuthors ? (
           <section aria-labelledby="authors-heading" className="sb-card">
             <h2
               id="authors-heading"
@@ -333,6 +393,21 @@ export default async function EditorialManuscriptPage({
               ))}
             </ol>
           </section>
+          ) : (
+            <section aria-labelledby="authors-hidden-heading" className="sb-card">
+              <h2
+                id="authors-hidden-heading"
+                className="text-base font-semibold text-slate-950 dark:text-slate-50"
+              >
+                Authors
+              </h2>
+              <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
+                {manuscript.venue.reviewModel === "DOUBLE_BLIND"
+                  ? "This venue operates double-blind peer review. Author names and affiliations are hidden from reviewers."
+                  : "Author identities are withheld until you accept the review invitation."}
+              </p>
+            </section>
+          )}
 
           <section aria-labelledby="abstract-heading" className="sb-card">
             <h2
@@ -393,13 +468,24 @@ export default async function EditorialManuscriptPage({
             >
               Files
             </h2>
+            {!showFiles ? (
+              <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
+                {ownTask?.conflictDeclaredAt
+                  ? "File access is disabled because you declared a conflict on this submission."
+                  : ownTask?.invitationStatus === "DECLINED"
+                    ? "File access is disabled because you declined this review invitation."
+                    : "Accept the review invitation above to access the manuscript PDF."}
+              </p>
+            ) : (
             <ul className="mt-3 space-y-3">
               {manuscript.files.length === 0 ? (
                 <li className="text-sm text-slate-500 dark:text-slate-400">
                   No file was uploaded.
                 </li>
               ) : null}
-              {manuscript.files.map((file) => (
+              {manuscript.files
+                .filter((file) => permissions.isEditor || file.kind === "MANUSCRIPT")
+                .map((file) => (
                 <li
                   className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--card-border)] p-3"
                   key={file.id}
@@ -418,14 +504,17 @@ export default async function EditorialManuscriptPage({
                   </div>
                   <a
                     className="sb-button-soft inline-flex items-center gap-1.5 text-xs"
-                    href={`/api/manuscripts/${manuscript.id}/file`}
+                    href={`/api/manuscripts/${manuscript.id}/file?fileId=${file.id}`}
+                    rel="noopener noreferrer"
+                    target="_blank"
                   >
                     <FileText className="h-3.5 w-3.5" aria-hidden="true" />
-                    Download PDF
+                    {file.kind === "PRODUCTION_SOURCE" ? "Open file" : "Open PDF"}
                   </a>
                 </li>
               ))}
             </ul>
+            )}
           </section>
 
           {permissions.isEditor ? (
@@ -448,21 +537,38 @@ export default async function EditorialManuscriptPage({
                       <li className="py-3 first:pt-0 last:pb-0" key={review.id}>
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <p className="text-sm font-medium text-slate-900 dark:text-slate-100">
-                            {review.reviewer.name ??
-                              review.reviewer.handle ??
-                              "Reviewer"}
+                            {review.reviewer.name ?? review.reviewer.email}
+                            {review.reviewer.handle ? (
+                              <span className="ml-1.5 text-xs font-normal text-slate-500 dark:text-slate-400">
+                                @{review.reviewer.handle}
+                              </span>
+                            ) : null}
+                            {review.reviewer.name ? (
+                              <span className="ml-1.5 text-xs font-normal text-slate-500 dark:text-slate-400">
+                                · {review.reviewer.email}
+                              </span>
+                            ) : null}
                           </p>
                           <span className="text-xs text-slate-500 dark:text-slate-400">
                             {review.conflictDeclaredAt
                               ? `Recused ${formatDate(review.conflictDeclaredAt)}`
-                              : review.isCompleted
-                              ? `Reported ${review.completedAt ? formatDate(review.completedAt) : ""}`
-                              : `Invited ${formatDate(review.assignedAt)} · awaiting report`}
+                              : review.invitationStatus === "DECLINED"
+                                ? `Declined ${review.respondedAt ? formatDate(review.respondedAt) : ""}`
+                                : review.isCompleted
+                                  ? `Reported ${review.completedAt ? formatDate(review.completedAt) : ""}`
+                                  : review.invitationStatus === "ACCEPTED"
+                                    ? `Accepted ${review.respondedAt ? formatDate(review.respondedAt) : ""} · awaiting report`
+                                    : `Invited ${formatDate(review.assignedAt)} · awaiting response`}
                           </span>
                         </div>
                         {review.conflictDeclaredAt ? (
                           <p className="mt-1 text-xs text-amber-700 dark:text-amber-300">
                             Conflict: {review.conflictReason}
+                          </p>
+                        ) : null}
+                        {review.invitationStatus === "DECLINED" && review.declineReason ? (
+                          <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
+                            Declined: {review.declineReason}
                           </p>
                         ) : null}
                         {review.isCompleted && !review.conflictDeclaredAt ? (
@@ -525,7 +631,20 @@ export default async function EditorialManuscriptPage({
               Timeline
             </h2>
             <ol className="mt-4 space-y-4">
-              {manuscript.events.map((event) => (
+              {manuscript.events
+                .filter(
+                  (event) =>
+                    permissions.isEditor ||
+                    ![
+                      "REVIEW_ASSIGNED",
+                      "REVIEW_INVITATION_ACCEPTED",
+                      "REVIEW_INVITATION_DECLINED",
+                      "REVIEW_SUBMITTED",
+                      "REVIEW_RECUSAL_DECLARED",
+                      "EDITORIAL_RECUSAL_DECLARED",
+                    ].includes(event.type),
+                )
+                .map((event) => (
                 <li className="flex gap-3" key={event.id}>
                   <span
                     aria-hidden="true"

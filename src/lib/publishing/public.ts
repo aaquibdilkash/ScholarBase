@@ -2,7 +2,7 @@ import "server-only";
 
 import { cache } from "react";
 
-import type { Prisma } from "@prisma/client";
+import type { Prisma, ReviewModel } from "@prisma/client";
 
 import prisma from "@/lib/db";
 import { getCurrentUser, isUserAdmin } from "@/lib/auth";
@@ -41,6 +41,12 @@ const VENUE_SELECT = {
   type: true,
   coverImageUrl: true,
   publisherName: true,
+  publisherLocation: true,
+  country: true,
+  language: true,
+  subjectArea: true,
+  medium: true,
+  startYear: true,
   issn: true,
   eissn: true,
   frequency: true,
@@ -55,6 +61,7 @@ const VENUE_SELECT = {
   editorName: true,
   editorAffiliation: true,
   editorOrcid: true,
+  reviewModel: true,
   licenseUrl: true,
   createdAt: true,
   board: {
@@ -63,6 +70,7 @@ const VENUE_SELECT = {
       name: true,
       roleTitle: true,
       affiliation: true,
+      country: true,
       orcid: true,
     },
   },
@@ -75,6 +83,12 @@ export type PublicVenue = {
   type: VenueType;
   coverImageUrl: string | null;
   publisherName: string;
+  publisherLocation: string | null;
+  country: string | null;
+  language: string | null;
+  subjectArea: string | null;
+  medium: string | null;
+  startYear: number | null;
   issn: string | null;
   eissn: string | null;
   frequency: string | null;
@@ -89,12 +103,14 @@ export type PublicVenue = {
   editorName: string | null;
   editorAffiliation: string | null;
   editorOrcid: string | null;
+  reviewModel: ReviewModel;
   licenseUrl: string | null;
   createdAt: Date;
   board: Array<{
     name: string;
     roleTitle: string;
     affiliation: string | null;
+    country: string | null;
     orcid: string | null;
   }>;
 };
@@ -125,6 +141,7 @@ export type ArticleSummary = {
   firstPage: string | null;
   lastPage: string | null;
   pageRange: string | null;
+  submittedAt: Date;
   publishedAt: Date | null;
   authors: CitationAuthor[];
   /** File name of the version of record, when one exists. */
@@ -247,6 +264,7 @@ const ARTICLE_SELECT = {
   issue: true,
   firstPage: true,
   lastPage: true,
+  createdAt: true,
   publishedAt: true,
   coAuthors: true,
   author: { select: { name: true, orcidUrl: true } },
@@ -279,6 +297,7 @@ type ArticleRow = {
   issue: number | null;
   firstPage: string | null;
   lastPage: string | null;
+  createdAt: Date;
   publishedAt: Date | null;
   coAuthors: unknown;
   author: { name: string | null; orcidUrl: string | null };
@@ -305,6 +324,7 @@ function toArticleSummary(row: ArticleRow): ArticleSummary {
     firstPage: row.firstPage,
     lastPage: row.lastPage,
     pageRange: formatPageRange(row.firstPage, row.lastPage),
+    submittedAt: row.createdAt,
     publishedAt: row.publishedAt,
     authors: buildAuthorList(row.author, row.coAuthors),
     fileName: row.files[0]?.fileName ?? null,
@@ -530,33 +550,64 @@ function encodeVenueCursor(venue: { launchedAt: Date | null; name: string; slug:
 export async function getPublishedVenues(
   type: VenueType,
   cursor?: string,
+  searchQuery?: string,
 ): Promise<CursorPage<{
     slug: string;
     name: string;
+    coverImageUrl: string | null;
+    publisherName: string;
+    publisherLocation: string | null;
+    country: string | null;
+    language: string | null;
+    subjectArea: string | null;
+    medium: string | null;
+    startYear: number | null;
     aimsAndScope: string | null;
     issn: string | null;
     eissn: string | null;
     frequency: string | null;
     editorName: string | null;
     launchedAt: Date | null;
+    reviewModel: ReviewModel;
     _count: { manuscripts: number };
   }>> {
-  const where: Prisma.VenueWhereInput = { type, isPublished: true, isDemo: false };
+  const normalizedQuery = searchQuery?.trim();
+  const andFilters: Prisma.VenueWhereInput[] = [];
+  if (normalizedQuery) {
+    andFilters.push({
+      OR: [
+        { name: { contains: normalizedQuery, mode: "insensitive" } },
+        { subjectArea: { contains: normalizedQuery, mode: "insensitive" } },
+        { aimsAndScope: { contains: normalizedQuery, mode: "insensitive" } },
+        { editorName: { contains: normalizedQuery, mode: "insensitive" } },
+        { issn: { contains: normalizedQuery, mode: "insensitive" } },
+        { eissn: { contains: normalizedQuery, mode: "insensitive" } },
+      ],
+    });
+  }
   const after = decodeVenueCursor(cursor);
   if (after) {
     const sameDate = after.launchedAt ? new Date(after.launchedAt) : null;
-    where.OR = sameDate
-      ? [
-          { launchedAt: { lt: sameDate } },
-          { launchedAt: sameDate, name: { gt: after.name } },
-          { launchedAt: sameDate, name: after.name, slug: { gt: after.slug } },
-          { launchedAt: null },
-        ]
-      : [
-          { launchedAt: null, name: { gt: after.name } },
-          { launchedAt: null, name: after.name, slug: { gt: after.slug } },
-        ];
+    andFilters.push({
+      OR: sameDate
+        ? [
+            { launchedAt: { lt: sameDate } },
+            { launchedAt: sameDate, name: { gt: after.name } },
+            { launchedAt: sameDate, name: after.name, slug: { gt: after.slug } },
+            { launchedAt: null },
+          ]
+        : [
+            { launchedAt: null, name: { gt: after.name } },
+            { launchedAt: null, name: after.name, slug: { gt: after.slug } },
+          ],
+    });
   }
+  const where: Prisma.VenueWhereInput = {
+    type,
+    isPublished: true,
+    isDemo: false,
+    ...(andFilters.length > 0 ? { AND: andFilters } : {}),
+  };
 
   const rows = await prisma.venue.findMany({
     where,
@@ -565,12 +616,21 @@ export async function getPublishedVenues(
     select: {
       slug: true,
       name: true,
+      coverImageUrl: true,
+      publisherName: true,
+      publisherLocation: true,
+      country: true,
+      language: true,
+      subjectArea: true,
+      medium: true,
+      startYear: true,
       aimsAndScope: true,
       issn: true,
       eissn: true,
       frequency: true,
       editorName: true,
       launchedAt: true,
+      reviewModel: true,
       // One indexed count per venue for a directory of a handful of rows. The
       // alternative (per-row `_count` on manuscripts) is the same query.
       _count: { select: { manuscripts: { where: { status: "PUBLISHED" } } } },

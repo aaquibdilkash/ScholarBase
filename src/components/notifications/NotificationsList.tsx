@@ -74,13 +74,20 @@ function typeLabel(type: string) {
       return "DOI registered";
     case "manuscript-review-assigned":
       return "Review requested";
+    case "manuscript-review-accepted":
+      return "Review accepted";
+    case "manuscript-review-declined":
+      return "Review declined";
     case "manuscript-review-completed":
       return "Review report";
+    case "manuscript-revision-submitted":
+      return "Revision";
     case "manuscript-decision":
       return "Decision";
     case "manuscript-withdrawn":
       return "Withdrawn";
     case "editorial-role-granted":
+    case "editorial-role-revoked":
       return "Editorial role";
     case "venue-published":
       return "Venue live";

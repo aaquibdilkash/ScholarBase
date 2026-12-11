@@ -18,9 +18,14 @@ const mocks = vi.hoisted(() => ({
   manuscriptFindFirst: vi.fn(),
   userFindUnique: vi.fn(),
   roleUpsert: vi.fn(),
+  roleFindUnique: vi.fn(),
   roleFindFirst: vi.fn(),
   roleFindMany: vi.fn(),
   roleDeleteMany: vi.fn(),
+  notificationDeleteMany: vi.fn(),
+  conferenceEditionFindUnique: vi.fn(),
+  conferenceEditionCreate: vi.fn(),
+  conferenceEditionUpdate: vi.fn(),
   boardDeleteMany: vi.fn(),
   boardCreateMany: vi.fn(),
   transaction: vi.fn(),
@@ -31,6 +36,9 @@ const mocks = vi.hoisted(() => ({
   isUserAdmin: vi.fn(),
   enforceRateLimit: vi.fn(),
   notifyUserById: vi.fn(),
+  sendEditorialRoleGrantedEmail: vi.fn(),
+  sendEditorialRoleRevokedEmail: vi.fn(),
+  promoteContentImages: vi.fn(),
 }));
 
 vi.mock("@/lib/db", () => ({
@@ -50,9 +58,16 @@ vi.mock("@/lib/db", () => ({
     user: { findUnique: mocks.userFindUnique },
     editorialRole: {
       upsert: mocks.roleUpsert,
+      findUnique: mocks.roleFindUnique,
       findFirst: mocks.roleFindFirst,
       findMany: mocks.roleFindMany,
       deleteMany: mocks.roleDeleteMany,
+    },
+    notification: { deleteMany: mocks.notificationDeleteMany },
+    conferenceEdition: {
+      findUnique: mocks.conferenceEditionFindUnique,
+      create: mocks.conferenceEditionCreate,
+      update: mocks.conferenceEditionUpdate,
     },
     $transaction: mocks.transaction,
   },
@@ -70,14 +85,23 @@ vi.mock("@/lib/rate-limit", () => ({
 vi.mock("@/lib/notifications", () => ({
   notifyUserById: mocks.notifyUserById,
 }));
+vi.mock("@/lib/emails/publishing", () => ({
+  sendEditorialRoleGrantedEmail: mocks.sendEditorialRoleGrantedEmail,
+  sendEditorialRoleRevokedEmail: mocks.sendEditorialRoleRevokedEmail,
+}));
+vi.mock("@/lib/content-images", () => ({
+  promoteContentImages: mocks.promoteContentImages,
+}));
 vi.mock("next/cache", () => ({ revalidatePath: mocks.revalidatePath }));
 
 import {
+  createConferenceEditionAction,
   createVenueAction,
   deleteVenueAction,
   grantEditorialRoleAction,
   revokeEditorialRoleAction,
   setVenuePublishedAction,
+  updateConferenceEditionAction,
   type VenueActionResult,
 } from "@/app/actions/publishing";
 
@@ -105,6 +129,7 @@ beforeEach(() => {
   mocks.getActiveUser.mockResolvedValue({ frozen: false, user: { id: "editor-1" } });
   mocks.isUserAdmin.mockResolvedValue(false);
   mocks.enforceRateLimit.mockResolvedValue({ allowed: true });
+  mocks.promoteContentImages.mockResolvedValue({ ok: true, coverUrl: null });
   mocks.roleFindMany.mockResolvedValue([]);
   mocks.transaction.mockImplementation(async (callback: (tx: unknown) => Promise<void>) =>
     callback({
@@ -415,7 +440,15 @@ describe("updateVenueSettingsAction", () => {
         boardName: "Dr A. Editor",
         boardRoleTitle: "Editor-in-Chief",
         boardAffiliation: "Optics Institute",
+        boardCountry: "India",
         boardOrcid: "0000-0000-0000-0000",
+        publisherLocation: "New Delhi, Delhi 110001",
+        country: "India",
+        language: "English",
+        subjectArea: "Optics & Photonics",
+        medium: "Online",
+        startYear: "2026",
+        reviewModel: "SINGLE_BLIND",
       }),
     );
 
@@ -426,6 +459,13 @@ describe("updateVenueSettingsAction", () => {
         where: { id: "venue-1" },
         data: expect.objectContaining({
           name: "Updated Journal of Optics",
+          publisherLocation: "New Delhi, Delhi 110001",
+          country: "India",
+          language: "English",
+          subjectArea: "Optics & Photonics",
+          medium: "Online",
+          startYear: 2026,
+          reviewModel: "SINGLE_BLIND",
           aimsAndScope: "<p>Optics </p>",
           authorGuidelines: "<p>Submit a PDF.</p>",
         }),
@@ -437,6 +477,7 @@ describe("updateVenueSettingsAction", () => {
         name: "Dr A. Editor",
         roleTitle: "Editor-in-Chief",
         affiliation: "Optics Institute",
+        country: "India",
         orcid: "0000-0000-0000-0000",
         venueId: "venue-1",
       }],
@@ -532,11 +573,23 @@ describe("grantEditorialRoleAction", () => {
         targetId: "venue-1",
       }),
     );
+    expect(mocks.sendEditorialRoleGrantedEmail).toHaveBeenCalledWith(
+      expect.objectContaining({
+        to: "editor@institution.ac.in",
+        venueName: "Journal",
+      }),
+    );
   });
 });
 
 describe("revokeEditorialRoleAction", () => {
   it("treats an already-revoked role as a miss, not a crash", async () => {
+    mocks.roleFindUnique.mockResolvedValue({
+      userId: "user-1",
+      venueId: "venue-1",
+      roleTitle: "ASSOC_EDITOR",
+      venue: { name: "Indian Journal of Optics" },
+    });
     mocks.roleDeleteMany.mockResolvedValue({ count: 0 });
 
     const result = await revokeEditorialRoleAction(
@@ -546,10 +599,19 @@ describe("revokeEditorialRoleAction", () => {
 
     expect(result.success).toBe(false);
     expect(result.message).toMatch(/no longer exists/i);
+    expect(mocks.notifyUserById).not.toHaveBeenCalled();
   });
 
-  it("revokes an existing role", async () => {
+  it("revokes an existing role, clears unread grant notices, and notifies the user", async () => {
+    mocks.roleFindUnique.mockResolvedValue({
+      userId: "user-1",
+      venueId: "venue-1",
+      roleTitle: "ASSOC_EDITOR",
+      venue: { name: "Indian Journal of Optics" },
+      user: { name: "Dr Editor", email: "editor@institution.ac.in" },
+    });
     mocks.roleDeleteMany.mockResolvedValue({ count: 1 });
+    mocks.notificationDeleteMany.mockResolvedValue({ count: 1 });
 
     const result = await revokeEditorialRoleAction(
       EMPTY,
@@ -559,6 +621,95 @@ describe("revokeEditorialRoleAction", () => {
     expect(result.success).toBe(true);
     expect(mocks.roleDeleteMany).toHaveBeenCalledWith({
       where: { id: "role-1" },
+    });
+    expect(mocks.notificationDeleteMany).toHaveBeenCalledWith({
+      where: {
+        recipientId: "user-1",
+        type: "editorial-role-granted",
+        targetType: "editorial",
+        targetId: "venue-1",
+        readAt: null,
+      },
+    });
+    expect(mocks.notifyUserById).toHaveBeenCalledWith(
+      expect.objectContaining({
+        recipientId: "user-1",
+        actorId: "admin-1",
+        type: "editorial-role-revoked",
+        targetType: "editorial",
+        targetId: "venue-1",
+      }),
+    );
+    expect(mocks.sendEditorialRoleRevokedEmail).toHaveBeenCalledWith(
+      expect.objectContaining({
+        to: "editor@institution.ac.in",
+        venueName: "Indian Journal of Optics",
+      }),
+    );
+  });
+});
+
+describe("conference edition submission limits", () => {
+  it("stores maxSubmissionsPerAuthor when valid and rejects values outside 1..50", async () => {
+    mocks.getActiveUser.mockResolvedValue({ frozen: false, user: { id: "admin-1" } });
+    mocks.isUserAdmin.mockResolvedValue(true);
+    mocks.venueFindUnique.mockResolvedValue({
+      id: "venue-conf",
+      type: "CONFERENCE",
+      slug: "icai",
+      name: "ICAI",
+    });
+    mocks.promoteContentImages.mockResolvedValue({ ok: true, coverUrl: null });
+
+    const invalid = await createConferenceEditionAction(
+      EMPTY,
+      formWith({
+        venueId: "venue-conf",
+        year: "2027",
+        slug: "2027",
+        label: "ICAI 2027",
+        maxSubmissionsPerAuthor: "0",
+      }),
+    );
+    expect(invalid.success).toBe(false);
+    expect(invalid.message).toMatch(/1 and 50/i);
+
+    const valid = await createConferenceEditionAction(
+      EMPTY,
+      formWith({
+        venueId: "venue-conf",
+        year: "2027",
+        slug: "2027",
+        label: "ICAI 2027",
+        maxSubmissionsPerAuthor: "2",
+      }),
+    );
+    expect(valid.success).toBe(true);
+    expect(mocks.conferenceEditionCreate).toHaveBeenCalledWith({
+      data: expect.objectContaining({ maxSubmissionsPerAuthor: 2 }),
+    });
+
+    mocks.conferenceEditionFindUnique.mockResolvedValue({
+      id: "ed-1",
+      venueId: "venue-conf",
+      status: "CFP_OPEN",
+      volume: 1,
+      coverImageUrl: null,
+      venue: { slug: "icai" },
+    });
+    const updated = await updateConferenceEditionAction(
+      EMPTY,
+      formWith({
+        editionId: "ed-1",
+        status: "CFP_OPEN",
+        isPublished: "true",
+        maxSubmissionsPerAuthor: "",
+      }),
+    );
+    expect(updated.success).toBe(true);
+    expect(mocks.conferenceEditionUpdate).toHaveBeenCalledWith({
+      where: { id: "ed-1" },
+      data: expect.objectContaining({ maxSubmissionsPerAuthor: null }),
     });
   });
 });

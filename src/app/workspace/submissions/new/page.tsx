@@ -103,7 +103,7 @@ export default async function NewSubmissionPage({
         type: true,
         isPublished: true,
         isDemo: true,
-        editions: { where: { isPublished: true, status: { in: ["CFP_OPEN", "REVIEW"] } }, orderBy: [{ year: "desc" }, { slug: "desc" }], select: { id: true, label: true, slug: true, volume: true } },
+        editions: { where: { isPublished: true, status: { in: ["CFP_OPEN", "REVIEW"] } }, orderBy: [{ year: "desc" }, { slug: "desc" }], select: { id: true, label: true, slug: true, volume: true, maxSubmissionsPerAuthor: true } },
       },
     });
 

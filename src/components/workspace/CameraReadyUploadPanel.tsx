@@ -3,14 +3,9 @@
 import { useState } from "react";
 import { Loader2, Upload } from "lucide-react";
 
-import { createManuscriptUploadUrlAction, submitCameraReadyAction } from "@/app/actions/manuscripts";
-import { MANUSCRIPT_BUCKET, MANUSCRIPT_DOCX_MIME, MANUSCRIPT_PDF_MIME, MAX_MANUSCRIPT_BYTES, MAX_MANUSCRIPT_SOURCE_BYTES, isPdfUpload } from "@/lib/publishing/constants";
-import { createClient } from "@/utils/supabase/client";
-
-async function sha256File(file: File): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
-  return Array.from(new Uint8Array(digest)).map((byte) => byte.toString(16).padStart(2, "0")).join("");
-}
+import { submitCameraReadyAction } from "@/app/actions/manuscripts";
+import { uploadSignedManuscriptFile } from "@/lib/publishing/client-upload";
+import { MANUSCRIPT_DOCX_MIME, MAX_MANUSCRIPT_BYTES, MAX_MANUSCRIPT_SOURCE_BYTES, isPdfUpload } from "@/lib/publishing/constants";
 
 export function CameraReadyUploadPanel({ manuscriptId }: { manuscriptId: string }) {
   const [file, setFile] = useState<File | null>(null);
@@ -25,26 +20,22 @@ export function CameraReadyUploadPanel({ manuscriptId }: { manuscriptId: string 
     setBusy(true);
     setMessage("");
     try {
-      const [ticket, sourceTicket] = await Promise.all([createManuscriptUploadUrlAction(), createManuscriptUploadUrlAction("DOCX")]);
-      if (!ticket.success) return setMessage(ticket.message);
-      if (!sourceTicket.success) return setMessage(sourceTicket.message);
-      const [hash, sourceHash] = await Promise.all([sha256File(file), sha256File(sourceFile)]);
-      const storage = createClient();
-      const body = file.type === MANUSCRIPT_PDF_MIME ? file : new Blob([file], { type: MANUSCRIPT_PDF_MIME });
-      const uploaded = await storage.storage.from(MANUSCRIPT_BUCKET).uploadToSignedUrl(ticket.data.path, ticket.data.token, body);
-      if (uploaded.error) return setMessage("The PDF upload failed. Please try again.");
-      const sourceUploaded = await storage.storage.from(MANUSCRIPT_BUCKET).uploadToSignedUrl(sourceTicket.data.path, sourceTicket.data.token, sourceFile);
-      if (sourceUploaded.error) return setMessage("The DOCX source upload failed. Please try again.");
+      const [pdfUpload, docxUpload] = await Promise.all([
+        uploadSignedManuscriptFile(file, "PDF"),
+        uploadSignedManuscriptFile(sourceFile, "DOCX"),
+      ]);
+      if (!pdfUpload.ok) return setMessage(pdfUpload.message);
+      if (!docxUpload.ok) return setMessage(docxUpload.message);
       const formData = new FormData();
       formData.set("manuscriptId", manuscriptId);
-      formData.set("filePath", ticket.data.path);
+      formData.set("filePath", pdfUpload.path);
       formData.set("fileName", file.name);
       formData.set("fileSize", String(file.size));
-      formData.set("sha256", hash);
-      formData.set("sourceDocxPath", sourceTicket.data.path);
+      formData.set("sha256", pdfUpload.sha256);
+      formData.set("sourceDocxPath", docxUpload.path);
       formData.set("sourceDocxName", sourceFile.name);
       formData.set("sourceDocxSize", String(sourceFile.size));
-      formData.set("sourceDocxSha256", sourceHash);
+      formData.set("sourceDocxSha256", docxUpload.sha256);
       const result = await submitCameraReadyAction({ success: false, message: "" }, formData);
       setMessage(result.message);
       if (result.success) { setFile(null); setSourceFile(null); }

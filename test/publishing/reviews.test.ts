@@ -27,6 +27,7 @@ const mocks = vi.hoisted(() => ({
   isUserAdmin: vi.fn(),
   enforceRateLimit: vi.fn(),
   notifyUserById: vi.fn(),
+  sendReviewerInvitationEmail: vi.fn(),
   revalidatePath: vi.fn(),
 }));
 
@@ -64,6 +65,9 @@ vi.mock("@/lib/rate-limit", () => ({
 vi.mock("@/lib/notifications", () => ({
   notifyUserById: mocks.notifyUserById,
 }));
+vi.mock("@/lib/emails/publishing", () => ({
+  sendReviewerInvitationEmail: mocks.sendReviewerInvitationEmail,
+}));
 vi.mock("next/cache", () => ({ revalidatePath: mocks.revalidatePath }));
 
 import {
@@ -71,6 +75,7 @@ import {
   declareEditorialRecusalAction,
   declareReviewConflictAction,
   decideManuscriptAction,
+  respondToReviewInvitationAction,
   submitReviewReportAction,
   type ReviewActionResult,
 } from "@/app/actions/reviews";
@@ -126,6 +131,7 @@ describe("assignReviewerAction", () => {
     id: "reviewer-1",
     name: "Dr R. Reader",
     handle: "reader",
+    email: "reader@uni.edu",
     isFrozen: false,
     isDeleted: false,
   };
@@ -225,6 +231,16 @@ describe("assignReviewerAction", () => {
         targetType: "editorialManuscript",
       }),
     );
+    expect(mocks.sendReviewerInvitationEmail).toHaveBeenCalledWith(
+      expect.objectContaining({
+        to: reviewer.email,
+        manuscriptId: MANUSCRIPT.id,
+        manuscriptTitle: MANUSCRIPT.title,
+      }),
+    );
+    const assignedEvent = mocks.eventCreate.mock.calls[0][0].data;
+    expect(assignedEvent.note).not.toContain("@uni.edu");
+    expect(assignedEvent.note).not.toContain("editor@");
   });
 
   it("does not re-open review when the paper is already under review", async () => {
@@ -248,7 +264,12 @@ describe("submitReviewReportAction", () => {
 
   beforeEach(() => {
     mocks.manuscriptFindUnique.mockResolvedValue(REPORTABLE);
-    mocks.taskFindUnique.mockResolvedValue({ id: "task-1", isCompleted: false });
+    mocks.taskFindUnique.mockResolvedValue({
+      id: "task-1",
+      isCompleted: false,
+      conflictDeclaredAt: null,
+      invitationStatus: "ACCEPTED",
+    });
     mocks.taskUpdate.mockResolvedValue({});
     mocks.roleFindMany.mockResolvedValue([]);
   });
@@ -328,6 +349,29 @@ describe("submitReviewReportAction", () => {
     expect(event.type).toBe("REVIEW_SUBMITTED");
     expect(event.actorId).toBeUndefined();
     expect(event.note).not.toMatch(/editor-1/);
+  });
+
+  it("refuses a report until the reviewer accepts the invitation", async () => {
+    mocks.taskFindUnique.mockResolvedValue({
+      id: "task-1",
+      isCompleted: false,
+      conflictDeclaredAt: null,
+      invitationStatus: "INVITED",
+    });
+
+    const result = await submitReviewReportAction(
+      EMPTY,
+      formWith({
+        manuscriptId: REPORTABLE.id,
+        score: "8",
+        decision: "ACCEPT",
+        comments: "A careful and complete piece of work that I recommend.",
+      }),
+    );
+
+    expect(result.success).toBe(false);
+    expect(result.message).toMatch(/accept the review invitation/i);
+    expect(mocks.taskUpdate).not.toHaveBeenCalled();
   });
 
   it("refuses a reviewer who has recused", async () => {
@@ -540,6 +584,90 @@ describe("decideManuscriptAction", () => {
     );
 
     expect(result.message).toMatch(/another session/i);
+  });
+});
+
+describe("respondToReviewInvitationAction", () => {
+  const REPORTABLE = { ...MANUSCRIPT, status: "UNDER_REVIEW" as const };
+
+  beforeEach(() => {
+    mocks.getActiveUser.mockResolvedValue({
+      frozen: false,
+      user: { id: "reviewer-1", email: "reader@uni.edu" },
+    });
+    mocks.manuscriptFindUnique.mockResolvedValue(REPORTABLE);
+    mocks.roleFindMany.mockResolvedValue([{ userId: "editor-1" }]);
+  });
+
+  it("records acceptance, writes an anonymous event, and notifies the desk", async () => {
+    mocks.taskFindUnique.mockResolvedValue({
+      id: "task-1",
+      isCompleted: false,
+      conflictDeclaredAt: null,
+      invitationStatus: "INVITED",
+    });
+
+    const result = await respondToReviewInvitationAction(
+      EMPTY,
+      formWith({ manuscriptId: REPORTABLE.id, decision: "ACCEPT" }),
+    );
+
+    expect(result.success).toBe(true);
+    expect(mocks.taskUpdate).toHaveBeenCalledWith({
+      where: { id: "task-1" },
+      data: expect.objectContaining({ invitationStatus: "ACCEPTED" }),
+    });
+    expect(mocks.eventCreate).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        manuscriptId: REPORTABLE.id,
+        type: "REVIEW_INVITATION_ACCEPTED",
+      }),
+    });
+    expect(mocks.notifyUserById).toHaveBeenCalledWith(
+      expect.objectContaining({
+        recipientId: "editor-1",
+        type: "manuscript-review-accepted",
+      }),
+    );
+  });
+
+  it("records decline with reason and removes the assignment from pending queue", async () => {
+    mocks.taskFindUnique.mockResolvedValue({
+      id: "task-1",
+      isCompleted: false,
+      conflictDeclaredAt: null,
+      invitationStatus: "INVITED",
+    });
+
+    const result = await respondToReviewInvitationAction(
+      EMPTY,
+      formWith({
+        manuscriptId: REPORTABLE.id,
+        decision: "DECLINE",
+        reason: "Out of field",
+      }),
+    );
+
+    expect(result.success).toBe(true);
+    expect(mocks.taskUpdate).toHaveBeenCalledWith({
+      where: { id: "task-1" },
+      data: expect.objectContaining({
+        invitationStatus: "DECLINED",
+        declineReason: "Out of field",
+      }),
+    });
+    expect(mocks.eventCreate).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        manuscriptId: REPORTABLE.id,
+        type: "REVIEW_INVITATION_DECLINED",
+      }),
+    });
+    expect(mocks.notifyUserById).toHaveBeenCalledWith(
+      expect.objectContaining({
+        recipientId: "editor-1",
+        type: "manuscript-review-declined",
+      }),
+    );
   });
 });
 

@@ -1,6 +1,10 @@
 import prisma from "@/lib/db";
 import { isUserAdmin } from "@/lib/auth";
-import type { EditorialRoleTitle } from "@prisma/client";
+import type {
+  EditorialRoleTitle,
+  ReviewInvitationStatus,
+  ReviewModel,
+} from "@prisma/client";
 
 /**
  * Who may see one manuscript and what they may do with it.
@@ -18,6 +22,8 @@ export type ManuscriptPermissions = {
   /** The viewer's open review task for the current round, if any. */
   reviewTaskId: string | null;
   reviewCompleted: boolean;
+  reviewConflicted: boolean;
+  reviewInvitationStatus: ReviewInvitationStatus | null;
 };
 
 export async function getManuscriptPermissions(
@@ -43,7 +49,12 @@ export async function getManuscriptPermissions(
           round: manuscript.round,
         },
       },
-      select: { id: true, isCompleted: true },
+      select: {
+        id: true,
+        isCompleted: true,
+        conflictDeclaredAt: true,
+        invitationStatus: true,
+      },
     }),
   ]);
 
@@ -55,12 +66,40 @@ export async function getManuscriptPermissions(
     roles: roles.map((role) => role.roleTitle),
     reviewTaskId: task?.id ?? null,
     reviewCompleted: task?.isCompleted ?? false,
+    reviewConflicted: Boolean(task?.conflictDeclaredAt),
+    reviewInvitationStatus: task?.invitationStatus ?? null,
   };
 }
 
-/** Anyone who may read the private PDF: the author, a reviewer, or the desk. */
+/**
+ * Anyone who may read the private PDF: the author, an accepted non-conflicted
+ * reviewer for the current round, or the editorial desk.
+ */
 export function canReadManuscriptFile(
   permissions: ManuscriptPermissions,
 ): boolean {
-  return permissions.isAuthor || permissions.isReviewer || permissions.isEditor;
+  return (
+    permissions.isAuthor ||
+    permissions.isEditor ||
+    (permissions.isReviewer &&
+      !permissions.reviewConflicted &&
+      permissions.reviewInvitationStatus === "ACCEPTED")
+  );
+}
+
+/**
+ * Whether author identities (names, affiliations, ORCID) may be displayed.
+ *
+ * Double-blind hides author metadata from all reviewers regardless of stage;
+ * single-blind and open review keep authors hidden until the reviewer accepts
+ * confidentiality by accepting the invitation.
+ */
+export function canViewManuscriptAuthors(
+  reviewModel: ReviewModel,
+  permissions: ManuscriptPermissions,
+): boolean {
+  if (permissions.isEditor || permissions.isAuthor) return true;
+  if (!permissions.isReviewer || permissions.reviewConflicted) return false;
+  if (reviewModel === "DOUBLE_BLIND") return false;
+  return permissions.reviewInvitationStatus === "ACCEPTED";
 }

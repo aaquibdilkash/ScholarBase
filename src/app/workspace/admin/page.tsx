@@ -56,7 +56,7 @@ export default async function WorkspaceAdminPage() {
         id: true,
         roleTitle: true,
         venueId: true,
-        user: { select: { name: true, email: true } },
+        user: { select: { name: true, handle: true, email: true } },
       },
     }),
   ]);
@@ -84,6 +84,7 @@ export default async function WorkspaceAdminPage() {
       id: role.id,
       roleTitle: role.roleTitle,
       userName: role.user.name,
+      userHandle: role.user.handle,
       userEmail: role.user.email,
     });
     rolesByVenue.set(role.venueId, list);

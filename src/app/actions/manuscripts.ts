@@ -14,6 +14,7 @@ import {
 import { canTransition, canAuthorWithdraw } from "@/lib/publishing/transitions";
 import { isValidIsbn13, normalizeIsbn } from "@/lib/publishing/identifiers";
 import {
+  MAX_DECISION_NOTE,
   MAX_MANUSCRIPT_ABSTRACT,
   MAX_MANUSCRIPT_BYTES,
   MAX_MANUSCRIPT_DECLARATION,
@@ -346,6 +347,133 @@ export async function submitCameraReadyAction(
   return { success: true, message: "Production package uploaded for editorial review." };
 }
 
+class RevisionConflict extends Error {}
+
+/**
+ * Author submits a revised manuscript PDF after `REVISION_REQUIRED`.
+ *
+ * Advances `round`, attaches the new PDF under the new round number so prior
+ * submissions stay intact, returns the status to `UNDER_REVIEW`, and alerts the
+ * editorial desk.
+ */
+export async function submitRevisionAction(
+  _previous: ManuscriptActionResult,
+  formData: FormData,
+): Promise<ManuscriptActionResult> {
+  const auth = await getActiveUser("Log in to submit a revision.");
+  if (auth.frozen) return fail(auth.message);
+
+  const limit = await enforceRateLimit({
+    namespace: "manuscript:revision",
+    key: auth.user.id,
+    limit: 10,
+    window: "1 h",
+  });
+  if (!limit.allowed) return { success: false, message: limit.error };
+
+  const manuscriptId = readFormValue(formData, "manuscriptId");
+  if (!manuscriptId) return fail("Select a submission to revise.");
+
+  const responseNote = readFormValue(formData, "responseNote").trim();
+  if (responseNote.length > MAX_DECISION_NOTE) {
+    return fail(`Keep the summary of changes under ${MAX_DECISION_NOTE} characters.`);
+  }
+
+  const manuscript = await prisma.manuscript.findUnique({
+    where: { id: manuscriptId },
+    select: {
+      id: true,
+      title: true,
+      authorId: true,
+      status: true,
+      round: true,
+      venueId: true,
+      venue: { select: { name: true } },
+    },
+  });
+  if (!manuscript || manuscript.authorId !== auth.user.id) {
+    return fail("That submission is not available.");
+  }
+  if (manuscript.status !== "REVISION_REQUIRED") {
+    return fail("A revision can only be submitted when the editor requests revisions.");
+  }
+
+  const filePath = readFormValue(formData, "filePath");
+  const fileName = safeManuscriptFileName(readFormValue(formData, "fileName"));
+  const declaredBytes = Number(readFormValue(formData, "fileSize"));
+  const sha256 = readFormValue(formData, "sha256");
+
+  const check = await verifySubmissionUpload(auth.user.id, {
+    filePath,
+    sha256,
+    declaredBytes,
+  });
+  if (!check.ok) return fail(check.message);
+
+  const nextRound = manuscript.round + 1;
+  try {
+    await prisma.$transaction(async (tx) => {
+      const updated = await tx.manuscript.updateMany({
+        where: { id: manuscript.id, status: "REVISION_REQUIRED" },
+        data: { status: "UNDER_REVIEW", round: nextRound },
+      });
+      if (updated.count === 0) throw new RevisionConflict();
+
+      await tx.manuscriptFile.create({
+        data: {
+          manuscriptId: manuscript.id,
+          round: nextRound,
+          kind: "MANUSCRIPT",
+          filePath,
+          fileName,
+          mimeType: MANUSCRIPT_PDF_MIME,
+          sizeBytes: check.sizeBytes,
+          sha256: check.sha256,
+        },
+      });
+
+      await tx.manuscriptEvent.create({
+        data: {
+          manuscriptId: manuscript.id,
+          type: "REVISION_UPLOADED",
+          actorId: auth.user.id,
+          fromStatus: "REVISION_REQUIRED",
+          toStatus: "UNDER_REVIEW",
+          note: responseNote
+            ? `Revision round ${nextRound} submitted. Summary of changes: ${responseNote}`
+            : `Revision round ${nextRound} submitted.`,
+        },
+      });
+    });
+  } catch (error) {
+    if (error instanceof RevisionConflict) {
+      return fail("This submission changed in another session. Reload and retry.");
+    }
+    throw error;
+  }
+
+  await notifyDeskOfSubmission({
+    venueId: manuscript.venueId,
+    actorId: auth.user.id,
+    manuscriptId: manuscript.id,
+    title: `Revision submitted: ${manuscript.title}`,
+    body: `Round ${nextRound} revision uploaded for ${manuscript.venue.name}.`,
+    type: "manuscript-revision-submitted",
+    targetType: "editorialManuscript",
+  });
+
+  revalidatePath("/workspace/submissions");
+  revalidatePath(`/workspace/submissions/${manuscript.id}`);
+  revalidatePath("/workspace/editorial");
+  revalidatePath("/workspace/editorial/board");
+  revalidatePath(`/workspace/editorial/manuscripts/${manuscript.id}`);
+
+  return {
+    success: true,
+    message: `Revision round ${nextRound} submitted to ${manuscript.venue.name}.`,
+  };
+}
+
 function safeManuscriptFileName(name: string): string {
   const base = name.split(/[\\/]/).pop() ?? "";
   const cleaned = base.replace(/[\u0000-\u001f\u007f]/g, "").trim();
@@ -458,29 +586,15 @@ export async function createManuscriptSubmissionAction(
   // wrote the invitation: that editor may sit on the conference, not the
   // journal. One notification per recipient — the inviter gets the acceptance
   // wording, and is not sent a second "new submission" row.
-  const desk = await prisma.editorialRole.findMany({
-    where: {
-      venueId: invitation.targetVenue.id,
-      roleTitle: { in: ["EDITOR_IN_CHIEF", "TRACK_CHAIR"] },
-    },
-    select: { userId: true },
-  });
-  const deskRecipients = new Set(desk.map((editor) => editor.userId));
-
   await Promise.all([
-    ...[...deskRecipients]
-      .filter((recipientId) => recipientId !== invitation.invitedById)
-      .map((recipientId) =>
-        notifyUserById({
-          recipientId,
-          actorId: auth.user.id,
-          type: "manuscript-submitted",
-          targetType: "editorial",
-          targetId: createdId,
-          title: `New submission at ${invitation.targetVenue.name}`,
-          body: `${input.title} — an extended conference paper was submitted.`,
-        }),
-      ),
+    notifyDeskOfSubmission({
+      venueId: invitation.targetVenue.id,
+      actorId: auth.user.id,
+      manuscriptId: createdId,
+      title: `New submission at ${invitation.targetVenue.name}`,
+      body: `${input.title} — an extended conference paper was submitted.`,
+      excludeUserId: invitation.invitedById,
+    }),
     invitation.invitedById
       ? notifyUserById({
           recipientId: invitation.invitedById,
@@ -591,7 +705,7 @@ type VerifiedUpload =
  */
 async function verifySubmissionUpload(
   userId: string,
-  input: SubmissionInput,
+  input: Pick<SubmissionInput, "filePath" | "sha256" | "declaredBytes">,
 ): Promise<VerifiedUpload> {
   if (!input.filePath || !input.sha256) {
     return { ok: false, message: "Upload the manuscript PDF before submitting." };
@@ -623,6 +737,41 @@ async function verifySubmissionUpload(
   }
 
   return { ok: true, sizeBytes: check.sizeBytes, sha256: check.sha256 };
+}
+
+async function notifyDeskOfSubmission(params: {
+  venueId: string;
+  actorId: string;
+  manuscriptId: string;
+  title: string;
+  body: string;
+  excludeUserId?: string | null;
+  type?: string;
+  targetType?: string;
+}) {
+  const editors = await prisma.editorialRole.findMany({
+    where: {
+      venueId: params.venueId,
+      roleTitle: { in: ["EDITOR_IN_CHIEF", "TRACK_CHAIR", "ASSOC_EDITOR"] },
+    },
+    select: { userId: true },
+  });
+  const recipientIds = [...new Set(editors.map((editor) => editor.userId))].filter(
+    (recipientId) => recipientId !== params.excludeUserId,
+  );
+  await Promise.all(
+    recipientIds.map((recipientId) =>
+      notifyUserById({
+        recipientId,
+        actorId: params.actorId,
+        type: params.type ?? "manuscript-submitted",
+        targetType: params.targetType ?? "editorial",
+        targetId: params.manuscriptId,
+        title: params.title,
+        body: params.body,
+      }),
+    ),
+  );
 }
 
 function authorsForStore(
@@ -683,14 +832,33 @@ export async function createDirectSubmissionAction(
   }
 
   const editionId = readFormValue(formData, "editionId");
-  let edition: { id: string; label: string } | null = null;
+  let edition: {
+    id: string;
+    label: string;
+    maxSubmissionsPerAuthor: number | null;
+  } | null = null;
   if (venue.type === "CONFERENCE") {
     if (!editionId) return submitFail("Choose the conference edition receiving this paper.");
     edition = await prisma.conferenceEdition.findFirst({
       where: { id: editionId, venueId: venue.id, isPublished: true, status: { in: ["CFP_OPEN", "REVIEW"] } },
-      select: { id: true, label: true },
+      select: { id: true, label: true, maxSubmissionsPerAuthor: true },
     });
     if (!edition) return submitFail("That conference edition is not accepting submissions.");
+    if (edition.maxSubmissionsPerAuthor !== null) {
+      const existingCount = await prisma.manuscript.count({
+        where: {
+          editionId: edition.id,
+          authorId: auth.user.id,
+          status: { not: "WITHDRAWN" },
+        },
+      });
+      if (existingCount >= edition.maxSubmissionsPerAuthor) {
+        const cap = edition.maxSubmissionsPerAuthor;
+        return submitFail(
+          `${edition.label} limits each author to ${cap} active submission${cap === 1 ? "" : "s"}.`,
+        );
+      }
+    }
   }
 
   const input = readSubmissionInput(formData);
@@ -752,26 +920,13 @@ export async function createDirectSubmissionAction(
   // Tell the venue's desk. `notifyUserById` queues delivery and swallows its
   // own failures, so a notification outage never turns an accepted submission
   // into an error the author would retry.
-  const editors = await prisma.editorialRole.findMany({
-    where: {
-      venueId: venue.id,
-      roleTitle: { in: ["EDITOR_IN_CHIEF", "TRACK_CHAIR"] },
-    },
-    select: { userId: true },
+  await notifyDeskOfSubmission({
+    venueId: venue.id,
+    actorId: auth.user.id,
+    manuscriptId: created.id,
+    title: `New submission at ${venue.name}`,
+    body: `${input.title} was submitted.`,
   });
-  await Promise.all(
-    [...new Set(editors.map((editor) => editor.userId))].map((recipientId) =>
-      notifyUserById({
-        recipientId,
-        actorId: auth.user.id,
-        type: "manuscript-submitted",
-        targetType: "editorial",
-        targetId: created.id,
-        title: `New submission at ${venue.name}`,
-        body: `${input.title} was submitted.`,
-      }),
-    ),
-  );
 
   revalidatePath("/workspace/submissions");
   revalidatePath("/workspace/editorial");

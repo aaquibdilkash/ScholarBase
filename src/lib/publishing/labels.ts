@@ -3,6 +3,7 @@ import type {
   ManuscriptEventType,
   ManuscriptStatus,
   ReviewDecision,
+  ReviewModel,
 } from "@prisma/client";
 
 /**
@@ -60,6 +61,18 @@ export const REVIEW_DECISION_LABELS: Record<ReviewDecision, string> = {
   REJECT: "Reject",
 };
 
+export const REVIEW_MODEL_LABELS: Record<ReviewModel, string> = {
+  DOUBLE_BLIND: "Double-blind",
+  SINGLE_BLIND: "Single-blind",
+  OPEN: "Open review",
+};
+
+export const REVIEW_MODEL_DESCRIPTIONS: Record<ReviewModel, string> = {
+  DOUBLE_BLIND: "Authors and reviewers are kept anonymous to one another during review.",
+  SINGLE_BLIND: "Reviewers are anonymous to authors; author identities are shown once a reviewer accepts.",
+  OPEN: "Author identities are visible after acceptance and review reports are transparent to the desk.",
+};
+
 /**
  * Timeline labels for the append-only manuscript event log.
  *
@@ -70,6 +83,8 @@ export const MANUSCRIPT_EVENT_LABELS: Record<ManuscriptEventType, string> = {
   SUBMITTED: "Submitted",
   STATUS_CHANGED: "Status changed",
   REVIEW_ASSIGNED: "Reviewer assigned",
+  REVIEW_INVITATION_ACCEPTED: "Reviewer accepted invitation",
+  REVIEW_INVITATION_DECLINED: "Reviewer declined invitation",
   REVIEW_SUBMITTED: "Review submitted",
   REVISION_UPLOADED: "Revision uploaded",
   REVIEW_RECUSAL_DECLARED: "Reviewer recused",

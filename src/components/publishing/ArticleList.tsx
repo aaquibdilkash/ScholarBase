@@ -67,14 +67,18 @@ export function ArticleList({
                 "Author not listed"}
             </p>
 
-            <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
-              {locator ? <span>{locator}</span> : null}
+            <div className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-xs text-slate-500 dark:text-slate-400">
+              {locator ? (
+                <span className="rounded-md border border-[var(--card-border)] px-2 py-0.5 font-medium text-slate-700 dark:text-slate-300">
+                  {locator}
+                </span>
+              ) : null}
               {article.publishedAt ? (
                 <span>Published {formatDate(article.publishedAt)}</span>
               ) : null}
               {article.doi ? (
                 <a
-                  className="underline hover:text-slate-900 dark:hover:text-slate-100"
+                  className="break-all underline hover:text-slate-900 dark:hover:text-slate-100"
                   href={`https://doi.org/${article.doi}`}
                   rel="noopener noreferrer"
                   target="_blank"
@@ -84,13 +88,15 @@ export function ArticleList({
               ) : null}
               {article.fileName ? (
                 <a
-                  className="font-medium text-blue-700 underline hover:text-blue-800 dark:text-blue-300 dark:hover:text-blue-200"
+                  className="inline-flex items-center rounded-md border border-blue-200 bg-blue-50 px-2 py-0.5 font-semibold text-blue-700 transition hover:bg-blue-100 dark:border-blue-500/30 dark:bg-blue-950/30 dark:text-blue-300 dark:hover:bg-blue-950/50"
                   href={`/api/papers/${article.id}/file`}
+                  rel="noopener noreferrer"
+                  target="_blank"
                 >
                   PDF{size ? ` (${size})` : ""}
                 </a>
               ) : null}
-            </p>
+            </div>
           </li>
         );
       })}

@@ -17,6 +17,7 @@ import {
 import { ManuscriptStatusBadge } from "@/components/workspace/ManuscriptStatusBadge";
 import { WithdrawSubmissionButton } from "@/components/workspace/WithdrawSubmissionButton";
 import { CameraReadyUploadPanel } from "@/components/workspace/CameraReadyUploadPanel";
+import { RevisionUploadPanel } from "@/components/workspace/RevisionUploadPanel";
 
 export const metadata: Metadata = buildNoindexMetadata(
   "Submission - Workspace - ScholarBase",
@@ -29,6 +30,8 @@ const VENUE_TYPE_LABELS = {
 
 const AUTHOR_HIDDEN_EVENT_TYPES = new Set([
   "REVIEW_ASSIGNED",
+  "REVIEW_INVITATION_ACCEPTED",
+  "REVIEW_INVITATION_DECLINED",
   "REVIEW_SUBMITTED",
   "REVIEW_RECUSAL_DECLARED",
   "EDITORIAL_RECUSAL_DECLARED",
@@ -285,27 +288,38 @@ export default async function SubmissionDetailPage({
                       SHA-256 {file.sha256.slice(0, 16)}…
                     </p>
                   </div>
-                  {isPublished ? (
+                  {isPublished && file.kind === "CAMERA_READY" ? (
                     <a
                       href={`/api/papers/${manuscript.id}/file`}
+                      target="_blank"
+                      rel="noopener noreferrer"
                       className="sb-button-soft inline-flex items-center gap-1.5 text-xs"
                     >
                       <FileText className="h-3.5 w-3.5" aria-hidden="true" />
-                      Download PDF
+                      Open PDF
                     </a>
                   ) : (
                     <a
-                      href={`/api/manuscripts/${manuscript.id}/file`}
+                      href={`/api/manuscripts/${manuscript.id}/file?fileId=${file.id}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
                       className="sb-button-soft inline-flex items-center gap-1.5 text-xs"
                     >
                       <Lock className="h-3.5 w-3.5" aria-hidden="true" />
-                      Download PDF
+                      {file.kind === "PRODUCTION_SOURCE" ? "Open file" : "Open PDF"}
                     </a>
                   )}
                 </li>
               ))}
             </ul>
           </section>
+
+          {manuscript.status === "REVISION_REQUIRED" ? (
+            <RevisionUploadPanel
+              manuscriptId={manuscript.id}
+              round={manuscript.round}
+            />
+          ) : null}
 
           {manuscript.status === "ACCEPTED_PROCEDINGS" || manuscript.status === "ACCEPTED_JOURNAL" ? <CameraReadyUploadPanel manuscriptId={manuscript.id} /> : null}
 
@@ -317,7 +331,9 @@ export default async function SubmissionDetailPage({
               Timeline
             </h2>
             <ol className="mt-4 space-y-4">
-              {manuscript.events.map((event) => (
+              {manuscript.events
+                .filter((event) => !AUTHOR_HIDDEN_EVENT_TYPES.has(event.type))
+                .map((event) => (
                 <li key={event.id} className="flex gap-3">
                   <span
                     className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-slate-400"
@@ -331,7 +347,7 @@ export default async function SubmissionDetailPage({
                     </p>
                     <p className="text-xs text-slate-500 dark:text-slate-400">
                       {formatDate(event.createdAt)}
-                      {AUTHOR_HIDDEN_EVENT_TYPES.has(event.type)
+                      {event.type === "STATUS_CHANGED"
                         ? " · Editorial office"
                         : event.actor?.name
                           ? ` · ${event.actor.name}`

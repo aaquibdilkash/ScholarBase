@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
 
 import {
   assignReviewerAction,
@@ -33,6 +33,10 @@ export function AssignReviewerPanel({
 }) {
   const [state, formAction] = useActionState(assignReviewerAction, EMPTY);
   const [email, setEmail] = useState("");
+
+  useEffect(() => {
+    if (state.success) setEmail("");
+  }, [state]);
 
   if (disabledReason) {
     return (

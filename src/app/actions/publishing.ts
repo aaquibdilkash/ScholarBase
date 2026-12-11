@@ -1,11 +1,15 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import type { EditorialRoleTitle } from "@prisma/client";
+import type { EditorialRoleTitle, ReviewModel } from "@prisma/client";
 
 import prisma from "@/lib/db";
 import { getActiveUser, isUserAdmin, requireAdmin } from "@/lib/auth";
 import { notifyUserById } from "@/lib/notifications";
+import {
+  sendEditorialRoleGrantedEmail,
+  sendEditorialRoleRevokedEmail,
+} from "@/lib/emails/publishing";
 import { EDITORIAL_ROLE_LABELS } from "@/lib/publishing/labels";
 import { enforceRateLimit } from "@/lib/rate-limit";
 import { readFormValue } from "@/lib/form";
@@ -19,15 +23,21 @@ import { sanitizeRichHtml } from "@/lib/sanitize";
 import { assertRichTextWithinLimit, readOptionalShortText } from "@/lib/form";
 import {
   MAX_VENUE_BOARD_AFFILIATION,
+  MAX_VENUE_BOARD_COUNTRY,
   MAX_VENUE_BOARD_MEMBERS,
   MAX_VENUE_BOARD_NAME,
   MAX_VENUE_BOARD_ORCID,
   MAX_VENUE_BOARD_ROLE,
   MAX_VENUE_CONTACT_EMAIL,
+  MAX_VENUE_COUNTRY,
   MAX_VENUE_EDITOR_AFFILIATION,
   MAX_VENUE_EDITOR_NAME,
   MAX_VENUE_FREQUENCY,
+  MAX_VENUE_LANGUAGE,
+  MAX_VENUE_PUBLISHER_LOCATION,
   MAX_VENUE_RICH_TEXT,
+  MAX_VENUE_SUBJECT_AREA,
+  VENUE_MEDIUM_OPTIONS,
 } from "@/lib/publishing/constants";
 import {
   isValidEditionSlug,
@@ -98,6 +108,12 @@ export async function createConferenceEditionAction(
   if (readFormValue(formData, "coverImageUrl").trim() && !coverImageUrl) return fail("The edition cover must be a valid HTTPS URL.");
   const timezone = readOptionalTimezone(formData, "timezone");
   if (readFormValue(formData, "timezone").trim() && !timezone) return fail("Enter a valid IANA timezone, such as Asia/Kolkata.");
+  let maxSubmissionsPerAuthor: number | null;
+  try {
+    maxSubmissionsPerAuthor = readOptionalSubmissionCap(formData);
+  } catch (error) {
+    return fail(error instanceof Error ? error.message : "Invalid per-author submission limit.");
+  }
 
   const promoted = await promoteContentImages({
     coverKind: "conference-cover",
@@ -126,6 +142,7 @@ export async function createConferenceEditionAction(
         submissionDeadline: readOptionalIsoDate(formData, "submissionDeadline"),
         notificationAt: readOptionalIsoDate(formData, "notificationAt"),
         cameraReadyAt: readOptionalIsoDate(formData, "cameraReadyAt"),
+        maxSubmissionsPerAuthor,
         proceedingsDoi,
         coverImageUrl: promoted.coverUrl,
         status: "DRAFT",
@@ -184,6 +201,12 @@ export async function updateConferenceEditionAction(
   const startsAt = readOptionalIsoDate(formData, "startsAt");
   const endsAt = readOptionalIsoDate(formData, "endsAt");
   if (startsAt && endsAt && endsAt < startsAt) return fail("The end date cannot be before the start date.");
+  let maxSubmissionsPerAuthor: number | null;
+  try {
+    maxSubmissionsPerAuthor = readOptionalSubmissionCap(formData);
+  } catch (error) {
+    return fail(error instanceof Error ? error.message : "Invalid per-author submission limit.");
+  }
   const promoted = await promoteContentImages({ coverKind: "conference-cover", imageUrl: coverImageUrl, html: "", userId: auth.user.id, storedImageUrl: edition.coverImageUrl });
   if (!promoted.ok) return fail(promoted.error);
   await prisma.conferenceEdition.update({ where: { id: edition.id }, data: {
@@ -193,7 +216,9 @@ export async function updateConferenceEditionAction(
     cfpOpenAt: readOptionalIsoDate(formData, "cfpOpenAt"),
     submissionDeadline: readOptionalIsoDate(formData, "submissionDeadline"),
     notificationAt: readOptionalIsoDate(formData, "notificationAt"),
-    cameraReadyAt: readOptionalIsoDate(formData, "cameraReadyAt"), proceedingsDoi, coverImageUrl: promoted.coverUrl,
+    cameraReadyAt: readOptionalIsoDate(formData, "cameraReadyAt"),
+    maxSubmissionsPerAuthor,
+    proceedingsDoi, coverImageUrl: promoted.coverUrl,
   } });
   revalidatePath("/workspace/editorial/settings");
   revalidatePath(`/sbc/${edition.venue.slug}`);
@@ -632,15 +657,23 @@ export async function grantEditorialRoleAction(
 
   // The new editor should learn about the responsibility without being told
   // out of band. `notifyUserById` skips when an admin grants themselves.
-  await notifyUserById({
-    recipientId: user.id,
-    actorId: admin.id,
-    type: "editorial-role-granted",
-    targetType: "editorial",
-    targetId: venueId,
-    title: `You now edit ${venue.name}`,
-    body: `You were granted the ${EDITORIAL_ROLE_LABELS[roleTitle]} role. The editorial desk and venue settings are in your workspace.`,
-  });
+  await Promise.all([
+    notifyUserById({
+      recipientId: user.id,
+      actorId: admin.id,
+      type: "editorial-role-granted",
+      targetType: "editorial",
+      targetId: venueId,
+      title: `You now edit ${venue.name}`,
+      body: `You were granted the ${EDITORIAL_ROLE_LABELS[roleTitle]} role. The editorial desk and venue settings are in your workspace.`,
+    }),
+    sendEditorialRoleGrantedEmail({
+      to: email,
+      recipientName: user.name,
+      venueName: venue.name,
+      roleLabel: EDITORIAL_ROLE_LABELS[roleTitle],
+    }),
+  ]);
 
   revalidatePath("/workspace/admin");
   return {
@@ -666,12 +699,58 @@ export async function revokeEditorialRoleAction(
   const roleId = readFormValue(formData, "roleId");
   if (!roleId) return fail("That role no longer exists.");
 
+  const existingRole = await prisma.editorialRole.findUnique({
+    where: { id: roleId },
+    select: {
+      userId: true,
+      venueId: true,
+      roleTitle: true,
+      venue: { select: { name: true } },
+      user: { select: { name: true, email: true } },
+    },
+  });
+  if (!existingRole) return fail("That role no longer exists.");
+
   // `deleteMany` instead of `delete`: a stale row (already revoked in another
   // tab) must not throw and mask itself as a server error.
   const { count } = await prisma.editorialRole.deleteMany({ where: { id: roleId } });
   if (count === 0) return fail("That role no longer exists.");
 
+  // Remove unread seat-grant notices for this venue so clicking an old
+  // notification does not send a former editor to an empty desk, and record
+  // the revocation notice instead.
+  await Promise.all([
+    prisma.notification.deleteMany({
+      where: {
+        recipientId: existingRole.userId,
+        type: "editorial-role-granted",
+        targetType: "editorial",
+        targetId: existingRole.venueId,
+        readAt: null,
+      },
+    }),
+    notifyUserById({
+      recipientId: existingRole.userId,
+      actorId: admin.id,
+      type: "editorial-role-revoked",
+      targetType: "editorial",
+      targetId: existingRole.venueId,
+      title: `Editorial role revoked at ${existingRole.venue.name}`,
+      body: `Your ${EDITORIAL_ROLE_LABELS[existingRole.roleTitle]} role at ${existingRole.venue.name} has been revoked.`,
+    }),
+    existingRole.user?.email
+      ? sendEditorialRoleRevokedEmail({
+          to: existingRole.user.email,
+          recipientName: existingRole.user.name,
+          venueName: existingRole.venue.name,
+          roleLabel: EDITORIAL_ROLE_LABELS[existingRole.roleTitle],
+        })
+      : Promise.resolve(),
+  ]);
+
   revalidatePath("/workspace/admin");
+  revalidatePath("/workspace/editorial");
+  revalidatePath("/workspace/editorial/board");
   return { success: true, message: "Editorial role revoked." };
 }
 
@@ -718,6 +797,10 @@ export async function updateVenueSettingsAction(
   let editorAffiliation: string | null;
   let frequency: string | null;
   let contactEmail: string | null;
+  let publisherLocation: string | null;
+  let country: string | null;
+  let language: string | null;
+  let subjectArea: string | null;
   try {
     editorName = readBounded(formData, "editorName", MAX_VENUE_EDITOR_NAME, "Editor name");
     editorAffiliation = readBounded(
@@ -733,8 +816,39 @@ export async function updateVenueSettingsAction(
       MAX_VENUE_CONTACT_EMAIL,
       "Contact email",
     );
+    publisherLocation = readBounded(
+      formData,
+      "publisherLocation",
+      MAX_VENUE_PUBLISHER_LOCATION,
+      "Publisher postal address",
+    );
+    country = readBounded(formData, "country", MAX_VENUE_COUNTRY, "Country of publication");
+    language = readBounded(formData, "language", MAX_VENUE_LANGUAGE, "Publication language");
+    subjectArea = readBounded(formData, "subjectArea", MAX_VENUE_SUBJECT_AREA, "Subject area");
   } catch (error) {
     return fail(error instanceof Error ? error.message : "Invalid venue profile.");
+  }
+  const hasMediumField = formData.has("medium");
+  const mediumRaw = readFormValue(formData, "medium").trim();
+  if (
+    hasMediumField &&
+    mediumRaw &&
+    !VENUE_MEDIUM_OPTIONS.includes(mediumRaw as (typeof VENUE_MEDIUM_OPTIONS)[number])
+  ) {
+    return fail("Choose Online, Print, or Online and Print for publication format.");
+  }
+  const startYearRaw = readFormValue(formData, "startYear").trim();
+  let startYear: number | null | undefined;
+  if (formData.has("startYear")) {
+    if (!startYearRaw) {
+      startYear = null;
+    } else {
+      const parsedYear = Number(startYearRaw);
+      if (!Number.isInteger(parsedYear) || parsedYear < 1900 || parsedYear > 2100) {
+        return fail("Starting year must be a whole number between 1900 and 2100.");
+      }
+      startYear = parsedYear;
+    }
   }
   if (contactEmail && !validateEmailFormat(normalizeEmail(contactEmail))) {
     return fail("Enter a valid venue contact email.");
@@ -764,11 +878,17 @@ export async function updateVenueSettingsAction(
   const names = formData.getAll("boardName").filter((value): value is string => typeof value === "string");
   const roles = formData.getAll("boardRoleTitle").filter((value): value is string => typeof value === "string");
   const affiliations = formData.getAll("boardAffiliation").filter((value): value is string => typeof value === "string");
+  const countries = formData.getAll("boardCountry").filter((value): value is string => typeof value === "string");
   const orcids = formData.getAll("boardOrcid").filter((value): value is string => typeof value === "string");
   if (names.length > MAX_VENUE_BOARD_MEMBERS) {
     return fail(`Add no more than ${MAX_VENUE_BOARD_MEMBERS} board members.`);
   }
-  if (roles.length !== names.length || affiliations.length !== names.length || orcids.length !== names.length) {
+  if (
+    roles.length !== names.length ||
+    affiliations.length !== names.length ||
+    orcids.length !== names.length ||
+    (countries.length > 0 && countries.length !== names.length)
+  ) {
     return fail("Each board member row must include all of its fields.");
   }
 
@@ -776,6 +896,7 @@ export async function updateVenueSettingsAction(
     name: string;
     roleTitle: string;
     affiliation: string | null;
+    country?: string | null;
     orcid: string | null;
     venueId: string;
   }>;
@@ -787,14 +908,30 @@ export async function updateVenueSettingsAction(
       if (name.length > MAX_VENUE_BOARD_NAME) throw new Error(`Board member name is too long (max ${MAX_VENUE_BOARD_NAME} characters).`);
       if (roleTitle.length > MAX_VENUE_BOARD_ROLE) throw new Error(`Board role is too long (max ${MAX_VENUE_BOARD_ROLE} characters).`);
       const affiliation = affiliations[index].trim();
+      const memberCountry = (countries[index] ?? "").trim();
       const orcid = orcids[index].trim();
       if (affiliation.length > MAX_VENUE_BOARD_AFFILIATION) throw new Error(`Board affiliation is too long (max ${MAX_VENUE_BOARD_AFFILIATION} characters).`);
+      if (memberCountry.length > MAX_VENUE_BOARD_COUNTRY) throw new Error(`Board country is too long (max ${MAX_VENUE_BOARD_COUNTRY} characters).`);
       if (orcid.length > MAX_VENUE_BOARD_ORCID) throw new Error(`ORCID is too long (max ${MAX_VENUE_BOARD_ORCID} characters).`);
-      return { name, roleTitle, affiliation: affiliation || null, orcid: orcid || null, venueId };
+      return {
+        name,
+        roleTitle,
+        affiliation: affiliation || null,
+        ...(countries.length > 0 ? { country: memberCountry || null } : {}),
+        orcid: orcid || null,
+        venueId,
+      };
     });
   } catch (error) {
     return fail(error instanceof Error ? error.message : "Invalid editorial board.");
   }
+
+  const reviewModelRaw = readFormValue(formData, "reviewModel").trim();
+  const allowedModels: readonly ReviewModel[] = ["DOUBLE_BLIND", "SINGLE_BLIND", "OPEN"];
+  if (reviewModelRaw && !allowedModels.includes(reviewModelRaw as ReviewModel)) {
+    return fail("Choose a valid peer-review model.");
+  }
+  const reviewModel = reviewModelRaw ? (reviewModelRaw as ReviewModel) : undefined;
 
   const promoted = await promoteContentImages({ coverKind: "venue-cover", imageUrl: coverImageUrl, html: "", userId: user.id, storedImageUrl: venue.coverImageUrl });
   if (!promoted.ok) return fail(promoted.error);
@@ -809,6 +946,13 @@ export async function updateVenueSettingsAction(
           editorAffiliation,
           frequency,
           contactEmail: contactEmail ? normalizeEmail(contactEmail) : null,
+          ...(formData.has("publisherLocation") ? { publisherLocation } : {}),
+          ...(formData.has("country") ? { country } : {}),
+          ...(formData.has("language") ? { language } : {}),
+          ...(formData.has("subjectArea") ? { subjectArea } : {}),
+          ...(hasMediumField ? { medium: mediumRaw || null } : {}),
+          ...(startYear !== undefined ? { startYear } : {}),
+          ...(reviewModel ? { reviewModel } : {}),
           ...richText,
           coverImageUrl: promoted.coverUrl,
         },
@@ -820,8 +964,30 @@ export async function updateVenueSettingsAction(
     return fail(error instanceof Error ? error.message : "Could not save venue settings.");
   }
 
+  const basePath = `/${venue.type === "JOURNAL" ? "sbj" : "sbc"}`;
   revalidatePath("/workspace/editorial/settings");
   revalidatePath("/workspace/admin");
-  revalidatePath(`/${venue.type === "JOURNAL" ? "sbj" : "sbc"}/${venue.slug}`);
+  revalidatePath(basePath);
+  revalidatePath(`${basePath}/${venue.slug}`);
+  revalidatePath(`${basePath}/${venue.slug}/guidelines`);
+  revalidatePath(`${basePath}/${venue.slug}/archive`);
   return { success: true, message: `${venue.name} settings saved.`, coverImageUrl: promoted.coverUrl };
+}
+
+const MAX_EDITION_SUBMISSION_CAP = 50;
+
+function readOptionalSubmissionCap(formData: FormData): number | null {
+  const raw = readFormValue(formData, "maxSubmissionsPerAuthor").trim();
+  if (!raw) return null;
+  const parsed = Number(raw);
+  if (
+    !Number.isInteger(parsed) ||
+    parsed < 1 ||
+    parsed > MAX_EDITION_SUBMISSION_CAP
+  ) {
+    throw new Error(
+      `Per-author submission limit must be a whole number between 1 and ${MAX_EDITION_SUBMISSION_CAP}.`,
+    );
+  }
+  return parsed;
 }

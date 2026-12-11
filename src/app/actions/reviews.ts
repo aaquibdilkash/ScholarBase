@@ -23,6 +23,7 @@ import {
 import { canTransition, nextStatuses } from "@/lib/publishing/transitions";
 import { MANUSCRIPT_STATUS_LABELS } from "@/lib/publishing/labels";
 import { notifyUserById } from "@/lib/notifications";
+import { sendReviewerInvitationEmail } from "@/lib/emails/publishing";
 import { storedAuthorEmails } from "@/lib/publishing/coauthors";
 
 /**
@@ -128,6 +129,7 @@ export async function assignReviewerAction(
     select: {
       id: true,
       title: true,
+      abstract: true,
       status: true,
       round: true,
       authorId: true,
@@ -185,13 +187,17 @@ export async function assignReviewerAction(
         round: manuscript.round,
       },
     },
-    select: { id: true, isCompleted: true },
+    select: { id: true, isCompleted: true, invitationStatus: true },
   });
   if (existing) {
+    const label = reviewer.name ?? reviewer.handle ?? "That reviewer";
+    if (existing.invitationStatus === "DECLINED") {
+      return fail(`${label} already declined the invitation for this round.`);
+    }
     return fail(
       existing.isCompleted
-        ? `${reviewer.name ?? reviewer.handle ?? "That reviewer"} has already reported on this round.`
-        : `${reviewer.name ?? reviewer.handle ?? "That reviewer"} is already assigned.`,
+        ? `${label} has already reported on this round.`
+        : `${label} is already assigned.`,
     );
   }
 
@@ -207,8 +213,6 @@ export async function assignReviewerAction(
     return fail("That reviewer has previously recused from this manuscript.");
   }
 
-  const actorName = auth.user.email ?? "an editor";
-
   await prisma.$transaction(async (tx) => {
     await tx.reviewTask.create({
       data: {
@@ -223,7 +227,7 @@ export async function assignReviewerAction(
         manuscriptId,
         type: "REVIEW_ASSIGNED",
         actorId: auth.user.id,
-        note: `Reviewer assigned by ${actorName}.`,
+        note: "Assigned for peer review.",
       },
     });
 
@@ -247,21 +251,195 @@ export async function assignReviewerAction(
     }
   });
 
-  await notifyUserById({
-    recipientId: reviewer.id,
-    actorId: auth.user.id,
-    type: "manuscript-review-assigned",
-    targetType: "editorialManuscript",
-    targetId: manuscriptId,
-    title: `Review requested: ${manuscript.title}`,
-    body: `You have been asked to review this submission for ${manuscript.venue.name}. Reports are recorded privately.`,
-  });
+  await Promise.all([
+    notifyUserById({
+      recipientId: reviewer.id,
+      actorId: auth.user.id,
+      type: "manuscript-review-assigned",
+      targetType: "editorialManuscript",
+      targetId: manuscriptId,
+      title: `Review requested: ${manuscript.title}`,
+      body: `You have been asked to review this submission for ${manuscript.venue.name}. Reports are recorded privately.`,
+    }),
+    sendReviewerInvitationEmail({
+      to: reviewer.email,
+      recipientName: reviewer.name,
+      venueName: manuscript.venue.name,
+      manuscriptId,
+      manuscriptTitle: manuscript.title,
+      abstractPreview: manuscript.abstract,
+    }),
+  ]);
 
   revalidateManuscript(manuscriptId);
 
   return {
     success: true,
     message: `Assigned ${reviewer.name ?? reviewer.handle ?? email} to review this manuscript.`,
+  };
+}
+
+/**
+ * Reviewer accepts or declines an active review invitation for the current round.
+ *
+ * Separate from COI recusal: declining records availability/fit without falsely
+ * logging an ethical conflict, removes the task from the reviewer's queue, and
+ * keeps the PDF inaccessible unless accepted.
+ */
+export async function respondToReviewInvitationAction(
+  _previous: ReviewActionResult,
+  formData: FormData,
+): Promise<ReviewActionResult> {
+  const auth = await getActiveUser("Log in to respond to a review invitation.");
+  if (auth.frozen) return fail(auth.message);
+
+  const limit = await enforceRateLimit({
+    namespace: "manuscript:review-response",
+    key: auth.user.id,
+    limit: 40,
+    window: "1 h",
+  });
+  if (!limit.allowed) return { success: false, message: limit.error };
+
+  const manuscriptId = readFormValue(formData, "manuscriptId");
+  if (!manuscriptId) return fail("Choose a manuscript first.");
+
+  const decision = readFormValue(formData, "decision");
+  if (decision !== "ACCEPT" && decision !== "DECLINE") {
+    return fail("Choose whether to accept or decline this review invitation.");
+  }
+
+  const reason = readFormValue(formData, "reason").trim();
+  if (decision === "DECLINE" && reason.length > MAX_REVIEW_CONFLICT_REASON) {
+    return fail(`Keep the decline reason under ${MAX_REVIEW_CONFLICT_REASON} characters.`);
+  }
+
+  const manuscript = await prisma.manuscript.findUnique({
+    where: { id: manuscriptId },
+    select: {
+      id: true,
+      title: true,
+      status: true,
+      round: true,
+      venueId: true,
+      venue: { select: { name: true } },
+    },
+  });
+  if (!manuscript) return fail("That manuscript no longer exists.");
+  if (!REPORTABLE_STATUSES.includes(manuscript.status)) {
+    return fail(
+      `${MANUSCRIPT_STATUS_LABELS[manuscript.status]} manuscripts are no longer open for review.`,
+    );
+  }
+
+  const assignment = await prisma.reviewTask.findUnique({
+    where: {
+      manuscriptId_reviewerId_round: {
+        manuscriptId,
+        reviewerId: auth.user.id,
+        round: manuscript.round,
+      },
+    },
+    select: {
+      id: true,
+      isCompleted: true,
+      conflictDeclaredAt: true,
+      invitationStatus: true,
+    },
+  });
+  if (!assignment) return fail("You are not assigned to review this manuscript.");
+  if (assignment.isCompleted) return fail("A completed review cannot be changed.");
+  if (assignment.conflictDeclaredAt) {
+    return fail("You declared a conflict on this manuscript.");
+  }
+  if (assignment.invitationStatus === "DECLINED") {
+    return fail("You have already declined this review invitation.");
+  }
+
+  if (decision === "ACCEPT") {
+    if (assignment.invitationStatus === "ACCEPTED") {
+      return { success: true, message: "Invitation accepted. The manuscript PDF is ready." };
+    }
+
+    await prisma.$transaction(async (tx) => {
+      await tx.reviewTask.update({
+        where: { id: assignment.id },
+        data: { invitationStatus: "ACCEPTED", respondedAt: new Date() },
+      });
+      await tx.manuscriptEvent.create({
+        data: {
+          manuscriptId,
+          type: "REVIEW_INVITATION_ACCEPTED",
+          note: "A reviewer accepted the review invitation.",
+        },
+      });
+    });
+
+    const recipients = (await deskRecipients(manuscript.venueId)).filter(
+      (recipientId) => recipientId !== auth.user.id,
+    );
+    await Promise.all(
+      recipients.map((recipientId) =>
+        notifyUserById({
+          recipientId,
+          actorId: auth.user.id,
+          type: "manuscript-review-accepted",
+          targetType: "editorialManuscript",
+          targetId: manuscriptId,
+          title: `Reviewer accepted: ${manuscript.title}`,
+          body: `An invited reviewer accepted to review this submission for ${manuscript.venue.name}.`,
+        }),
+      ),
+    );
+
+    revalidateManuscript(manuscriptId);
+    return {
+      success: true,
+      message: "Invitation accepted. You can now open the manuscript PDF and submit your report.",
+    };
+  }
+
+  await prisma.$transaction(async (tx) => {
+    await tx.reviewTask.update({
+      where: { id: assignment.id },
+      data: {
+        invitationStatus: "DECLINED",
+        respondedAt: new Date(),
+        declineReason: reason || null,
+      },
+    });
+    await tx.manuscriptEvent.create({
+      data: {
+        manuscriptId,
+        type: "REVIEW_INVITATION_DECLINED",
+        note: reason ? `Review invitation declined: ${reason}` : "Review invitation declined.",
+      },
+    });
+  });
+
+  const recipients = (await deskRecipients(manuscript.venueId)).filter(
+    (recipientId) => recipientId !== auth.user.id,
+  );
+  await Promise.all(
+    recipients.map((recipientId) =>
+      notifyUserById({
+        recipientId,
+        actorId: auth.user.id,
+        type: "manuscript-review-declined",
+        targetType: "editorialManuscript",
+        targetId: manuscriptId,
+        title: `Reviewer declined: ${manuscript.title}`,
+        body: reason
+          ? `An invited reviewer declined (${reason}). Assign another reviewer.`
+          : "An invited reviewer declined this request. Assign another reviewer.",
+      }),
+    ),
+  );
+
+  revalidateManuscript(manuscriptId);
+  return {
+    success: true,
+    message: "Invitation declined. It has been removed from your review queue.",
   };
 }
 
@@ -307,10 +485,18 @@ export async function declareReviewConflictAction(
         round: manuscript.round,
       },
     },
-    select: { id: true, conflictDeclaredAt: true, isCompleted: true },
+    select: {
+      id: true,
+      conflictDeclaredAt: true,
+      isCompleted: true,
+      invitationStatus: true,
+    },
   });
   if (!assignment) return fail("You are not assigned to review this manuscript.");
   if (assignment.isCompleted) return fail("A completed report cannot be recused.");
+  if (assignment.invitationStatus === "DECLINED") {
+    return fail("You already declined this review invitation.");
+  }
   if (assignment.conflictDeclaredAt) return fail("You have already recused from this manuscript.");
 
   await prisma.$transaction(async (tx) => {
@@ -479,10 +665,21 @@ export async function submitReviewReportAction(
         round: manuscript.round,
       },
     },
-    select: { id: true, isCompleted: true, conflictDeclaredAt: true },
+    select: {
+      id: true,
+      isCompleted: true,
+      conflictDeclaredAt: true,
+      invitationStatus: true,
+    },
   });
   if (!assignment) return fail("You are not assigned to review this manuscript.");
   if (assignment.conflictDeclaredAt) return fail("You are recused from this manuscript and cannot submit a report.");
+  if (assignment.invitationStatus === "DECLINED") {
+    return fail("You declined this review invitation and cannot submit a report.");
+  }
+  if (assignment.invitationStatus && assignment.invitationStatus !== "ACCEPTED") {
+    return fail("Accept the review invitation before submitting a report.");
+  }
 
   const score = Number(readFormValue(formData, "score"));
   if (

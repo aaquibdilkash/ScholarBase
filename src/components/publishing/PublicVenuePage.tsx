@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ArrowRight, CalendarDays, MapPin, ShieldCheck } from "lucide-react";
 
 import { RichContent } from "@/components/content/RichContent";
 import { JsonLd } from "@/components/seo/JsonLd";
@@ -13,27 +14,33 @@ import {
   VenueMasthead,
   VenueSection,
   displayIssn,
+  licenceLabel,
   venueBasePath,
+  venueStartYear,
 } from "@/components/publishing/VenueMasthead";
 import { plainText } from "@/lib/schema";
 import { SITE_URL } from "@/constants/seo";
+import { REVIEW_MODEL_LABELS } from "@/lib/publishing/labels";
 import { formatDate } from "@/utils/date";
 import {
+  getConferenceEditionsPage,
   getPublishedArticles,
   getVenuePage,
   groupIntoIssues,
   issueStats,
   type IssueGroup,
+  type PublicConferenceEdition,
   type PublicVenue,
   type VenueType,
 } from "@/lib/publishing/public";
 
 /**
- * Public home page for a journal or a conference.
+ * Public home page for a research journal (`/sbj/[slug]`) or conference (`/sbc/[slug]`).
  *
- * The layout mirrors what an ISSN reviewer checks, in the order they check it:
- * identity above the fold, then aims & scope, then a real table of contents,
- * then the board with affiliations, then the publisher imprint.
+ * Designed around international scholarly publishing and ISSN/NIScPR review order:
+ * identity + bibliographic metadata above the fold on both mobile and desktop,
+ * aims & scope, active CFP or current issue TOC, transparent editorial board with
+ * affiliations, countries, and ORCID badges, and the publisher imprint.
  */
 
 function groupBoard(venue: PublicVenue) {
@@ -62,20 +69,33 @@ function BoardList({ venue }: { venue: PublicVenue }) {
   return (
     <div className="grid gap-6 sm:grid-cols-2">
       {groups.map(([role, members]) => (
-        <div key={role}>
+        <div key={role} className="min-w-0">
           <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
             {role}
           </h3>
-          <ul className="mt-2 space-y-3">
+          <ul className="mt-2.5 space-y-3">
             {members.map((member) => (
-              <li key={`${member.name}-${member.roleTitle}`}>
-                <p className="text-sm font-medium text-slate-900 dark:text-slate-100">
+              <li
+                key={`${member.name}-${member.roleTitle}`}
+                className="rounded-xl border border-[var(--card-border)] p-3"
+              >
+                <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                   {member.name}
                 </p>
-                {member.affiliation ? (
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
-                    {member.affiliation}
+                {member.affiliation || member.country ? (
+                  <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">
+                    {[member.affiliation, member.country].filter(Boolean).join(" · ")}
                   </p>
+                ) : null}
+                {member.orcid ? (
+                  <a
+                    className="mt-1.5 inline-flex items-center gap-1 rounded-md border border-emerald-500/30 bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-800 hover:underline dark:bg-emerald-950/40 dark:text-emerald-300"
+                    href={`https://orcid.org/${member.orcid}`}
+                    rel="noopener noreferrer"
+                    target="_blank"
+                  >
+                    ORCID {member.orcid}
+                  </a>
                 ) : null}
               </li>
             ))}
@@ -86,34 +106,63 @@ function BoardList({ venue }: { venue: PublicVenue }) {
   );
 }
 
-function Facts({ venue, issues }: { venue: PublicVenue; issues: IssueGroup[] }) {
+function Facts({
+  venue,
+  issues,
+  compact = false,
+}: {
+  venue: PublicVenue;
+  issues: IssueGroup[];
+  compact?: boolean;
+}) {
   const stats = issueStats(issues);
   const issn = displayIssn(venue.issn);
   const eissn = displayIssn(venue.eissn);
+  const sinceYear = venueStartYear(venue);
 
   const facts: Array<[string, string | null]> = [
     ["Publisher", venue.publisherName],
+    ["Location", [venue.publisherLocation, venue.country].filter(Boolean).join(", ") || null],
     ["ISSN", issn],
     ["e-ISSN", eissn],
+    ["Format", venue.medium],
     ["Frequency", venue.frequency],
+    ["Starting year", sinceYear ? String(sinceYear) : null],
+    ["Language", venue.language],
+    ["Peer review", REVIEW_MODEL_LABELS[venue.reviewModel]],
+    ["Author charges", "None (Diamond OA)"],
+    ["Licence", licenceLabel(venue.licenseUrl)],
     ["Editor-in-chief", venue.editorName],
-    ["Launched", venue.launchedAt ? formatDate(venue.launchedAt) : null],
-    ["Articles", String(stats.articleCount)],
-    ["Volumes", stats.volumeCount ? String(stats.volumeCount) : null],
+    ["Published items", String(stats.articleCount)],
   ];
 
-  return (
-    <dl className="space-y-3 text-sm">
-      {facts
-        .filter(([, value]) => Boolean(value))
-        .map(([label, value]) => (
-          <div key={label} className="flex items-baseline justify-between gap-3">
-            <dt className="text-slate-500 dark:text-slate-400">{label}</dt>
-            <dd className="text-right font-medium text-slate-900 dark:text-slate-100">
+  const rows = facts.filter(([, value]) => Boolean(value));
+
+  if (compact) {
+    return (
+      <dl className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-3">
+        {rows.map(([label, value]) => (
+          <div key={label} className="min-w-0 rounded-lg border border-[var(--card-border)] p-2.5">
+            <dt className="text-[11px] text-slate-500 dark:text-slate-400">{label}</dt>
+            <dd className="mt-0.5 break-words font-medium text-slate-900 dark:text-slate-100">
               {value}
             </dd>
           </div>
         ))}
+      </dl>
+    );
+  }
+
+  return (
+    <dl className="space-y-3 text-sm">
+      {rows.map(([label, value]) => (
+        <div key={label} className="flex items-baseline justify-between gap-3">
+          <dt className="shrink-0 text-slate-500 dark:text-slate-400">{label}</dt>
+          <dd className="min-w-0 break-words text-right font-medium text-slate-900 dark:text-slate-100">
+            {value}
+          </dd>
+        </div>
+      ))}
     </dl>
   );
 }
@@ -122,10 +171,12 @@ function IssueBlock({
   venue,
   group,
   title,
+  href,
 }: {
   venue: PublicVenue;
   group: IssueGroup;
   title: string;
+  href?: string;
 }) {
   const locator = issueLocator(group.volume, group.issue);
   const latest = group.latest;
@@ -133,8 +184,14 @@ function IssueBlock({
   return (
     <section className="sb-card">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-xl font-semibold tracking-tight text-slate-950 dark:text-slate-50">
-          {title}
+        <h2 className="text-lg font-semibold tracking-tight text-slate-950 dark:text-slate-50 sm:text-xl">
+          {href ? (
+            <Link className="underline-offset-2 hover:text-blue-700 hover:underline dark:hover:text-blue-300" href={href}>
+              {title}
+            </Link>
+          ) : (
+            title
+          )}
         </h2>
         <p className="text-xs text-slate-500 dark:text-slate-400">
           {[locator, latest ? formatDate(latest) : null].filter(Boolean).join(" · ")}
@@ -168,41 +225,49 @@ function JournalBody({
           venue={venue}
           group={currentIssue}
           title={`Current issue — ${issueLocator(currentIssue.volume, currentIssue.issue) ?? "Volume"}`}
+          href={
+            currentIssue.volume !== null
+              ? `/sbj/${venue.slug}/issues/${currentIssue.volume}/${currentIssue.issue ?? 1}`
+              : undefined
+          }
         />
       ) : null}
 
       {issues.length === 0 ? (
         <VenueSection
           title="Current issue"
-          description="The first issue is in preparation."
+          description="The inaugural issue is in preparation."
         >
-          <p className="text-sm text-slate-600 dark:text-slate-400">
-            Accepted manuscripts appear here once the editor publishes an issue.
-            Until then, the aims, scope, and editorial board above describe the
-            journal in full.
+          <p className="text-sm leading-6 text-slate-600 dark:text-slate-400">
+            Accepted manuscripts appear here once the editor publishes the issue.
+            Until then, the aims, scope, peer-review policy, and editorial board
+            describe the journal in full.
           </p>
         </VenueSection>
       ) : null}
 
       <VenueSection
-        title="Publication and archiving"
-        description="How the version of record is produced and kept."
+        title="Publication, ethics, and archiving"
+        description="How the version of record is vetted, licensed, and preserved."
       >
-        <ul className="space-y-2 text-sm text-slate-600 dark:text-slate-400">
-          <li>
-            Every accepted article is published as a fixed PDF — the version of
-            record — alongside the metadata on this page. PDFs are not silently
-            replaced; a correction is a new, separately dated version.
+        <ul className="space-y-2.5 text-sm leading-6 text-slate-600 dark:text-slate-400">
+          <li className="flex items-start gap-2">
+            <ShieldCheck className="mt-1 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+            <span>
+              Every accepted article is published as a fixed PDF — the version of
+              record — alongside full citation metadata. Published articles are
+              never silently overwritten; corrections and retractions are issued as
+              separately dated public notices.
+            </span>
           </li>
           <li>
-            Articles are open access and carried on ScholarBase, which is also the
-            publisher of record. No subscription or paywall stands between a
-            reader and the PDF.
+            Articles are published under open-access terms without subscription fees,
+            embargoes, or article processing charges.
           </li>
           <li>
-            Each article page exposes citation metadata (Highwire tags and
-            JSON-LD) so reference managers and scholarly indexes can harvest it
-            without scraping the layout.
+            Every article exposes Highwire Press tags, JSON-LD, BibTeX, RIS, and
+            JATS XML metadata so scholarly indexes and reference managers can harvest
+            it accurately.
           </li>
         </ul>
       </VenueSection>
@@ -213,24 +278,95 @@ function JournalBody({
 function ConferenceBody({
   venue,
   issues,
+  editions,
 }: {
   venue: PublicVenue;
   issues: IssueGroup[];
+  editions: PublicConferenceEdition[];
 }) {
   const volumes = issues.filter((group) => group.volume !== null);
   const online = issues.find((group) => group.volume === null) ?? null;
   const isbn = volumes.find((group) => group.articles.some((article) => article.isbn))
     ?.articles.find((article) => article.isbn)?.isbn;
+  const visibleEditions = editions.filter(
+    (edition) => !/(legacy proceedings|imported archive)/i.test(edition.label),
+  );
+  const activeEdition =
+    visibleEditions.find((edition) =>
+      ["CFP_OPEN", "REVIEW", "NOTIFICATION", "PROGRAM"].includes(edition.status),
+    ) ?? visibleEditions[0] ?? null;
 
   return (
     <div className="space-y-6">
+      {activeEdition ? (
+        <section className="sb-card border-blue-200 dark:border-blue-500/30">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-semibold uppercase tracking-[0.14em] text-blue-700 dark:text-blue-300">
+              {activeEdition.status === "CFP_OPEN"
+                ? "Call for papers open"
+                : "Featured conference edition"}
+            </span>
+            <span className="rounded-full border border-[var(--card-border)] px-2.5 py-0.5 text-[11px] font-medium text-slate-600 dark:text-slate-300">
+              {activeEdition.status.replace(/_/g, " ")}
+            </span>
+          </div>
+          <h2 className="mt-1.5 text-xl font-semibold tracking-tight text-slate-950 dark:text-slate-50">
+            <Link
+              href={`/sbc/${venue.slug}/${activeEdition.slug}`}
+              className="hover:text-blue-700 hover:underline dark:hover:text-blue-300"
+            >
+              {activeEdition.label}
+            </Link>
+          </h2>
+          <div className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-slate-600 dark:text-slate-300 sm:text-sm">
+            {activeEdition.startsAt ? (
+              <span className="inline-flex items-center gap-1.5">
+                <CalendarDays className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+                {formatDate(activeEdition.startsAt)}
+                {activeEdition.endsAt ? ` – ${formatDate(activeEdition.endsAt)}` : ""}
+              </span>
+            ) : null}
+            {activeEdition.location ? (
+              <span className="inline-flex items-center gap-1.5">
+                <MapPin className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+                {activeEdition.location}
+              </span>
+            ) : null}
+            {activeEdition.submissionDeadline ? (
+              <span className="font-medium text-blue-700 dark:text-blue-300">
+                Submission deadline: {formatDate(activeEdition.submissionDeadline)}
+              </span>
+            ) : null}
+          </div>
+          <div className="mt-4 flex flex-wrap items-center gap-3">
+            {venue.isPublished &&
+            !venue.isDemo &&
+            ["CFP_OPEN", "REVIEW"].includes(activeEdition.status) ? (
+              <Link
+                href={`/workspace/submissions/new?venue=${venue.slug}&edition=${activeEdition.id}`}
+                className="sb-button-primary inline-flex min-h-[40px] items-center gap-1.5 text-xs sm:text-sm"
+              >
+                Submit to this edition
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </Link>
+            ) : null}
+            <Link
+              href={`/sbc/${venue.slug}/${activeEdition.slug}`}
+              className="sb-button-soft inline-flex min-h-[40px] items-center text-xs sm:text-sm"
+            >
+              View edition &amp; program
+            </Link>
+          </div>
+        </section>
+      ) : null}
+
       {online ? (
         <IssueBlock venue={venue} group={online} title="Published papers" />
       ) : null}
 
       {volumes.length > 0 ? (
         <section className="sb-card" id="proceedings">
-          <h2 className="text-xl font-semibold tracking-tight text-slate-950 dark:text-slate-50">
+          <h2 className="text-lg font-semibold tracking-tight text-slate-950 dark:text-slate-50 sm:text-xl">
             Proceedings
           </h2>
           <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
@@ -240,7 +376,10 @@ function ConferenceBody({
           </p>
           <ul className="mt-4 space-y-3">
             {volumes.map((group) => (
-              <li key={`${group.volume}-${group.issue ?? ""}`}>
+              <li
+                key={`${group.volume}-${group.issue ?? ""}`}
+                className="flex flex-wrap items-baseline justify-between gap-2 rounded-xl border border-[var(--card-border)] p-3"
+              >
                 <Link
                   className="text-sm font-semibold text-blue-700 underline-offset-2 hover:underline dark:text-blue-300"
                   href={`${venueBasePath(venue.type)}/${venue.slug}/proceedings/${group.volume}`}
@@ -250,7 +389,7 @@ function ConferenceBody({
                   {group.articles.length === 1 ? "" : "s"}
                 </Link>
                 {group.latest ? (
-                  <span className="ml-2 text-xs text-slate-500 dark:text-slate-400">
+                  <span className="text-xs text-slate-500 dark:text-slate-400">
                     {formatDate(group.latest)}
                   </span>
                 ) : null}
@@ -305,10 +444,18 @@ export async function PublicVenuePage({
   if (!result) notFound();
 
   const { venue, preview } = result;
-  const articles = await getPublishedArticles(venue.id);
+  const [articles, editionsPage] = await Promise.all([
+    getPublishedArticles(venue.id),
+    venue.type === "CONFERENCE"
+      ? getConferenceEditionsPage(venue.id, preview)
+      : Promise.resolve({ items: [] as PublicConferenceEdition[], nextCursor: null }),
+  ]);
   const issues = groupIntoIssues(articles);
   const isJournal = venue.type === "JOURNAL";
   const base = venueBasePath(venue.type);
+  const publisherAddress = [venue.publisherLocation, venue.country]
+    .filter(Boolean)
+    .join(", ");
 
   const structuredData = isJournal
     ? {
@@ -316,10 +463,8 @@ export async function PublicVenuePage({
         "@id": `${SITE_URL}${base}/${venue.slug}#periodical`,
         name: venue.name,
         url: `${SITE_URL}${base}/${venue.slug}`,
+        publishingPrinciples: `${SITE_URL}${base}/${venue.slug}/guidelines`,
         ...(displayIssn(venue.issn) ? { issn: displayIssn(venue.issn) } : {}),
-        // `Periodical` has one `issn`; the electronic ISSN is the same
-        // identifier in a different medium, so it goes in `identifier` rather
-        // than overwriting the print one.
         ...(displayIssn(venue.eissn)
           ? {
               identifier: {
@@ -329,14 +474,20 @@ export async function PublicVenuePage({
               },
             }
           : {}),
-        publisher: { "@type": "Organization", name: venue.publisherName },
+        publisher: {
+          "@type": "Organization",
+          name: venue.publisherName,
+          ...(publisherAddress ? { address: publisherAddress } : {}),
+        },
         ...(venue.editorName
           ? { editor: { "@type": "Person", name: venue.editorName } }
           : {}),
+        ...(venue.subjectArea ? { genre: venue.subjectArea } : {}),
         ...(venue.aimsAndScope
           ? { description: plainText(venue.aimsAndScope, 400) }
           : {}),
-        inLanguage: "en",
+        ...(venue.licenseUrl ? { license: venue.licenseUrl } : {}),
+        inLanguage: venue.language ?? "en",
       }
     : {
         "@type": "CollectionPage",
@@ -344,20 +495,44 @@ export async function PublicVenuePage({
         name: venue.name,
         url: `${SITE_URL}${base}/${venue.slug}`,
         about: { "@type": "Event", name: venue.name },
-        publisher: { "@type": "Organization", name: venue.publisherName },
+        publisher: {
+          "@type": "Organization",
+          name: venue.publisherName,
+          ...(publisherAddress ? { address: publisherAddress } : {}),
+        },
+        ...(venue.subjectArea ? { genre: venue.subjectArea } : {}),
         ...(venue.aimsAndScope
           ? { description: plainText(venue.aimsAndScope, 400) }
           : {}),
-        inLanguage: "en",
+        ...(venue.licenseUrl ? { license: venue.licenseUrl } : {}),
+        inLanguage: venue.language ?? "en",
       };
 
   return (
-    <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-10">
+    <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-10">
       <JsonLd data={structuredData} />
       <VenueMasthead venue={venue} preview={preview} activeTab="overview" />
 
-      <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_18rem]">
-        <div className="space-y-6">
+      {/* Mobile-first serial identity block so key ISSN & journal metadata is visible immediately */}
+      <section className="sb-card mt-6 lg:hidden" aria-label="Serial bibliographic metadata">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-sm font-semibold text-slate-950 dark:text-slate-50">
+            {isJournal ? "Journal bibliographic record" : "Conference metadata"}
+          </h2>
+          <Link
+            href={`${base}/${venue.slug}/guidelines`}
+            className="text-xs font-medium text-blue-700 underline dark:text-blue-300"
+          >
+            Policies
+          </Link>
+        </div>
+        <div className="mt-3">
+          <Facts venue={venue} issues={issues} compact />
+        </div>
+      </section>
+
+      <div className="mt-6 grid gap-6 lg:mt-8 lg:grid-cols-[minmax(0,1fr)_19rem] lg:gap-8">
+        <div className="min-w-0 space-y-6">
           {venue.aimsAndScope ? (
             <VenueSection
               title={isJournal ? "Aims and scope" : "About the conference"}
@@ -369,19 +544,24 @@ export async function PublicVenuePage({
           {isJournal ? (
             <JournalBody venue={venue} issues={issues} />
           ) : (
-            <ConferenceBody venue={venue} issues={issues} />
+            <ConferenceBody
+              venue={venue}
+              issues={issues}
+              editions={editionsPage.items}
+            />
           )}
 
           <VenueSection
+            id="editorial-board"
             title={isJournal ? "Editorial board" : "Committee"}
-            description="Names and affiliations of the scholars responsible for peer review and decisions."
+            description="Names, institutional affiliations, countries, and ORCID identifiers of the scholars overseeing peer review."
           >
             <BoardList venue={venue} />
           </VenueSection>
         </div>
 
         <aside className="space-y-6 lg:sticky lg:top-6 lg:self-start">
-          <section className="sb-card">
+          <section className="sb-card hidden lg:block">
             <h2 className="text-base font-semibold text-slate-950 dark:text-slate-50">
               {isJournal ? "Journal information" : "Conference information"}
             </h2>
@@ -404,7 +584,7 @@ export async function PublicVenuePage({
             </div>
             {venue.isPublished && !venue.isDemo ? (
               <p className="mt-4 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs leading-5 text-blue-900 dark:border-blue-500/30 dark:bg-blue-950/20 dark:text-blue-200">
-                Use the submission button above to start. Your progress is saved while you complete the form.
+                Use “{isJournal ? "Submit a manuscript" : "Submit a paper"}” above to start. Drafts save automatically.
               </p>
             ) : (
               <p className="mt-4 rounded-lg border border-dashed border-[var(--card-border)] px-3 py-2 text-xs text-slate-500 dark:text-slate-400">
@@ -418,17 +598,17 @@ export async function PublicVenuePage({
               <h2 className="text-base font-semibold text-slate-950 dark:text-slate-50">
                 Editor-in-chief
               </h2>
-              <p className="mt-3 text-sm font-medium text-slate-900 dark:text-slate-100">
+              <p className="mt-2.5 text-sm font-semibold text-slate-900 dark:text-slate-100">
                 {venue.editorName}
               </p>
               {venue.editorAffiliation ? (
-                <p className="text-xs text-slate-500 dark:text-slate-400">
+                <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">
                   {venue.editorAffiliation}
                 </p>
               ) : null}
               {venue.editorOrcid ? (
                 <a
-                  className="mt-2 inline-block text-xs text-blue-700 underline dark:text-blue-300"
+                  className="mt-2 inline-flex items-center rounded-md border border-emerald-500/30 bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-800 hover:underline dark:bg-emerald-950/40 dark:text-emerald-300"
                   href={`https://orcid.org/${venue.editorOrcid}`}
                   rel="noopener noreferrer"
                   target="_blank"
@@ -442,14 +622,19 @@ export async function PublicVenuePage({
           {venue.contactEmail ? (
             <section className="sb-card">
               <h2 className="text-base font-semibold text-slate-950 dark:text-slate-50">
-                Contact
+                Editorial office contact
               </h2>
               <a
-                className="mt-3 block break-words text-sm text-blue-700 underline dark:text-blue-300"
+                className="mt-2.5 block break-all text-sm font-medium text-blue-700 underline dark:text-blue-300"
                 href={`mailto:${venue.contactEmail}`}
               >
                 {venue.contactEmail}
               </a>
+              {publisherAddress ? (
+                <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
+                  {publisherAddress}
+                </p>
+              ) : null}
             </section>
           ) : null}
         </aside>

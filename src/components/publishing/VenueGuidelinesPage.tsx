@@ -7,9 +7,12 @@ import {
   VenueMasthead,
   VenueSection,
   displayIssn,
+  licenceLabel,
   venueBasePath,
+  venueStartYear,
 } from "@/components/publishing/VenueMasthead";
 import type { PublicVenue } from "@/lib/publishing/public";
+import { REVIEW_MODEL_LABELS } from "@/lib/publishing/labels";
 
 /**
  * Policies and author guidance.
@@ -41,18 +44,48 @@ export function VenueGuidelinesPage({ venue, preview }: { venue: PublicVenue; pr
   const base = venueBasePath(venue.type);
   const issn = displayIssn(venue.issn);
   const eissn = displayIssn(venue.eissn);
+  const sinceYear = venueStartYear(venue);
+  const licenseName = licenceLabel(venue.licenseUrl);
+  const publisherLocation = [venue.publisherLocation, venue.country]
+    .filter(Boolean)
+    .join(", ");
+
+  const sectionAnchors = [
+    ["#process", "Review workflow"],
+    ["#licensing", "Copyright & licensing"],
+    ["#charges", "Author charges"],
+    ["#integrity", "Ethics & plagiarism"],
+    ["#corrections", "Corrections & appeals"],
+    ["#archiving", "Archiving"],
+    ["#submit", "Submit"],
+  ] as const;
 
   return (
-    <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-10">
+    <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-10">
       <VenueMasthead
         venue={venue}
         preview={preview}
         activeTab="guidelines"
-        trail="Author guidelines"
+        trail="Author guidelines & policies"
       />
 
-      <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_18rem]">
-        <div className="space-y-6">
+      <nav
+        aria-label="Policy sections"
+        className="mt-5 flex items-center gap-1.5 overflow-x-auto pb-1 text-xs"
+      >
+        {sectionAnchors.map(([href, label]) => (
+          <a
+            key={href}
+            href={href}
+            className="shrink-0 whitespace-nowrap rounded-full border border-[var(--card-border)] bg-[var(--surface)] px-3 py-1.5 font-medium text-slate-600 transition hover:border-slate-400 hover:text-slate-950 dark:text-slate-300 dark:hover:text-slate-50"
+          >
+            {label}
+          </a>
+        ))}
+      </nav>
+
+      <div className="mt-5 grid gap-6 lg:grid-cols-[minmax(0,1fr)_19rem] lg:gap-8">
+        <div className="min-w-0 space-y-6">
           {venue.authorGuidelines ? (
             <VenueSection title="Author guidelines">
               <RichContent content={venue.authorGuidelines} />
@@ -60,47 +93,51 @@ export function VenueGuidelinesPage({ venue, preview }: { venue: PublicVenue; pr
           ) : null}
 
           <VenueSection
+            id="process"
             title="How manuscripts are handled"
-            description="The process every submission goes through."
+            description="The editorial and peer-review lifecycle every submission goes through."
           >
             <ol className="list-decimal space-y-2 pl-5 text-sm leading-6 text-slate-600 dark:text-slate-400">
               <li>
                 <span className="font-medium text-slate-900 dark:text-slate-100">
-                  Editorial assessment.
+                  Editorial screening.
                 </span>{" "}
-                The editor-in-chief checks scope, completeness, and originality.
-                A manuscript outside scope or missing required material is
-                returned without review.
+                The Editor-in-Chief or editorial office checks scope, completeness,
+                plagiarism compliance, and research integrity disclosures.
+                Submissions outside scope or missing required material may be
+                returned without external review.
               </li>
               <li>
                 <span className="font-medium text-slate-900 dark:text-slate-100">
-                  Independent peer review.
+                  Independent peer review ({REVIEW_MODEL_LABELS[venue.reviewModel]}).
                 </span>{" "}
-                At least two reviewers assess each manuscript. Reviewers are
-                asked to declare competing interests and to keep the manuscript
-                confidential.
+                Independent external reviewers assess each suitable manuscript
+                after explicitly accepting confidentiality and declaring any
+                competing interests.
               </li>
               <li>
                 <span className="font-medium text-slate-900 dark:text-slate-100">
-                  Decision.
+                  Editorial decision.
                 </span>{" "}
-                The editor decides to accept, request revision, or reject, and
-                communicates the decision with the reviewers&rsquo; comments.
+                The Editor-in-Chief evaluates the advisory review reports and
+                decides to accept, request revision, or reject, communicating the
+                decision letter to the corresponding author.
               </li>
               <li>
                 <span className="font-medium text-slate-900 dark:text-slate-100">
-                  Revision.
+                  Revision and re-assessment.
                 </span>{" "}
-                A revised manuscript is re-assessed by the editor and, where the
-                revision is substantial, by the original reviewers.
+                Authors submit a revised PDF and summary of changes directly in
+                their submission workspace. Revisions undergo follow-up editorial
+                and/or reviewer assessment.
               </li>
               <li>
                 <span className="font-medium text-slate-900 dark:text-slate-100">
-                  Publication.
+                  Production and publication.
                 </span>{" "}
-                The accepted PDF becomes the version of record, the article
-                receives its volume, issue, and page range, and it appears in the
-                archive.
+                After submitting the final non-anonymous PDF and production source,
+                the article receives its citation locator (volume, issue, page range,
+                and DOI where applicable) and appears in the permanent open archive.
               </li>
             </ol>
           </VenueSection>
@@ -112,6 +149,7 @@ export function VenueGuidelinesPage({ venue, preview }: { venue: PublicVenue; pr
           ) : null}
 
           <VenueSection
+            id="licensing"
             title="Licensing and copyright"
             description="What authors keep and what readers may do."
           >
@@ -119,12 +157,12 @@ export function VenueGuidelinesPage({ venue, preview }: { venue: PublicVenue; pr
               items={[
                 [
                   "Author copyright",
-                  "Authors retain copyright in their work. Publication grants ScholarBase a non-exclusive licence to publish, archive, and distribute the version of record.",
+                  "Authors retain copyright in their work without restrictions. Publication grants ScholarBase a non-exclusive licence to publish, archive, and distribute the version of record.",
                 ],
                 [
                   "Reader licence",
                   venue.licenseUrl
-                    ? "Articles are published open access under Creative Commons Attribution 4.0 (CC BY 4.0): anyone may read, share, and adapt the work with attribution."
+                    ? `Articles are published open access under ${licenseName}: anyone may read, download, copy, share, and adapt the work with attribution.`
                     : "Articles are published open access. The licence is stated on each article page.",
                 ],
                 [
@@ -136,8 +174,9 @@ export function VenueGuidelinesPage({ venue, preview }: { venue: PublicVenue; pr
           </VenueSection>
 
           <VenueSection
-            title="Charges"
-            description="What publication costs an author."
+            id="charges"
+            title="Publication charges (APC)"
+            description="What submission and publication cost an author."
           >
             <p className="text-sm leading-6 text-slate-600 dark:text-slate-400">
               There are no submission charges, no article processing charges, and
@@ -154,14 +193,15 @@ export function VenueGuidelinesPage({ venue, preview }: { venue: PublicVenue; pr
           ) : null}
 
           <VenueSection
+            id="integrity"
             title="Research integrity"
             description="Expectations that apply to every submission."
           >
             <PolicyList
               items={[
                 [
-                  "Originality and plagiarism",
-                  "Submitted work must be original, must not be under consideration elsewhere, and must cite prior work it builds on. Text recycling from the authors' own earlier publications must be disclosed.",
+                  "Originality and plagiarism screening",
+                  "Submitted work must be original, must not be under consideration elsewhere, and must cite all prior work it builds on. Submissions are screened for similarity and text recycling before publication.",
                 ],
                 [
                   "Authorship",
@@ -184,6 +224,7 @@ export function VenueGuidelinesPage({ venue, preview }: { venue: PublicVenue; pr
           </VenueSection>
 
           <VenueSection
+            id="corrections"
             title="Corrections, retractions, and appeals"
             description="How errors and disputes are handled after publication."
           >
@@ -206,6 +247,7 @@ export function VenueGuidelinesPage({ venue, preview }: { venue: PublicVenue; pr
           </VenueSection>
 
           <VenueSection
+            id="archiving"
             title="Archiving and preservation"
             description="What happens to an article after it is published."
           >
@@ -228,6 +270,7 @@ export function VenueGuidelinesPage({ venue, preview }: { venue: PublicVenue; pr
           </VenueSection>
 
           <VenueSection
+            id="submit"
             title="Submitting a manuscript"
             description="Submissions are handled inside the ScholarBase workspace."
           >
@@ -287,37 +330,61 @@ export function VenueGuidelinesPage({ venue, preview }: { venue: PublicVenue; pr
             </h2>
             <dl className="mt-4 space-y-3 text-sm">
               <div className="flex items-baseline justify-between gap-3">
-                <dt className="text-slate-500 dark:text-slate-400">Publisher</dt>
+                <dt className="shrink-0 text-slate-500 dark:text-slate-400">Publisher</dt>
                 <dd className="text-right font-medium">{venue.publisherName}</dd>
               </div>
+              {publisherLocation ? (
+                <div className="flex items-baseline justify-between gap-3">
+                  <dt className="shrink-0 text-slate-500 dark:text-slate-400">Location</dt>
+                  <dd className="text-right font-medium">{publisherLocation}</dd>
+                </div>
+              ) : null}
               {issn ? (
                 <div className="flex items-baseline justify-between gap-3">
-                  <dt className="text-slate-500 dark:text-slate-400">ISSN</dt>
+                  <dt className="shrink-0 text-slate-500 dark:text-slate-400">ISSN</dt>
                   <dd className="font-medium">{issn}</dd>
                 </div>
               ) : null}
               {eissn ? (
                 <div className="flex items-baseline justify-between gap-3">
-                  <dt className="text-slate-500 dark:text-slate-400">e-ISSN</dt>
+                  <dt className="shrink-0 text-slate-500 dark:text-slate-400">e-ISSN</dt>
                   <dd className="font-medium">{eissn}</dd>
+                </div>
+              ) : null}
+              {venue.medium ? (
+                <div className="flex items-baseline justify-between gap-3">
+                  <dt className="shrink-0 text-slate-500 dark:text-slate-400">Format</dt>
+                  <dd className="text-right font-medium">{venue.medium}</dd>
                 </div>
               ) : null}
               {venue.frequency ? (
                 <div className="flex items-baseline justify-between gap-3">
-                  <dt className="text-slate-500 dark:text-slate-400">Frequency</dt>
+                  <dt className="shrink-0 text-slate-500 dark:text-slate-400">Frequency</dt>
                   <dd className="text-right font-medium">{venue.frequency}</dd>
                 </div>
               ) : null}
+              {sinceYear ? (
+                <div className="flex items-baseline justify-between gap-3">
+                  <dt className="shrink-0 text-slate-500 dark:text-slate-400">Starting year</dt>
+                  <dd className="text-right font-medium">{sinceYear}</dd>
+                </div>
+              ) : null}
+              {venue.language ? (
+                <div className="flex items-baseline justify-between gap-3">
+                  <dt className="shrink-0 text-slate-500 dark:text-slate-400">Language</dt>
+                  <dd className="text-right font-medium">{venue.language}</dd>
+                </div>
+              ) : null}
               <div className="flex items-baseline justify-between gap-3">
-                <dt className="text-slate-500 dark:text-slate-400">Peer review</dt>
-                <dd className="text-right font-medium">2 independent reviewers</dd>
+                <dt className="shrink-0 text-slate-500 dark:text-slate-400">Peer review</dt>
+                <dd className="text-right font-medium">{REVIEW_MODEL_LABELS[venue.reviewModel]}</dd>
               </div>
               <div className="flex items-baseline justify-between gap-3">
-                <dt className="text-slate-500 dark:text-slate-400">Licence</dt>
-                <dd className="text-right font-medium">CC BY 4.0</dd>
+                <dt className="shrink-0 text-slate-500 dark:text-slate-400">Licence</dt>
+                <dd className="text-right font-medium">{licenseName}</dd>
               </div>
               <div className="flex items-baseline justify-between gap-3">
-                <dt className="text-slate-500 dark:text-slate-400">Author charges</dt>
+                <dt className="shrink-0 text-slate-500 dark:text-slate-400">Author charges</dt>
                 <dd className="text-right font-medium">None</dd>
               </div>
             </dl>

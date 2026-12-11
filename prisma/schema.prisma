@@ -279,6 +279,20 @@ enum ReviewDecision {
   REJECT
 }
 
+/// Blinding policy enforced on the review workspace and public guidelines.
+enum ReviewModel {
+  DOUBLE_BLIND
+  SINGLE_BLIND
+  OPEN
+}
+
+/// Reviewer invitation lifecycle for one review round.
+enum ReviewInvitationStatus {
+  INVITED
+  ACCEPTED
+  DECLINED
+}
+
 /// What an Exam row is. Covers the full exam lifecycle (applications,
 /// correction windows, schedules, city intimation, admit cards, answer keys,
 /// results, cut-offs, counselling, and general notices) in one `postType` enum.
@@ -302,6 +316,8 @@ enum ManuscriptEventType {
   SUBMITTED
   STATUS_CHANGED
   REVIEW_ASSIGNED
+  REVIEW_INVITATION_ACCEPTED
+  REVIEW_INVITATION_DECLINED
   REVIEW_SUBMITTED
   REVISION_UPLOADED
   REVIEW_RECUSAL_DECLARED
@@ -3176,10 +3192,16 @@ model ShieldUsage {
 model Venue {
   id            String    @id @default(cuid())
   slug          String    @unique
-  name          String
-  type          VenueType
-  publisherName String    @default("ScholarBase")
-  coverImageUrl String?
+  name              String
+  type              VenueType
+  publisherName     String    @default("ScholarBase")
+  publisherLocation String?
+  country           String?   @default("India")
+  language          String?   @default("English")
+  subjectArea       String?
+  medium            String?   @default("Online")
+  startYear         Int?
+  coverImageUrl     String?
 
   /// ISSN/e-ISSN are assigned by the National Centre for ISSN (CSIR-NIScPR) and
   /// typed in by an admin. The app never mints them; `src/lib/publishing/identifiers.ts`
@@ -3205,7 +3227,8 @@ model Venue {
   editorName        String?
   editorAffiliation String?
   editorOrcid       String?
-  licenseUrl        String? @default("https://creativecommons.org/licenses/by/4.0/")
+  reviewModel       ReviewModel @default(DOUBLE_BLIND)
+  licenseUrl        String?     @default("https://creativecommons.org/licenses/by/4.0/")
 
   manuscripts     Manuscript[]
   editions        ConferenceEdition[]
@@ -3242,10 +3265,11 @@ model ConferenceEdition {
   location           String?
   timezone           String?
   websiteUrl         String?
-  cfpOpenAt          DateTime?
-  submissionDeadline DateTime?
-  notificationAt     DateTime?
-  cameraReadyAt      DateTime?
+  cfpOpenAt               DateTime?
+  submissionDeadline      DateTime?
+  notificationAt          DateTime?
+  cameraReadyAt           DateTime?
+  maxSubmissionsPerAuthor Int?
 
   volume         Int?
   isbn           String?
@@ -3471,15 +3495,19 @@ model ReviewTask {
   /// never rendered as HTML.
   inlineComments Json?
 
-  isCompleted        Boolean   @default(false)
-  assignedAt         DateTime  @default(now())
+  isCompleted        Boolean                @default(false)
+  invitationStatus   ReviewInvitationStatus @default(INVITED)
+  assignedAt         DateTime               @default(now())
+  respondedAt        DateTime?
   dueAt              DateTime?
   completedAt        DateTime?
+  declineReason      String?                @db.Text
   conflictDeclaredAt DateTime?
-  conflictReason     String?   @db.Text
+  conflictReason     String?                @db.Text
 
   @@unique([manuscriptId, reviewerId, round])
   @@index([reviewerId, completedAt, assignedAt(sort: Desc)])
+  @@index([reviewerId, invitationStatus, isCompleted, conflictDeclaredAt])
   @@index([manuscriptId, reviewerId, conflictDeclaredAt])
 }
 
@@ -3508,6 +3536,7 @@ model EditorialBoardMember {
   /// public label does not have to map to a permission role.
   roleTitle   String
   affiliation String?
+  country     String?
   orcid       String?
   sortOrder   Int     @default(0)
 

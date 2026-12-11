@@ -3,7 +3,7 @@
 import { useActionState, useEffect, useState } from "react";
 import { useFormStatus } from "react-dom";
 import Image from "next/image";
-import { Image as ImageIcon, Loader2, Pencil, Trash2 } from "lucide-react";
+import { Image as ImageIcon, Loader2, Pencil, Search, Trash2, X } from "lucide-react";
 import Link from "next/link";
 
 import {
@@ -33,6 +33,7 @@ export type VenueAdminRole = {
   id: string;
   roleTitle: string;
   userName: string | null;
+  userHandle: string | null;
   userEmail: string;
 };
 
@@ -391,8 +392,20 @@ function VenueCard({ venue }: { venue: VenueAdminRow }) {
                 key={role.id}
                 className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--card-border)] px-3 py-2.5 text-sm text-slate-900 dark:text-slate-100"
               >
-                <span>
-                  <span className="font-medium">{role.userName ?? role.userEmail}</span>
+                <span className="min-w-0">
+                  <span className="font-medium">
+                    {role.userName ?? role.userEmail}
+                  </span>
+                  {role.userHandle ? (
+                    <span className="ml-1.5 text-xs text-slate-500 dark:text-slate-400">
+                      @{role.userHandle}
+                    </span>
+                  ) : null}
+                  {role.userName ? (
+                    <span className="ml-1.5 text-xs text-slate-500 dark:text-slate-400">
+                      ({role.userEmail})
+                    </span>
+                  ) : null}
                   <span className="text-slate-600 dark:text-slate-300">
                     {" · "}
                     {role.roleTitle.replace(/_/g, " ").toLowerCase()}
@@ -428,6 +441,7 @@ function VenueCard({ venue }: { venue: VenueAdminRow }) {
                 id: `optimistic-${venue.id}-${email}-${roleTitle}`,
                 roleTitle,
                 userName: null,
+                userHandle: null,
                 userEmail: email,
               },
             ]);
@@ -478,21 +492,107 @@ function VenueCard({ venue }: { venue: VenueAdminRow }) {
 }
 
 export function VenueAdminPanel({ venues }: { venues: VenueAdminRow[] }) {
+  const [query, setQuery] = useState("");
+  const [typeFilter, setTypeFilter] = useState<"ALL" | "JOURNAL" | "CONFERENCE">("ALL");
+  const [statusFilter, setStatusFilter] = useState<"ALL" | "PUBLISHED" | "DRAFT">("ALL");
+
+  const normalizedQuery = query.trim().toLowerCase();
+  const filteredVenues = venues.filter((venue) => {
+    if (typeFilter !== "ALL" && venue.type !== typeFilter) return false;
+    if (statusFilter === "PUBLISHED" && !venue.isPublished) return false;
+    if (statusFilter === "DRAFT" && venue.isPublished) return false;
+    if (!normalizedQuery) return true;
+
+    const haystacks = [
+      venue.name,
+      venue.slug,
+      venue.issn ?? "",
+      venue.eissn ?? "",
+      venue.editorName ?? "",
+      ...venue.roles.flatMap((role) => [
+        role.userName ?? "",
+        role.userHandle ?? "",
+        role.userEmail,
+      ]),
+    ];
+    return haystacks.some((value) =>
+      value.toLowerCase().includes(normalizedQuery),
+    );
+  });
+
   return (
     <div className="space-y-6">
       <CreateVenueCard />
 
       <section className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="sb-heading text-lg">Venues</h2>
+          <h2 className="sb-heading text-lg">Venues ({filteredVenues.length})</h2>
           <Link href="/workspace/editorial/settings" className="sb-button-soft">Edit venue information</Link>
         </div>
+
+        {venues.length > 0 ? (
+          <div className="sb-card grid gap-3 p-3 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
+            <div className="relative">
+              <Search
+                className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400"
+                aria-hidden="true"
+              />
+              <input
+                type="search"
+                aria-label="Search venues"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="Search by venue name, slug, ISSN, or editor…"
+                className="sb-input pl-9 pr-8"
+              />
+              {query ? (
+                <button
+                  type="button"
+                  aria-label="Clear search"
+                  onClick={() => setQuery("")}
+                  className="absolute top-1/2 right-2.5 -translate-y-1/2 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+                >
+                  <X className="h-4 w-4" aria-hidden="true" />
+                </button>
+              ) : null}
+            </div>
+            <Select
+              aria-label="Filter by venue type"
+              value={typeFilter}
+              onChange={(event) =>
+                setTypeFilter(event.target.value as "ALL" | "JOURNAL" | "CONFERENCE")
+              }
+              className="sb-select"
+            >
+              <option value="ALL">All types</option>
+              <option value="JOURNAL">Journals</option>
+              <option value="CONFERENCE">Conferences</option>
+            </Select>
+            <Select
+              aria-label="Filter by publish status"
+              value={statusFilter}
+              onChange={(event) =>
+                setStatusFilter(event.target.value as "ALL" | "PUBLISHED" | "DRAFT")
+              }
+              className="sb-select"
+            >
+              <option value="ALL">All statuses</option>
+              <option value="PUBLISHED">Published</option>
+              <option value="DRAFT">Draft</option>
+            </Select>
+          </div>
+        ) : null}
+
         {venues.length === 0 ? (
           <p className="sb-card text-sm text-slate-500 dark:text-slate-400">
             No venues yet. Create the first journal above.
           </p>
+        ) : filteredVenues.length === 0 ? (
+          <p className="sb-card text-sm text-slate-500 dark:text-slate-400">
+            No venues match your search or filters.
+          </p>
         ) : (
-          venues.map((venue) => <VenueCard key={venue.id} venue={venue} />)
+          filteredVenues.map((venue) => <VenueCard key={venue.id} venue={venue} />)
         )}
       </section>
     </div>

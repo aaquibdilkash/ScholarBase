@@ -52,7 +52,13 @@ export const MAX_VENUE_BOARD_MEMBERS = 50;
 export const MAX_VENUE_BOARD_NAME = 160;
 export const MAX_VENUE_BOARD_ROLE = 100;
 export const MAX_VENUE_BOARD_AFFILIATION = 200;
+export const MAX_VENUE_BOARD_COUNTRY = 80;
 export const MAX_VENUE_BOARD_ORCID = 64;
+export const MAX_VENUE_PUBLISHER_LOCATION = 200;
+export const MAX_VENUE_COUNTRY = 80;
+export const MAX_VENUE_LANGUAGE = 80;
+export const MAX_VENUE_SUBJECT_AREA = 140;
+export const VENUE_MEDIUM_OPTIONS = ["Online", "Print", "Online and Print"] as const;
 
 /**
  * Editable starting copy for a new venue. These are intentionally stored in

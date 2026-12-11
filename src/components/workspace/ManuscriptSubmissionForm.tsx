@@ -8,9 +8,9 @@ import { FileText, Loader2, Plus, Upload, X } from "lucide-react";
 import {
   createDirectSubmissionAction,
   createManuscriptSubmissionAction,
-  createManuscriptUploadUrlAction,
   type ManuscriptSubmitResult,
 } from "@/app/actions/manuscripts";
+import { uploadSignedManuscriptFile } from "@/lib/publishing/client-upload";
 import { FieldLabel } from "@/components/ui/FieldLabel";
 import { Select } from "@/components/ui/Select";
 import { CharacterCounter } from "@/components/ui/CharacterCounter";
@@ -26,8 +26,6 @@ import {
 import { CitationAuthor } from "@/lib/publishing/citations";
 import {
   isPdfUpload,
-  MANUSCRIPT_BUCKET,
-  MANUSCRIPT_PDF_MIME,
   MAX_MANUSCRIPT_ABSTRACT,
   MAX_MANUSCRIPT_BYTES,
   MAX_MANUSCRIPT_DECLARATION,
@@ -38,7 +36,6 @@ import {
   MAX_MANUSCRIPT_TITLE,
 } from "@/lib/publishing/constants";
 import { formatFileSize } from "@/lib/format";
-import { createClient } from "@/utils/supabase/client";
 import { useFormDraft } from "@/hooks/useFormDraft";
 
 /**
@@ -80,7 +77,13 @@ export type ManuscriptSubmissionProps =
       venueName: string;
       venueType: "JOURNAL" | "CONFERENCE";
       editionId?: string;
-      editions?: readonly { id: string; label: string; slug: string; volume: number | null }[];
+      editions?: readonly {
+        id: string;
+        label: string;
+        slug: string;
+        volume: number | null;
+        maxSubmissionsPerAuthor?: number | null;
+      }[];
       defaultAuthor: {
         name: string;
         email: string;
@@ -91,7 +94,7 @@ export type ManuscriptSubmissionProps =
 
 const EMPTY_RESULT: ManuscriptSubmitResult = { success: false, message: "" };
 
-type UploadStage = "idle" | "hashing" | "uploading" | "submitting";
+type UploadStage = "idle" | "hashing" | "uploading" | "submitting" | "redirecting";
 
 type ManuscriptDraft = {
   title: string;
@@ -109,6 +112,7 @@ const STAGE_LABELS: Record<Exclude<UploadStage, "idle">, string> = {
   hashing: "Checksumming your PDF…",
   uploading: "Uploading your PDF…",
   submitting: "Recording your submission…",
+  redirecting: "Opening your submission…",
 };
 
 const SUBMISSION_STEPS = [
@@ -158,14 +162,6 @@ function initialCoAuthorRows(props: ManuscriptSubmissionProps): CoAuthorRow[] {
     rorId: author.rorId ?? "",
     creditRoles: [...(author.creditRoles ?? [])],
   }));
-}
-
-async function sha256File(file: File): Promise<string> {
-  const bytes = await file.arrayBuffer();
-  const digest = await crypto.subtle.digest("SHA-256", bytes);
-  return Array.from(new Uint8Array(digest))
-    .map((byte) => byte.toString(16).padStart(2, "0"))
-    .join("");
 }
 
 /**
@@ -413,31 +409,11 @@ export function ManuscriptSubmissionForm(props: ManuscriptSubmissionProps) {
       return;
     }
 
+    let handedOff = false;
     try {
-      setStage("hashing");
-      const sha256 = await sha256File(file);
-
-      setStage("uploading");
-      const ticket = await createManuscriptUploadUrlAction();
-      if (!ticket.success) {
-        setError(ticket.message);
-        return;
-      }
-
-      const storage = createClient();
-      // Some browsers report an empty MIME type for a real PDF. Send an
-      // explicit type so Storage stores a content type the server can verify.
-      const uploadBody =
-        file.type === MANUSCRIPT_PDF_MIME
-          ? file
-          : new Blob([file], { type: MANUSCRIPT_PDF_MIME });
-
-      const { error: uploadError } = await storage.storage
-        .from(MANUSCRIPT_BUCKET)
-        .uploadToSignedUrl(ticket.data.path, ticket.data.token, uploadBody);
-
-      if (uploadError) {
-        setError("The PDF upload failed. Please try again.");
+      const uploaded = await uploadSignedManuscriptFile(file, "PDF", setStage);
+      if (!uploaded.ok) {
+        setError(uploaded.message);
         return;
       }
 
@@ -468,10 +444,10 @@ export function ManuscriptSubmissionForm(props: ManuscriptSubmissionProps) {
         formData.set(key, value.trim());
       }
       formData.set("coAuthors", serializeCoAuthors(coAuthors));
-      formData.set("filePath", ticket.data.path);
+      formData.set("filePath", uploaded.path);
       formData.set("fileName", file.name);
       formData.set("fileSize", String(file.size));
-      formData.set("sha256", sha256);
+      formData.set("sha256", uploaded.sha256);
       const result = isInvitation
         ? await createManuscriptSubmissionAction(EMPTY_RESULT, formData)
         : await createDirectSubmissionAction(EMPTY_RESULT, formData);
@@ -480,18 +456,32 @@ export function ManuscriptSubmissionForm(props: ManuscriptSubmissionProps) {
         return;
       }
 
+      handedOff = true;
+      setStage("redirecting");
       resetDraft();
       router.push(`/workspace/submissions/${result.data.id}`);
       router.refresh();
     } catch {
       setError("Something went wrong. Please try again.");
     } finally {
-      setStage("idle");
+      if (!handedOff) setStage("idle");
     }
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-5">
+    <form
+      onSubmit={handleSubmit}
+      onKeyDown={(event) => {
+        if (
+          event.key === "Enter" &&
+          step < SUBMISSION_STEPS.length &&
+          (event.target as HTMLElement).tagName !== "TEXTAREA"
+        ) {
+          event.preventDefault();
+        }
+      }}
+      className="space-y-5"
+    >
       <div className="sb-card bg-slate-50 text-sm dark:bg-slate-900/40">
         {isInvitation ? (
           <>
@@ -561,7 +551,15 @@ export function ManuscriptSubmissionForm(props: ManuscriptSubmissionProps) {
           <Field id="submission-edition" label="Conference edition" tooltip="Every conference occurrence has its own CFP, review record, and proceedings volume.">
             <Select id="submission-edition" name="editionId" className="sb-input" value={editionId} onChange={(event) => setEditionId(event.target.value)} required>
               <option value="">Choose an open edition</option>
-              {(props.editions ?? []).map((edition) => <option key={edition.id} value={edition.id}>{edition.label}{edition.volume ? ` · Volume ${edition.volume}` : ""}</option>)}
+              {(props.editions ?? []).map((edition) => (
+                <option key={edition.id} value={edition.id}>
+                  {edition.label}
+                  {edition.volume ? ` · Volume ${edition.volume}` : ""}
+                  {edition.maxSubmissionsPerAuthor
+                    ? ` · Limit ${edition.maxSubmissionsPerAuthor} per author`
+                    : ""}
+                </option>
+              ))}
             </Select>
           </Field>
         ) : null}
@@ -939,9 +937,9 @@ export function ManuscriptSubmissionForm(props: ManuscriptSubmissionProps) {
       <div className="flex flex-wrap items-center justify-between gap-4 border-t border-[var(--card-border)] pt-4">
         <span className="min-w-0 flex-1 text-xs text-slate-500 dark:text-slate-400">You can return later; your text progress is saved on this device.</span>
         <div className="flex shrink-0 flex-wrap items-center justify-end gap-3">
-          {step > 1 ? <button type="button" onClick={goBack} disabled={busy} className="sb-button-soft">Back</button> : null}
           <Link href="/workspace/submissions" className="sb-button-soft" aria-disabled={busy}>Cancel</Link>
-          {step < SUBMISSION_STEPS.length ? <button type="button" onClick={goNext} disabled={busy} className="sb-button-primary">Continue</button> : <button type="submit" disabled={busy || overLimit || declarationsOverLimit} className="sb-button-primary">{busy ? <span className="inline-flex items-center gap-2"><Loader2 className="h-4 w-4 animate-spin" />{stageLabel}</span> : `Submit to ${venueName}`}</button>}
+          {step > 1 ? <button key="wizard-back" type="button" onClick={goBack} disabled={busy} className="sb-button-soft">Back</button> : null}
+          {step < SUBMISSION_STEPS.length ? <button key="wizard-continue" type="button" onClick={goNext} disabled={busy} className="sb-button-primary">Continue</button> : <button key="wizard-submit" type="submit" disabled={busy || overLimit || declarationsOverLimit} className="sb-button-primary">{busy ? <span className="inline-flex items-center gap-2"><Loader2 className="h-4 w-4 animate-spin" />{stageLabel}</span> : `Submit to ${venueName}`}</button>}
         </div>
       </div>
     </form>

@@ -17,9 +17,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   manuscriptFindUnique: vi.fn(),
   manuscriptFindFirst: vi.fn(),
+  manuscriptCount: vi.fn(),
   manuscriptCreate: vi.fn(),
   manuscriptUpdateMany: vi.fn(),
   venueFindUnique: vi.fn(),
+  conferenceEditionFindFirst: vi.fn(),
   roleFindMany: vi.fn(),
   roleFindFirst: vi.fn(),
   manuscriptRecusalFindUnique: vi.fn(),
@@ -27,6 +29,7 @@ const mocks = vi.hoisted(() => ({
   eventFindFirst: vi.fn(),
   eventCreate: vi.fn(),
   fileFindFirst: vi.fn(),
+  fileCreate: vi.fn(),
   transaction: vi.fn(),
   getActiveUser: vi.fn(),
   isUserAdmin: vi.fn(),
@@ -44,10 +47,12 @@ vi.mock("@/lib/db", () => ({
     manuscript: {
       findUnique: mocks.manuscriptFindUnique,
       findFirst: mocks.manuscriptFindFirst,
+      count: mocks.manuscriptCount,
       create: mocks.manuscriptCreate,
       updateMany: mocks.manuscriptUpdateMany,
     },
     venue: { findUnique: mocks.venueFindUnique },
+    conferenceEdition: { findFirst: mocks.conferenceEditionFindFirst },
     editorialRole: {
       findMany: mocks.roleFindMany,
       findFirst: mocks.roleFindFirst,
@@ -58,7 +63,7 @@ vi.mock("@/lib/db", () => ({
       findFirst: mocks.eventFindFirst,
       create: mocks.eventCreate,
     },
-    manuscriptFile: { findFirst: mocks.fileFindFirst },
+    manuscriptFile: { findFirst: mocks.fileFindFirst, create: mocks.fileCreate },
     $transaction: mocks.transaction,
   },
 }));
@@ -92,6 +97,7 @@ import {
   declineTransferInvitationAction,
   inviteAuthorToJournalAction,
   publishManuscriptAction,
+  submitRevisionAction,
   withdrawManuscriptAction,
   type ManuscriptActionResult,
   type ManuscriptSubmitResult,
@@ -236,6 +242,10 @@ beforeEach(() => {
           findFirst: mocks.manuscriptFindFirst,
           create: mocks.manuscriptCreate,
           updateMany: mocks.manuscriptUpdateMany,
+        },
+        manuscriptFile: {
+          findFirst: mocks.fileFindFirst,
+          create: mocks.fileCreate,
         },
         manuscriptEvent: { create: mocks.eventCreate },
       }),
@@ -1005,6 +1015,13 @@ describe("createDirectSubmissionAction", () => {
     expect(mocks.notifyUserById).toHaveBeenCalledWith(
       expect.objectContaining({ recipientId: "u-chair" }),
     );
+    expect(mocks.roleFindMany).toHaveBeenCalledWith({
+      where: {
+        venueId: JOURNAL.id,
+        roleTitle: { in: ["EDITOR_IN_CHIEF", "TRACK_CHAIR", "ASSOC_EDITOR"] },
+      },
+      select: { userId: true },
+    });
 
     expect(mocks.revalidatePath).toHaveBeenCalledWith(
       "/workspace/submissions",
@@ -1017,6 +1034,34 @@ describe("createDirectSubmissionAction", () => {
 
     const createArgs = mocks.manuscriptCreate.mock.calls[0][0];
     expect(createArgs.data).not.toHaveProperty("coAuthors");
+  });
+
+  it("enforces an optional per-edition author submission limit for conferences", async () => {
+    mocks.venueFindUnique.mockResolvedValue({
+      id: "venue-conf",
+      name: "ICAI",
+      slug: "icai",
+      type: "CONFERENCE",
+      isPublished: true,
+      isDemo: false,
+    });
+    mocks.conferenceEditionFindFirst.mockResolvedValue({
+      id: "ed-1",
+      label: "ICAI 2027",
+      maxSubmissionsPerAuthor: 2,
+    });
+    mocks.manuscriptCount.mockResolvedValue(2);
+
+    const result = await createDirectSubmissionAction(
+      EMPTY_SUBMIT,
+      directForm({ venueSlug: "icai", editionId: "ed-1" }),
+    );
+
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.message).toMatch(/limits each author to 2 active submissions/i);
+    }
+    expect(mocks.manuscriptCreate).not.toHaveBeenCalled();
   });
 });
 
@@ -1456,5 +1501,96 @@ describe("withdrawManuscriptAction", () => {
 
     expect(result.message).toMatch(/another session/i);
     expect(mocks.eventCreate).not.toHaveBeenCalled();
+  });
+});
+
+describe("submitRevisionAction", () => {
+  const REVISABLE = {
+    id: "ms-revision",
+    title: "Low-cost optics for rural clinics",
+    authorId: "u-author",
+    status: "REVISION_REQUIRED",
+    round: 0,
+    venueId: "venue-journal",
+    venue: { name: "Indian Journal of Optics" },
+  };
+
+  beforeEach(() => {
+    mocks.getActiveUser.mockResolvedValue({
+      frozen: false,
+      user: { id: "u-author" },
+    });
+    mocks.manuscriptFindUnique.mockResolvedValue(REVISABLE);
+    mocks.roleFindMany.mockResolvedValue([{ userId: "u-eic" }, { userId: "u-ae" }]);
+  });
+
+  it("refuses a revision when the manuscript does not request one", async () => {
+    mocks.manuscriptFindUnique.mockResolvedValue({
+      ...REVISABLE,
+      status: "UNDER_REVIEW",
+    });
+
+    const result = await submitRevisionAction(
+      EMPTY,
+      formWith({
+        manuscriptId: REVISABLE.id,
+        filePath: UPLOAD_PATH,
+        fileName: "revised.pdf",
+        fileSize: "1024",
+        sha256: SHA,
+      }),
+    );
+
+    expect(result.success).toBe(false);
+    expect(result.message).toMatch(/requests revisions/i);
+    expect(mocks.manuscriptUpdateMany).not.toHaveBeenCalled();
+  });
+
+  it("advances the round, stores the revised PDF, returns to review, and notifies the desk", async () => {
+    mocks.manuscriptUpdateMany.mockResolvedValue({ count: 1 });
+
+    const result = await submitRevisionAction(
+      EMPTY,
+      formWith({
+        manuscriptId: REVISABLE.id,
+        filePath: UPLOAD_PATH,
+        fileName: "revised.pdf",
+        fileSize: "2048",
+        sha256: SHA,
+        responseNote: "Added baseline comparison.",
+      }),
+    );
+
+    expect(result.success).toBe(true);
+    expect(mocks.manuscriptUpdateMany).toHaveBeenCalledWith({
+      where: { id: REVISABLE.id, status: "REVISION_REQUIRED" },
+      data: { status: "UNDER_REVIEW", round: 1 },
+    });
+    expect(mocks.fileCreate).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        manuscriptId: REVISABLE.id,
+        round: 1,
+        kind: "MANUSCRIPT",
+        filePath: UPLOAD_PATH,
+        sha256: SHA,
+      }),
+    });
+    expect(mocks.eventCreate).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        manuscriptId: REVISABLE.id,
+        type: "REVISION_UPLOADED",
+        fromStatus: "REVISION_REQUIRED",
+        toStatus: "UNDER_REVIEW",
+      }),
+    });
+    expect(mocks.notifyUserById).toHaveBeenCalledTimes(2);
+    expect(mocks.notifyUserById).toHaveBeenCalledWith(
+      expect.objectContaining({
+        recipientId: "u-ae",
+        type: "manuscript-revision-submitted",
+        targetType: "editorialManuscript",
+        targetId: REVISABLE.id,
+      }),
+    );
   });
 });
