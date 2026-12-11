@@ -1,0 +1,270 @@
+import {
+  DAILY_FREE_EXTRACTION_LIMIT,
+  DAILY_FREE_SYNTHESIS_LIMIT,
+  MAX_SYNTH_PAPER_TEXT,
+} from "./constants";
+import { chunkAcademicSections } from "./sections";
+import { verifyVerbatimQuote } from "./verifier";
+import type {
+  ExtractedCellPayload,
+  ExtractionColumnInput,
+  SynthesisPaperInput,
+  SynthesisReport,
+} from "./types";
+
+const GEMINI_MODEL = "gemini-3.5-flash-lite";
+const GEMINI_TIMEOUT_MS = 45_000;
+
+interface GeminiGenerateResponse {
+  candidates?: Array<{
+    content?: {
+      parts?: Array<{ text?: string }>;
+    };
+  }>;
+  error?: { message?: string; code?: number };
+}
+
+export function getUtcDateKey(date = new Date()): string {
+  return date.toISOString().slice(0, 10);
+}
+
+export function resolveGeminiApiKey(byokKey?: string | null): {
+  apiKey: string;
+  isByok: boolean;
+} {
+  const userKey = byokKey?.trim();
+  if (userKey) {
+    return { apiKey: userKey, isByok: true };
+  }
+  const serverKey = process.env.GEMINI_API_KEY?.trim();
+  if (!serverKey) {
+    throw new Error(
+      "Shared Gemini quota is not configured on this server. Paste your free Google AI Studio key in BYOK settings to extract.",
+    );
+  }
+  return { apiKey: serverKey, isByok: false };
+}
+
+export function assertQuotaWithinLimit(
+  currentCount: number,
+  kind: "extraction" | "synthesis",
+  isByok: boolean,
+): void {
+  if (isByok) return;
+  const limit =
+    kind === "extraction"
+      ? DAILY_FREE_EXTRACTION_LIMIT
+      : DAILY_FREE_SYNTHESIS_LIMIT;
+  if (currentCount >= limit) {
+    throw new Error(
+      `Daily free ${kind} limit (${limit}/day) reached. Paste your free Google AI Studio BYOK key to continue with unlimited extractions.`,
+    );
+  }
+}
+
+async function callGeminiJson(prompt: string, apiKey: string): Promise<unknown> {
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(
+    apiKey,
+  )}`;
+
+  const res = await fetch(endpoint, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      contents: [{ role: "user", parts: [{ text: prompt }] }],
+      generationConfig: {
+        temperature: 0.1,
+        responseMimeType: "application/json",
+      },
+    }),
+    signal: AbortSignal.timeout(GEMINI_TIMEOUT_MS),
+  });
+
+  if (!res.ok) {
+    const body = await res.text().catch(() => "");
+    if (res.status === 429) {
+      throw new Error("Gemini rate limit reached. Wait a few seconds or supply a BYOK key.");
+    }
+    throw new Error(`Gemini request failed (${res.status}): ${body.slice(0, 220)}`);
+  }
+
+  const data = (await res.json()) as GeminiGenerateResponse;
+  const text = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+  if (!text) {
+    throw new Error("Gemini returned an empty extraction payload.");
+  }
+
+  const cleaned = text
+    .replace(/^```json\s*/i, "")
+    .replace(/^```\s*/i, "")
+    .replace(/```$/i, "")
+    .trim();
+
+  return JSON.parse(cleaned);
+}
+
+/**
+ * Extract structured literature matrix columns grounded with exact verbatim
+ * quotes, then deterministically verify each quote against the source text.
+ */
+export async function extractGroundedMatrixCells(params: {
+  title: string;
+  sourceText: string;
+  sourceBasis: "OA_URL" | "LOCAL_BROWSER_PDF" | "ABSTRACT_ONLY";
+  columns: ExtractionColumnInput[];
+  apiKey: string;
+}): Promise<ExtractedCellPayload[]> {
+  const { cleanedText } = chunkAcademicSections(params.sourceText);
+  const boundedText = (cleanedText || params.sourceText).slice(0, MAX_SYNTH_PAPER_TEXT);
+
+  const columnList = params.columns
+    .map(
+      (c) =>
+        `- key: "${c.key}" | label: "${c.label}" | type: ${c.dataType} | instruction: ${c.promptInstruction}`,
+    )
+    .join("\n");
+
+  const prompt = `You are a rigorous systematic literature review extraction assistant.
+Extract ONLY facts explicitly stated in the provided academic paper text below (${params.sourceBasis === "ABSTRACT_ONLY" ? "ABSTRACT ONLY" : "FULL TEXT"}).
+Never invent sample sizes, software tools, p-values, or findings. If a field is not stated in the text, set value to "Not reported in provided text" and verbatimQuote to null.
+
+Paper Title: ${params.title}
+
+Columns to extract:
+${columnList}
+
+Return a strict JSON object with this exact shape:
+{
+  "cells": [
+    {
+      "columnKey": "<matching key>",
+      "value": "<concise synthesized answer>",
+      "verbatimQuote": "<exact verbatim substring copied word-for-word from the paper text supporting the value, or null>",
+      "sectionHint": "<section name such as Abstract, Methodology, Results, or Discussion, or null>"
+    }
+  ]
+}
+
+Paper Text:
+"""
+${boundedText}
+"""`;
+
+  const parsed = (await callGeminiJson(prompt, params.apiKey)) as {
+    cells?: Array<{
+      columnKey?: unknown;
+      value?: unknown;
+      verbatimQuote?: unknown;
+      sectionHint?: unknown;
+    }>;
+  };
+
+  const rawCells = Array.isArray(parsed?.cells) ? parsed.cells : [];
+  const byKey = new Map(
+    rawCells
+      .filter((c) => typeof c?.columnKey === "string")
+      .map((c) => [String(c.columnKey), c]),
+  );
+
+  return params.columns.map((col) => {
+    const raw = byKey.get(col.key);
+    const value =
+      typeof raw?.value === "string" && raw.value.trim()
+        ? raw.value.trim()
+        : "Not reported in provided text";
+    const quote =
+      typeof raw?.verbatimQuote === "string" && raw.verbatimQuote.trim()
+        ? raw.verbatimQuote.trim()
+        : null;
+    const sectionHint =
+      typeof raw?.sectionHint === "string" && raw.sectionHint.trim()
+        ? raw.sectionHint.trim()
+        : null;
+
+    const verification = verifyVerbatimQuote(quote, params.sourceText);
+
+    return {
+      columnKey: col.key,
+      value,
+      verbatimQuote: quote,
+      sectionHint,
+      isQuoteVerified: verification.isVerified,
+    };
+  });
+}
+
+/**
+ * Cross-paper Contradiction, Consensus, and Research Gap synthesis across 2-15
+ * selected studies.
+ */
+export async function synthesizeAcrossPapers(params: {
+  researchQuestion?: string | null;
+  papers: SynthesisPaperInput[];
+  apiKey: string;
+}): Promise<SynthesisReport> {
+  const dossier = params.papers
+    .map((p) => {
+      const cellsText = p.cells
+        .map(
+          (c) =>
+            `  - ${c.label}: ${c.value}${c.verbatimQuote ? ` [Quote: "${c.verbatimQuote.slice(0, 220)}"]` : ""}`,
+        )
+        .join("\n");
+      return `[${p.citationLabel}] ${p.title}${p.journalTierLabel ? ` (${p.journalTierLabel})` : ""}
+Abstract: ${(p.abstract || "No abstract").slice(0, 900)}
+Extracted Matrix:
+${cellsText || "  (No extracted columns yet)"}`;
+    })
+    .join("\n\n---\n\n");
+
+  const prompt = `You are a PhD-level systematic literature review synthesizer.
+Analyze the following ${params.papers.length} studies${params.researchQuestion ? ` for the research question: "${params.researchQuestion}"` : ""}.
+Cite papers strictly by their bracketed [citationLabel] (e.g., [Smith, 2023]). Do not invent any paper or result.
+
+Return a strict JSON object with this exact shape:
+{
+  "executiveSummary": "<2-3 sentence synthesis of the field state>",
+  "themes": [
+    {
+      "theme": "<thematic cluster name>",
+      "consensus": "<where studies agree, citing [Label]>",
+      "contradictions": "<where findings conflict and why: sample, country, method, or period>",
+      "researchGaps": "<specific unresolved gap>",
+      "supportingPapers": ["<citationLabel>"]
+    }
+  ],
+  "methodologicalGaps": ["<concrete methodological or dataset gap across the set>"],
+  "recommendedNextStudies": ["<specific publishable research question / empirical test>"]
+}
+
+Studies Dossier:
+${dossier}`;
+
+  const parsed = (await callGeminiJson(prompt, params.apiKey)) as Partial<SynthesisReport>;
+
+  return {
+    executiveSummary:
+      typeof parsed.executiveSummary === "string"
+        ? parsed.executiveSummary.trim()
+        : "Synthesis generated across selected studies.",
+    themes: Array.isArray(parsed.themes)
+      ? parsed.themes
+          .filter((t) => t && typeof t.theme === "string")
+          .map((t) => ({
+            theme: String(t.theme),
+            consensus: String(t.consensus ?? ""),
+            contradictions: String(t.contradictions ?? ""),
+            researchGaps: String(t.researchGaps ?? ""),
+            supportingPapers: Array.isArray(t.supportingPapers)
+              ? t.supportingPapers.map(String)
+              : [],
+          }))
+      : [],
+    methodologicalGaps: Array.isArray(parsed.methodologicalGaps)
+      ? parsed.methodologicalGaps.map(String)
+      : [],
+    recommendedNextStudies: Array.isArray(parsed.recommendedNextStudies)
+      ? parsed.recommendedNextStudies.map(String)
+      : [],
+  };
+}

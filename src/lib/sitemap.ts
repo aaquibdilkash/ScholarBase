@@ -89,6 +89,7 @@ export const STATIC_PATHS = [
   "/contributions",
   "/help",
   "/shield",
+  "/literature-review",
   "/contact",
   "/about",
   "/careers",

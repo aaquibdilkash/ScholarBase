@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import DetailPageCardShell from "@/components/cards/DetailPageCardShell";
 import { JsonLd } from "@/components/seo/JsonLd";
@@ -297,6 +298,14 @@ const JournalDetailPage = async ({
           <h1 className="max-w-full break-words text-lg sm:text-xl md:text-2xl font-bold text-slate-950 [overflow-wrap:anywhere]">
             {j.title}
           </h1>
+          <div className="mt-2">
+            <Link
+              href="/synth"
+              className="inline-flex items-center gap-1.5 rounded-full bg-sky-500/10 px-3 py-1 text-xs font-semibold text-sky-700 hover:bg-sky-500/20 dark:text-sky-300"
+            >
+              Screen papers from this journal in ScholarSynth →
+            </Link>
+          </div>
         </div>
         <div className="flex w-auto shrink-0 justify-end">
           <JournalHeaderActions

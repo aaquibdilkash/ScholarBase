@@ -57,4 +57,20 @@ describe("Select", () => {
     expect(trigger?.className).toContain("rounded-lg");
     expect(trigger?.className).toContain("border-slate-300");
   });
+
+  it("truncates long selected option labels onto a single line", () => {
+    act(() => {
+      root.render(
+        <Select id="preset" value="long" onChange={() => {}}>
+          <option value="long">
+            Empirical Quantitative — Ideal for Finance, Management, Economics &amp; Social Sciences
+          </option>
+        </Select>,
+      );
+    });
+
+    const labelSpan = container.querySelector("button span");
+    expect(labelSpan?.className).toContain("truncate");
+    expect(labelSpan?.className).toContain("min-w-0");
+  });
 });

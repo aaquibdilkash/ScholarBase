@@ -169,10 +169,14 @@ export function Select({
         onClick={() => setOpen((current) => !current)}
         onKeyDown={onTriggerKeyDown}
       >
-        <span className={!selectedOption?.value ? "text-slate-400" : ""}>
+        <span
+          className={`min-w-0 flex-1 truncate ${
+            !selectedOption?.value ? "text-slate-400" : ""
+          }`.trim()}
+        >
           {selectedOption?.label}
         </span>
-        <span className="sb-select-chevron" aria-hidden="true">
+        <span className="sb-select-chevron shrink-0" aria-hidden="true">
           ⌄
         </span>
       </button>

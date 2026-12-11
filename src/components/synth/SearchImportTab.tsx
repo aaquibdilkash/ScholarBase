@@ -1,0 +1,660 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import {
+  CheckSquare,
+  Database,
+  History,
+  Loader2,
+  Plus,
+  Search,
+  Square,
+  Trash2,
+  UploadCloud,
+} from "lucide-react";
+import { importPapersToProjectAction } from "@/app/actions/synth";
+import { Select } from "@/components/ui/Select";
+import { useToast } from "@/components/ui/Toast";
+import { compileAllDatabaseQueries } from "@/lib/synth/boolean";
+import { FRAMEWORK_ROLES } from "@/lib/synth/constants";
+import { deduplicateRecords, parseBibliographicFile } from "@/lib/synth/parsers";
+import type {
+  ConceptBlock,
+  JournalTierBadge,
+  PaperCandidate,
+  SearchDatabaseTarget,
+  SynthFramework,
+} from "@/lib/synth/types";
+import { JournalTierBadges } from "./JournalTierBadges";
+import type { WorkspaceSearchLogDTO } from "./workspaceTypes";
+
+export function SearchImportTab({
+  projectId,
+  framework,
+  initialBlocks,
+  searchLogs,
+  onImported,
+}: {
+  projectId: string;
+  framework: string;
+  initialBlocks: ConceptBlock[] | null;
+  searchLogs: WorkspaceSearchLogDTO[];
+  onImported: () => Promise<void>;
+}) {
+  const { toast } = useToast();
+  const fw = (["PICO", "SPIDER", "PCC", "CUSTOM"].includes(framework)
+    ? framework
+    : "PICO") as SynthFramework;
+
+  const [blocks, setBlocks] = useState<ConceptBlock[]>(
+    initialBlocks && initialBlocks.length > 0
+      ? initialBlocks
+      : FRAMEWORK_ROLES[fw].map((role, idx) => ({
+          id: `blk-${idx}`,
+          role,
+          terms: [],
+        })),
+  );
+  const [termDrafts, setTermDrafts] = useState<Record<string, string>>({});
+  const [rawQuery, setRawQuery] = useState("");
+  const [abdcFilter, setAbdcFilter] = useState("");
+  const [scopusFilter, setScopusFilter] = useState("");
+  const [wosFilter, setWosFilter] = useState("");
+  const [yearFrom, setYearFrom] = useState("2018");
+  const [yearTo, setYearTo] = useState("2026");
+  const [openAccessOnly, setOpenAccessOnly] = useState(false);
+
+  const [searching, setSearching] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [results, setResults] = useState<PaperCandidate[]>([]);
+  const [totalHits, setTotalHits] = useState(0);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [activeDbView, setActiveDbView] = useState<SearchDatabaseTarget>("OPENALEX");
+
+  const compiledAll = useMemo(() => compileAllDatabaseQueries(blocks), [blocks]);
+  const effectiveQuery = rawQuery.trim() || compiledAll.OPENALEX;
+
+  const addTerm = (blockId: string) => {
+    const val = (termDrafts[blockId] ?? "").trim();
+    if (!val) return;
+    setBlocks((prev) =>
+      prev.map((b) =>
+        b.id === blockId && !b.terms.includes(val)
+          ? { ...b, terms: [...b.terms, val] }
+          : b,
+      ),
+    );
+    setTermDrafts((prev) => ({ ...prev, [blockId]: "" }));
+  };
+
+  const runSearch = async () => {
+    if (!effectiveQuery && !abdcFilter && !scopusFilter && !wosFilter) {
+      toast("Enter search terms or select a journal quality filter.", "error");
+      return;
+    }
+    setSearching(true);
+    try {
+      const params = new URLSearchParams({
+        q: effectiveQuery,
+        perPage: "40",
+      });
+      if (abdcFilter) params.set("abdc", abdcFilter);
+      if (scopusFilter) params.set("scopus", scopusFilter);
+      if (wosFilter) params.set("wos", wosFilter);
+      if (yearFrom) params.set("yearFrom", yearFrom);
+      if (yearTo) params.set("yearTo", yearTo);
+      if (openAccessOnly) params.set("oa", "true");
+
+      const res = await fetch(`/api/synth/search?${params.toString()}`);
+      const data = (await res.json()) as {
+        results?: PaperCandidate[];
+        totalOpenAlexHits?: number;
+        error?: string;
+      };
+      if (!res.ok) {
+        toast(data.error || "Search failed.", "error");
+        return;
+      }
+      const list = data.results ?? [];
+      setResults(list);
+      setTotalHits(data.totalOpenAlexHits ?? list.length);
+      setSelectedIds(new Set(list.map((r) => r.tempId)));
+    } catch {
+      toast("Network error running OpenAlex search.", "error");
+    } finally {
+      setSearching(false);
+    }
+  };
+
+  const importSelected = async () => {
+    const picked = results.filter((r) => selectedIds.has(r.tempId));
+    if (picked.length === 0) {
+      toast("Select at least one paper to import.", "error");
+      return;
+    }
+    setImporting(true);
+    try {
+      const res = await importPapersToProjectAction({
+        projectId,
+        sourceDatabase: "OPENALEX",
+        addedVia: "SEARCH",
+        queryString: effectiveQuery || "Journal tier filtered search",
+        filtersJson: {
+          abdcFilter,
+          scopusFilter,
+          wosFilter,
+          yearFrom,
+          yearTo,
+          openAccessOnly,
+        },
+        totalHits,
+        candidates: picked.map((p) => ({
+          openAlexId: p.openAlexId,
+          doi: p.doi,
+          title: p.title,
+          authors: p.authors,
+          publicationYear: p.publicationYear,
+          abstract: p.abstract,
+          journalName: p.journalName,
+          journalIssn: p.journalIssn,
+          oaPdfUrl: p.oaPdfUrl,
+          landingUrl: p.landingUrl,
+          citationCount: p.citationCount,
+          referencedCount: p.referencedCount,
+          referencedWorks: p.referencedWorks,
+          journalTier: p.journalTier
+            ? {
+                journalId: p.journalTier.journalId,
+                abdcRanking: p.journalTier.abdcRanking,
+                scopusQuartile: p.journalTier.scopusQuartile,
+                wosIndex: p.journalTier.wosIndex,
+                jcrImpactFactor: p.journalTier.jcrImpactFactor,
+              }
+            : null,
+        })),
+      });
+
+      if (!res.success) {
+        toast(res.error, "error");
+        return;
+      }
+      toast(
+        `Imported ${res.data.importedCount} papers (${res.data.duplicatesSkipped} duplicates skipped).`,
+        "success",
+      );
+      await onImported();
+    } finally {
+      setImporting(false);
+    }
+  };
+
+  const handleFileImport = async (files: FileList | null) => {
+    if (!files || files.length === 0) return;
+    setImporting(true);
+    try {
+      const parsed = [];
+      for (const file of Array.from(files)) {
+        const text = await file.text();
+        parsed.push(...parseBibliographicFile(file.name, text));
+      }
+      if (parsed.length === 0) {
+        toast("No valid records found in the uploaded RIS/BibTeX/CSV files.", "error");
+        return;
+      }
+      const dedup = deduplicateRecords(parsed);
+      const batch = dedup.unique.slice(0, 300);
+
+      // Enrich ISSNs against ScholarBase's Journal table AND backfill DOI
+      // metadata (OA PDF links, OpenAlex IDs, abstracts) from OpenAlex in parallel
+      const tierMap = new Map<number, JournalTierBadge>();
+      const doiMap = new Map<string, PaperCandidate>();
+
+      const uniqueDois = Array.from(
+        new Set(batch.map((r) => r.doi).filter((d): d is string => Boolean(d))),
+      ).slice(0, 200);
+
+      const [tagRes, doiRes] = await Promise.all([
+        fetch("/api/synth/tag-journals", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            items: batch.map((r, idx) => ({ index: idx, issn: r.journalIssn })),
+          }),
+        }),
+        uniqueDois.length > 0
+          ? fetch("/api/synth/enrich-dois", {
+              method: "POST",
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify({ dois: uniqueDois }),
+            }).catch(() => null)
+          : Promise.resolve(null),
+      ]);
+
+      if (tagRes.ok) {
+        const tagJson = (await tagRes.json()) as {
+          matches?: Record<string, JournalTierBadge>;
+        };
+        for (const [k, badge] of Object.entries(tagJson.matches ?? {})) {
+          tierMap.set(Number(k), badge);
+        }
+      }
+
+      if (doiRes && doiRes.ok) {
+        const doiJson = (await doiRes.json()) as {
+          enriched?: Record<string, PaperCandidate>;
+        };
+        for (const [doi, candidate] of Object.entries(doiJson.enriched ?? {})) {
+          doiMap.set(doi.toLowerCase(), candidate);
+        }
+      }
+
+      const res = await importPapersToProjectAction({
+        projectId,
+        sourceDatabase: "SCOPUS_IMPORT",
+        addedVia: "IMPORT",
+        queryString: `File import (${Array.from(files)
+          .map((f) => f.name)
+          .join(", ")})`,
+        totalHits: parsed.length,
+        candidates: batch.map((r, idx) => {
+          const oa = r.doi ? doiMap.get(r.doi.toLowerCase()) : undefined;
+          const badge = tierMap.get(idx) ?? oa?.journalTier ?? null;
+          return {
+            openAlexId: oa?.openAlexId ?? null,
+            doi: r.doi,
+            title: r.title,
+            authors: r.authors.length > 0 ? r.authors : oa?.authors ?? [],
+            publicationYear: r.publicationYear ?? oa?.publicationYear ?? null,
+            abstract: r.abstract || oa?.abstract || null,
+            journalName: badge?.journalTitle || r.journalName || oa?.journalName || null,
+            journalIssn: r.journalIssn || oa?.journalIssn || null,
+            oaPdfUrl: oa?.oaPdfUrl ?? null,
+            landingUrl: r.landingUrl || oa?.landingUrl || null,
+            citationCount: oa?.citationCount ?? 0,
+            referencedCount: oa?.referencedCount ?? 0,
+            referencedWorks: oa?.referencedWorks ?? [],
+            journalTier: badge
+              ? {
+                  journalId: badge.journalId,
+                  abdcRanking: badge.abdcRanking,
+                  scopusQuartile: badge.scopusQuartile,
+                  wosIndex: badge.wosIndex,
+                  jcrImpactFactor: badge.jcrImpactFactor,
+                }
+              : null,
+          };
+        }),
+      });
+
+      if (!res.success) {
+        toast(res.error, "error");
+        return;
+      }
+      toast(
+        `Imported ${res.data.importedCount} records (${res.data.duplicatesSkipped + dedup.duplicatesSkipped} duplicates logged).`,
+        "success",
+      );
+      await onImported();
+    } finally {
+      setImporting(false);
+    }
+  };
+
+  return (
+    <div className="space-y-5">
+      {/* Concept Builder + Multi-Database Syntax */}
+      <div className="rounded-3xl border border-slate-200/80 bg-white/90 p-4 sm:p-5 dark:border-slate-800 dark:bg-slate-900/85">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-sm font-bold text-slate-950 sm:text-base dark:text-white">
+            1. PRISMA-S Query Builder ({fw})
+          </h2>
+          <div className="flex flex-wrap gap-1">
+            {(["OPENALEX", "SCOPUS", "WOS", "PUBMED", "IEEE"] as SearchDatabaseTarget[]).map(
+              (db) => (
+                <button
+                  key={db}
+                  type="button"
+                  onClick={() => setActiveDbView(db)}
+                  className={`rounded-lg px-2 py-1 text-[11px] font-semibold ${
+                    activeDbView === db
+                      ? "bg-slate-900 text-white dark:bg-sky-600"
+                      : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"
+                  }`}
+                >
+                  {db}
+                </button>
+              ),
+            )}
+          </div>
+        </div>
+
+        <div className="grid gap-3 md:grid-cols-2">
+          {blocks.map((block) => (
+            <div
+              key={block.id}
+              className="rounded-2xl border border-slate-200 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-950/60"
+            >
+              <div className="mb-1.5 text-[11px] font-bold uppercase tracking-wide text-slate-500">
+                {block.role}
+              </div>
+              <div className="mb-2 flex flex-wrap gap-1.5">
+                {block.terms.map((t) => (
+                  <span
+                    key={t}
+                    className="inline-flex items-center gap-1 rounded-full bg-sky-500/10 px-2.5 py-0.5 text-xs font-medium text-sky-800 dark:text-sky-200"
+                  >
+                    {t}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setBlocks((prev) =>
+                          prev.map((b) =>
+                            b.id === block.id
+                              ? { ...b, terms: b.terms.filter((x) => x !== t) }
+                              : b,
+                          ),
+                        )
+                      }
+                    >
+                      <Trash2 className="h-3 w-3" />
+                    </button>
+                  </span>
+                ))}
+              </div>
+              <div className="flex gap-1.5">
+                <input
+                  type="text"
+                  value={termDrafts[block.id] ?? ""}
+                  onChange={(e) =>
+                    setTermDrafts((prev) => ({ ...prev, [block.id]: e.target.value }))
+                  }
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      addTerm(block.id);
+                    }
+                  }}
+                  placeholder="Add keyword/synonym..."
+                  className="sb-input !py-1.5 !text-xs"
+                />
+                <button
+                  type="button"
+                  onClick={() => addTerm(block.id)}
+                  className="rounded-xl bg-slate-900 px-2.5 text-white dark:bg-sky-600"
+                >
+                  <Plus className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <div className="mt-3 rounded-2xl border border-slate-200 bg-slate-50 p-2.5 text-xs dark:border-slate-800 dark:bg-slate-950">
+          <span className="font-semibold text-slate-500">{activeDbView} Syntax: </span>
+          <code className="break-words text-slate-800 dark:text-slate-200">
+            {compiledAll[activeDbView] || "Add terms above or type a custom query below."}
+          </code>
+        </div>
+
+        {/* Search Controls + Journal Quality Filters */}
+        <div className="mt-4 space-y-3">
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <input
+              type="text"
+              value={rawQuery}
+              onChange={(e) => setRawQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  runSearch();
+                }
+              }}
+              placeholder={
+                compiledAll.OPENALEX ||
+                'Or enter direct search (e.g., "ESG disclosure" AND "cost of capital")'
+              }
+              className="sb-input flex-1"
+            />
+            <button
+              type="button"
+              onClick={runSearch}
+              disabled={searching}
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-60 dark:bg-sky-600"
+            >
+              {searching ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Search className="h-4 w-4" />
+              )}
+              Search OpenAlex
+            </button>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+            <Select
+              value={abdcFilter}
+              onChange={(e) => setAbdcFilter(e.target.value)}
+              aria-label="ABDC Tier Filter"
+              containerClassName="min-w-0 w-full"
+              className="!py-2 !text-xs"
+            >
+              <option value="">ABDC: Any</option>
+              <option value="A_STAR">ABDC A* Only</option>
+              <option value="A_STAR,A">ABDC A* &amp; A</option>
+              <option value="A_STAR,A,B">ABDC A*, A &amp; B</option>
+            </Select>
+
+            <Select
+              value={scopusFilter}
+              onChange={(e) => setScopusFilter(e.target.value)}
+              aria-label="Scopus Quartile Filter"
+              containerClassName="min-w-0 w-full"
+              className="!py-2 !text-xs"
+            >
+              <option value="">Scopus: Any</option>
+              <option value="Q1">Scopus Q1</option>
+              <option value="Q1,Q2">Scopus Q1 &amp; Q2</option>
+            </Select>
+
+            <Select
+              value={wosFilter}
+              onChange={(e) => setWosFilter(e.target.value)}
+              aria-label="WoS Index Filter"
+              containerClassName="min-w-0 w-full"
+              className="!py-2 !text-xs"
+            >
+              <option value="">WoS: Any</option>
+              <option value="SSCI">WoS SSCI</option>
+              <option value="SCIE">WoS SCIE</option>
+              <option value="SSCI,SCIE">SSCI + SCIE</option>
+            </Select>
+
+            <div className="flex items-center gap-1">
+              <input
+                type="number"
+                value={yearFrom}
+                onChange={(e) => setYearFrom(e.target.value)}
+                aria-label="From Year"
+                placeholder="From"
+                className="sb-input !py-2 !text-xs"
+              />
+              <span className="text-xs text-slate-400">–</span>
+              <input
+                type="number"
+                value={yearTo}
+                onChange={(e) => setYearTo(e.target.value)}
+                aria-label="To Year"
+                placeholder="To"
+                className="sb-input !py-2 !text-xs"
+              />
+            </div>
+
+            <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300">
+              <input
+                type="checkbox"
+                checked={openAccessOnly}
+                onChange={(e) => setOpenAccessOnly(e.target.checked)}
+                className="h-4 w-4 rounded"
+              />
+              OA PDFs Only
+            </label>
+          </div>
+        </div>
+      </div>
+
+      {/* Results Import Bar */}
+      {results.length > 0 && (
+        <div className="space-y-3 rounded-3xl border border-slate-200/80 bg-white/90 p-4 sm:p-5 dark:border-slate-800 dark:bg-slate-900/85">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+              Showing {results.length} matching records (OpenAlex total hits: {totalHits.toLocaleString()}) ·{" "}
+              <span className="text-sky-600">{selectedIds.size} selected</span>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() =>
+                  setSelectedIds(
+                    selectedIds.size === results.length
+                      ? new Set()
+                      : new Set(results.map((r) => r.tempId)),
+                  )
+                }
+                className="rounded-xl border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:text-slate-200"
+              >
+                {selectedIds.size === results.length ? "Deselect All" : "Select All"}
+              </button>
+              <button
+                type="button"
+                onClick={importSelected}
+                disabled={importing}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-60"
+              >
+                {importing ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Database className="h-3.5 w-3.5" />
+                )}
+                Add {selectedIds.size} to Screening Queue
+              </button>
+            </div>
+          </div>
+
+          <div className="max-h-[460px] space-y-2.5 overflow-y-auto pr-1">
+            {results.map((paper) => {
+              const checked = selectedIds.has(paper.tempId);
+              return (
+                <div
+                  key={paper.tempId}
+                  onClick={() => {
+                    setSelectedIds((prev) => {
+                      const next = new Set(prev);
+                      if (next.has(paper.tempId)) next.delete(paper.tempId);
+                      else next.add(paper.tempId);
+                      return next;
+                    });
+                  }}
+                  className={`cursor-pointer rounded-2xl border p-3.5 transition ${
+                    checked
+                      ? "border-sky-500 bg-sky-500/5"
+                      : "border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950"
+                  }`}
+                >
+                  <div className="flex items-start gap-3">
+                    <div className="mt-0.5 text-sky-600">
+                      {checked ? (
+                        <CheckSquare className="h-4 w-4" />
+                      ) : (
+                        <Square className="h-4 w-4 text-slate-400" />
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1 space-y-1.5">
+                      <div className="flex flex-col gap-1.5 sm:flex-row sm:items-start sm:justify-between">
+                        <p className="text-sm font-semibold text-slate-950 dark:text-slate-100">
+                          {paper.title}
+                        </p>
+                        <JournalTierBadges
+                          abdcRanking={paper.journalTier?.abdcRanking}
+                          scopusQuartile={paper.journalTier?.scopusQuartile}
+                          wosIndex={paper.journalTier?.wosIndex}
+                          jcrImpactFactor={paper.journalTier?.jcrImpactFactor}
+                          compact
+                        />
+                      </div>
+                      <p className="text-xs text-slate-600 dark:text-slate-400">
+                        {paper.authors.slice(0, 3).join(", ") || "Unknown authors"}
+                        {paper.publicationYear ? ` · ${paper.publicationYear}` : ""}
+                        {paper.journalName ? ` · ${paper.journalName}` : ""} · Citations:{" "}
+                        {paper.citationCount}
+                        {paper.oaPdfUrl ? " · Legal OA PDF" : ""}
+                      </p>
+                      {paper.abstract && (
+                        <p className="line-clamp-2 text-xs text-slate-600 dark:text-slate-400">
+                          {paper.abstract}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* Multi-Database RIS / BIB / CSV Import */}
+      <div className="grid gap-4 lg:grid-cols-2">
+        <label className="flex cursor-pointer flex-col items-center justify-center rounded-3xl border-2 border-dashed border-slate-300 bg-white/75 px-4 py-6 text-center transition hover:border-sky-500 dark:border-slate-700 dark:bg-slate-900/75">
+          <input
+            type="file"
+            accept=".ris,.bib,.csv,.txt"
+            multiple
+            className="sr-only"
+            onChange={(e) => handleFileImport(e.target.files)}
+          />
+          <UploadCloud className="h-7 w-7 text-sky-600" />
+          <p className="mt-2 text-sm font-semibold text-slate-900 dark:text-white">
+            Import Scopus / WoS / PubMed Exports (.ris, .bib, .csv)
+          </p>
+          <p className="mt-1 text-xs text-slate-500">
+            Auto-deduplicates against papers already in this review and logs PRISMA duplicate counts.
+          </p>
+        </label>
+
+        {/* PRISMA-S Audit Log */}
+        <div className="rounded-3xl border border-slate-200/80 bg-white/90 p-4 dark:border-slate-800 dark:bg-slate-900/85">
+          <div className="mb-2.5 flex items-center gap-2">
+            <History className="h-4 w-4 text-slate-500" />
+            <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+              PRISMA-S Search Audit Log ({searchLogs.length})
+            </h3>
+          </div>
+          {searchLogs.length === 0 ? (
+            <p className="text-xs text-slate-500">
+              Every OpenAlex import or file upload records an immutable query &amp; timestamp here.
+            </p>
+          ) : (
+            <div className="max-h-40 space-y-2 overflow-y-auto pr-1">
+              {searchLogs.map((log) => (
+                <div
+                  key={log.id}
+                  className="rounded-xl border border-slate-100 bg-slate-50 p-2.5 text-xs dark:border-slate-800 dark:bg-slate-950"
+                >
+                  <div className="flex items-center justify-between font-semibold text-slate-800 dark:text-slate-200">
+                    <span>{log.sourceDatabase}</span>
+                    <span>
+                      +{log.importedCount} added · {log.duplicatesSkipped} dedup
+                    </span>
+                  </div>
+                  <p className="mt-0.5 line-clamp-1 text-[11px] text-slate-500">
+                    {new Date(log.executedAt).toISOString().slice(0, 10)} — {log.queryString}
+                  </p>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,143 @@
+import { describe, expect, it, vi } from "vitest";
+import { assertQuotaWithinLimit, resolveGeminiApiKey } from "@/lib/synth/extractor";
+import {
+  matchesJournalTierFilters,
+  normalizeOpenAlexSourceId,
+  resolveJournalTierBadge,
+} from "@/lib/synth/journal-tiers";
+import {
+  assertSafeOaUrl,
+  assertSafeOaUrlWithDns,
+  extractOaPdfInMemory,
+  isPrivateOrBlockedHost,
+} from "@/lib/synth/oa-resolver";
+import { reconstructAbstract } from "@/lib/synth/openalex";
+
+const lookupMock = vi.fn();
+
+vi.mock("node:dns/promises", () => ({
+  lookup: (...args: unknown[]) => lookupMock(...args),
+}));
+
+describe("assertSafeOaUrl & DNS/Redirect SSRF Guard", () => {
+  it("allows standard public HTTPS PDF URLs", () => {
+    const parsed = assertSafeOaUrl("https://arxiv.org/pdf/2401.00001.pdf");
+    expect(parsed.hostname).toBe("arxiv.org");
+  });
+
+  it("blocks localhost, metadata IPs, private CIDRs, IPv4-mapped IPv6, and custom ports", () => {
+    expect(() => assertSafeOaUrl("http://127.0.0.1/secret.pdf")).toThrow();
+    expect(() => assertSafeOaUrl("http://169.254.169.254/latest/meta-data")).toThrow();
+    expect(() => assertSafeOaUrl("http://10.0.0.5/internal.pdf")).toThrow();
+    expect(() => assertSafeOaUrl("https://localhost/file.pdf")).toThrow();
+    expect(() => assertSafeOaUrl("https://example.org:8443/file.pdf")).toThrow();
+    expect(isPrivateOrBlockedHost("::ffff:127.0.0.1")).toBe(true);
+    expect(isPrivateOrBlockedHost("::ffff:10.0.0.1")).toBe(true);
+    expect(isPrivateOrBlockedHost("93.184.216.34")).toBe(false);
+  });
+
+  it("blocks domains that resolve via DNS to private/loopback IPs", async () => {
+    lookupMock.mockResolvedValue([{ address: "127.0.0.1", family: 4 }]);
+    await expect(
+      assertSafeOaUrlWithDns("https://rebind.example.com/paper.pdf"),
+    ).rejects.toThrow(/private address/i);
+
+    lookupMock.mockResolvedValue([{ address: "104.18.20.1", family: 4 }]);
+    const ok = await assertSafeOaUrlWithDns("https://arxiv.org/pdf/2401.00001.pdf");
+    expect(ok.hostname).toBe("arxiv.org");
+  });
+
+  it("blocks 302 redirects targeting private loopback addresses", async () => {
+    lookupMock.mockResolvedValue([{ address: "104.18.20.1", family: 4 }]);
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = vi.fn().mockResolvedValue(
+      new Response(null, {
+        status: 302,
+        headers: { location: "http://127.0.0.1/admin" },
+      }),
+    ) as typeof fetch;
+
+    try {
+      await expect(
+        extractOaPdfInMemory("https://arxiv.org/pdf/2401.00001.pdf"),
+      ).rejects.toThrow(/Blocked non-public host/i);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it("rejects non-PDF payloads lacking the %PDF- magic header", async () => {
+    lookupMock.mockResolvedValue([{ address: "104.18.20.1", family: 4 }]);
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = vi.fn().mockResolvedValue(
+      new Response("<html><body>Not a PDF</body></html>", {
+        status: 200,
+        headers: { "content-type": "application/pdf" },
+      }),
+    ) as typeof fetch;
+
+    try {
+      await expect(
+        extractOaPdfInMemory("https://arxiv.org/pdf/2401.00001.pdf"),
+      ).rejects.toThrow(/not a valid PDF/i);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+});
+
+describe("Gemini quota and BYOK resolution", () => {
+  it("enforces daily free limits only when not using BYOK", () => {
+    expect(() => assertQuotaWithinLimit(14, "extraction", false)).not.toThrow();
+    expect(() => assertQuotaWithinLimit(15, "extraction", false)).toThrow();
+    expect(() => assertQuotaWithinLimit(999, "extraction", true)).not.toThrow();
+  });
+
+  it("prefers explicit BYOK key over environment key", () => {
+    const info = resolveGeminiApiKey("user-byok-key-123");
+    expect(info).toEqual({ apiKey: "user-byok-key-123", isByok: true });
+  });
+});
+
+describe("OpenAlex abstract reconstruction & Journal tier matching", () => {
+  it("reconstructs OpenAlex inverted index abstracts in word order", () => {
+    const abstract = reconstructAbstract({
+      Green: [0],
+      finance: [1],
+      reduces: [2],
+      "emissions.": [3],
+    });
+    expect(abstract).toBe("Green finance reduces emissions.");
+  });
+
+  it("resolves and filters journal tiers by OpenAlex Source ID or ISSN", () => {
+    const badge = {
+      journalId: "j1",
+      journalTitle: "Journal of Finance",
+      abdcRanking: "A_STAR" as const,
+      scopusQuartile: "Q1" as const,
+      wosIndex: "SSCI" as const,
+      wosQuartile: "Q1" as const,
+      jcrImpactFactor: 7.6,
+      jcrQuartile: "Q1" as const,
+      openAlexSourceId: "S12345",
+    };
+
+    const lookup = {
+      byOpenAlexId: { S12345: badge },
+      byIssn: { "00221082": badge },
+    };
+
+    expect(normalizeOpenAlexSourceId("https://openalex.org/s12345")).toBe("S12345");
+    expect(
+      resolveJournalTierBadge(lookup, { openAlexSourceId: "https://openalex.org/S12345" }),
+    )?.toEqual(badge);
+    expect(
+      resolveJournalTierBadge(lookup, { issns: ["0022-1082"] }),
+    )?.toEqual(badge);
+
+    expect(matchesJournalTierFilters(badge, { abdcTiers: ["A_STAR"] })).toBe(true);
+    expect(matchesJournalTierFilters(badge, { abdcTiers: ["B"] })).toBe(false);
+    expect(matchesJournalTierFilters(null, { scopusQuartiles: ["Q1"] })).toBe(false);
+  });
+});

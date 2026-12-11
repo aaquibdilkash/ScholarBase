@@ -108,6 +108,12 @@ const getSitemapData = unstable_cache(
           venue: { select: { slug: true, type: true } },
         },
       }),
+      prisma.literatureWork.findMany({
+        where: { isIndexable: true, slug: { not: null } },
+        select: { slug: true, enrichedAt: true, createdAt: true },
+        orderBy: { enrichedAt: "desc" },
+        take: 10000,
+      }),
     ]),
   ["sitemap-content"],
   { revalidate: 86400 },
@@ -132,6 +138,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     users,
     venues,
     publishedPapers,
+    synthWorks,
   ] = await getSitemapData();
 
   const venuePath = (type: "JOURNAL" | "CONFERENCE") =>
@@ -164,6 +171,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       url: `${SITE_URL}${venuePath(paper.venue.type)}/${paper.venue.slug}/article/${paper.id}`,
       lastModified: paper.publishedAt ?? undefined,
     })),
+    ...synthWorks
+      .filter((w): w is typeof w & { slug: string } => Boolean(w.slug))
+      .map((work) => ({
+        url: `${SITE_URL}/synth/papers/${work.slug}`,
+        lastModified: work.enrichedAt ?? work.createdAt,
+      })),
   ];
 
   return capSitemap([...staticEntries(), ...dynamicRoutes]);
