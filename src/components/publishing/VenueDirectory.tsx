@@ -70,11 +70,11 @@ export function VenueDirectory({
         </p>
 
         <div className="mt-4 flex flex-wrap gap-2 text-xs">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--card-border)] bg-[var(--surface)] px-3 py-1 font-medium text-slate-700 dark:text-slate-200">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-(--card-border) bg-(--surface) px-3 py-1 font-medium text-slate-700 dark:text-slate-200">
             <ShieldCheck className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
             Zero APC / Fee-free publishing
           </span>
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--card-border)] bg-[var(--surface)] px-3 py-1 font-medium text-slate-700 dark:text-slate-200">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-(--card-border) bg-(--surface) px-3 py-1 font-medium text-slate-700 dark:text-slate-200">
             {isJournal ? (
               <BookOpen className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" aria-hidden="true" />
             ) : (
@@ -104,11 +104,11 @@ export function VenueDirectory({
             />
           </div>
           <div className="flex items-center gap-2">
-            <button type="submit" className="sb-button-primary min-h-[42px] flex-1 sm:flex-initial">
+            <button type="submit" className="sb-button-primary min-h-10.5 flex-1 sm:flex-initial">
               Search
             </button>
             {trimmedQuery ? (
-              <Link href={base} className="sb-button-soft inline-flex min-h-[42px] items-center">
+              <Link href={base} className="sb-button-soft inline-flex min-h-10.5 items-center">
                 Clear
               </Link>
             ) : null}
@@ -117,7 +117,7 @@ export function VenueDirectory({
       </section>
 
       {venues.length === 0 ? (
-        <div className="mt-8 rounded-2xl border border-dashed border-[var(--card-border)] px-5 py-10 text-center">
+        <div className="mt-8 rounded-2xl border border-dashed border-(--card-border) px-5 py-10 text-center">
           <p className="text-sm font-medium text-slate-700 dark:text-slate-300">
             {trimmedQuery
               ? `No ${isJournal ? "journals" : "conferences"} matched “${trimmedQuery}”.`
@@ -161,7 +161,7 @@ export function VenueDirectory({
                         width={64}
                         height={64}
                         unoptimized
-                        className="h-14 w-14 shrink-0 rounded-xl border border-[var(--card-border)] object-cover"
+                        className="h-14 w-14 shrink-0 rounded-xl border border-(--card-border) object-cover"
                       />
                     ) : (
                       <div
@@ -182,7 +182,7 @@ export function VenueDirectory({
                             {isJournal ? "Research journal" : "Proceedings series"}
                           </span>
                         )}
-                        <span className="shrink-0 rounded-full border border-[var(--card-border)] px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:text-slate-300">
+                        <span className="shrink-0 rounded-full border border-(--card-border) px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:text-slate-300">
                           {venue._count.manuscripts}{" "}
                           {isJournal ? "article" : "paper"}
                           {venue._count.manuscripts === 1 ? "" : "s"}
@@ -216,28 +216,28 @@ export function VenueDirectory({
                         e-ISSN {eissn}
                       </span>
                     ) : null}
-                    <span className="rounded-md border border-[var(--card-border)] px-2 py-0.5 text-slate-600 dark:text-slate-300">
+                    <span className="rounded-md border border-(--card-border) px-2 py-0.5 text-slate-600 dark:text-slate-300">
                       {REVIEW_MODEL_LABELS[venue.reviewModel]}
                     </span>
                     {venue.medium ? (
-                      <span className="rounded-md border border-[var(--card-border)] px-2 py-0.5 text-slate-600 dark:text-slate-300">
+                      <span className="rounded-md border border-(--card-border) px-2 py-0.5 text-slate-600 dark:text-slate-300">
                         {venue.medium}
                       </span>
                     ) : null}
                     {venue.frequency ? (
-                      <span className="rounded-md border border-[var(--card-border)] px-2 py-0.5 text-slate-600 dark:text-slate-300">
+                      <span className="rounded-md border border-(--card-border) px-2 py-0.5 text-slate-600 dark:text-slate-300">
                         {venue.frequency}
                       </span>
                     ) : null}
                     {sinceYear ? (
-                      <span className="rounded-md border border-[var(--card-border)] px-2 py-0.5 text-slate-600 dark:text-slate-300">
+                      <span className="rounded-md border border-(--card-border) px-2 py-0.5 text-slate-600 dark:text-slate-300">
                         Est. {sinceYear}
                       </span>
                     ) : null}
                   </div>
                 </div>
 
-                <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--card-border)] pt-3 text-xs text-slate-500 dark:text-slate-400">
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-(--card-border) pt-3 text-xs text-slate-500 dark:text-slate-400">
                   <div className="min-w-0">
                     {venue.editorName ? (
                       <p className="truncate">

@@ -19,10 +19,10 @@ export function NetnoKitCard() {
         prefetch={false}
         className="block group"
       >
-        <h2 className="mb-2 break-words text-xl font-semibold leading-tight text-slate-950 dark:text-slate-50">
+        <h2 className="mb-2 wrap-break-word text-xl font-semibold leading-tight text-slate-950 dark:text-slate-50">
           NetnoKit — Netnography Comment Exporter
         </h2>
-        <p className="break-words text-base leading-7 text-slate-600 dark:text-slate-300">
+        <p className="wrap-break-word text-base leading-7 text-slate-600 dark:text-slate-300">
           Export YouTube and Instagram comments as CSV or Excel with IRB-friendly
           anonymization.
         </p>

@@ -119,7 +119,7 @@ const Editor = ({
     editorProps: {
       attributes: {
         class:
-          "prose prose-slate dark:prose-invert prose-sm sm:prose-base max-w-none min-h-[120px] focus:outline-none prose-ol:list-decimal prose-ul:list-disc prose-headings:font-bold",
+          "prose prose-slate dark:prose-invert prose-sm sm:prose-base max-w-none min-h-30 focus:outline-none prose-ol:list-decimal prose-ul:list-disc prose-headings:font-bold",
       },
     },
     immediatelyRender: true,
@@ -225,7 +225,7 @@ const Editor = ({
       className={`sb-editor flex overflow-hidden rounded-lg border border-slate-200 dark:border-slate-800 ${
         isFixedHeight
           ? "h-full min-h-0 flex-col"
-          : "min-h-[180px] flex-col"
+          : "min-h-45 flex-col"
       } ${className ?? ""}`}
     >
       <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-slate-200 p-2 dark:border-slate-800">
@@ -391,8 +391,8 @@ const Editor = ({
         editor={editor}
         className={
           isFixedHeight
-            ? "min-h-0 flex-1 overflow-y-auto px-5 py-4 [&_.tiptap]:min-h-[120px] [&_.tiptap]:focus:outline-none"
-            : "px-5 py-4 [&_.tiptap]:min-h-[120px] [&_.tiptap]:focus:outline-none"
+            ? "min-h-0 flex-1 overflow-y-auto px-5 py-4 [&_.tiptap]:min-h-30 [&_.tiptap]:focus:outline-none"
+            : "px-5 py-4 [&_.tiptap]:min-h-30 [&_.tiptap]:focus:outline-none"
         }
         onClick={(e) => {
           // Clicking an inline image opens the shared lightbox. The editor

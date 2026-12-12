@@ -239,7 +239,7 @@ export default function EditProfileForm({ user }: { user: UserData }) {
             name="handle"
             value={handle}
             onChange={(e) => setHandle(e.target.value)}
-            className={`sb-input px-3 py-2 !pl-7 sm:px-3 sm:py-2 ${
+            className={`sb-input px-3 py-2 pl-7! sm:px-3 sm:py-2 ${
               !isHandleValid
                 ? "border-red-500"
                 : isHandleAvailable === true
@@ -330,7 +330,7 @@ export default function EditProfileForm({ user }: { user: UserData }) {
       </div>
 
       <div className="border-t border-slate-200/70 pt-6 dark:border-slate-800">
-        <label className="sb-label !mb-1">Profile Links</label>
+        <label className="sb-label mb-1!">Profile Links</label>
         <p className="mb-4 text-sm text-slate-500">
           Add your academic and professional profile links to be shown on your
           profile page.

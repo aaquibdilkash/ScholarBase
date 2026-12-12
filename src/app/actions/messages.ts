@@ -799,7 +799,7 @@ export async function removeGroupParticipant(
   );
   const nextOwner =
     target.role === "OWNER" && remaining.length > 0
-      ? [...remaining].sort(
+      ? remaining.toSorted(
           (a, b) => new Date(a.joinedAt).getTime() - new Date(b.joinedAt).getTime(),
         )[0]
       : null;

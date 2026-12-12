@@ -42,7 +42,7 @@ function IssueHeading({
   const locator = issueLocator(volume, issue);
 
   return (
-    <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[var(--card-border)] pb-3">
+    <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-(--card-border) pb-3">
       <h2 className="text-lg font-semibold tracking-tight text-slate-950 dark:text-slate-50">
         {href ? <Link className="hover:text-blue-700 dark:hover:text-blue-300" href={href}>{volume === null && issue === null ? "Online first" : locator ?? "Issue"}</Link> : volume === null && issue === null ? "Online first" : locator ?? "Issue"}
       </h2>
@@ -69,7 +69,7 @@ function JournalArchive({
 
   if (issues.length === 0) {
     return (
-      <p className="rounded-2xl border border-dashed border-[var(--card-border)] px-4 py-8 text-sm text-slate-500 dark:text-slate-400">
+      <p className="rounded-2xl border border-dashed border-(--card-border) px-4 py-8 text-sm text-slate-500 dark:text-slate-400">
         The archive is empty. The first issue is in preparation — accepted
         manuscripts will appear here once published.
       </p>
@@ -87,7 +87,7 @@ function JournalArchive({
           {issues.map((group) => (
             <li key={`${group.volume}-${group.issue}`} className="shrink-0">
               <a
-                className="block whitespace-nowrap rounded-lg border border-[var(--card-border)] px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 hover:text-slate-950 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-slate-50 lg:border-0 lg:px-2 lg:py-1.5 lg:text-sm"
+                className="block whitespace-nowrap rounded-lg border border-(--card-border) px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 hover:text-slate-950 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-slate-50 lg:border-0 lg:px-2 lg:py-1.5 lg:text-sm"
                 href={`#issue-${group.volume ?? "online"}-${group.issue ?? "online"}`}
               >
                 {group.volume === null
@@ -157,7 +157,7 @@ function ConferenceArchive({
 
   if (articles.length === 0 && editions.length === 0) {
     return (
-      <p className="rounded-2xl border border-dashed border-[var(--card-border)] px-4 py-8 text-sm text-slate-500 dark:text-slate-400">
+      <p className="rounded-2xl border border-dashed border-(--card-border) px-4 py-8 text-sm text-slate-500 dark:text-slate-400">
         No papers have been published for this conference yet.
       </p>
     );
@@ -173,7 +173,7 @@ function ConferenceArchive({
               <li key={edition.id} className="sb-card min-w-0">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <Link className="text-sm font-semibold text-blue-700 underline-offset-2 hover:underline dark:text-blue-300" href={`${base}/${venue.slug}/${edition.slug}`}>{edition.label}</Link>
-                  <span className="rounded-full border border-[var(--card-border)] px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:text-slate-300">
+                  <span className="rounded-full border border-(--card-border) px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:text-slate-300">
                     {edition.status.replace(/_/g, " ")}
                   </span>
                 </div>
@@ -277,7 +277,7 @@ function archiveCursorHref(
 
 function ArchiveMoreLink({ href, label }: { href: string; label: string }) {
   return (
-    <div className="flex justify-center border-t border-[var(--card-border)] pt-6">
+    <div className="flex justify-center border-t border-(--card-border) pt-6">
       <Link href={href} className="sb-button-soft text-sm">
         {label}
       </Link>

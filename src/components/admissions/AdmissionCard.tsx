@@ -169,20 +169,20 @@ export function AdmissionCard({
               )}
             </div>
 
-            <h2 className="mb-2 break-words [overflow-wrap:anywhere] text-lg font-semibold leading-tight text-slate-950 dark:text-slate-50">
+            <h2 className="mb-2 wrap-anywhere text-lg font-semibold leading-tight text-slate-950 dark:text-slate-50">
               {admission.university}
             </h2>
 
             <div className="mb-2 space-y-1">
               {admission.department ? (
-                <p className="break-words text-sm font-semibold text-slate-950 [overflow-wrap:anywhere] dark:text-slate-50">
+                <p className="text-sm font-semibold text-slate-950 wrap-anywhere dark:text-slate-50">
                   {admission.department}
                 </p>
               ) : null}
               {admission.location ? (
                 <div className="flex items-start gap-2 text-sm text-slate-600 dark:text-slate-300">
                   <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
-                  <span className="break-words [overflow-wrap:anywhere]">
+                  <span className="wrap-anywhere">
                     {admission.location}
                   </span>
                 </div>

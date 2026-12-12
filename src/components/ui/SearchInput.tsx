@@ -9,6 +9,7 @@ import type {
 } from "react";
 import { useToast } from "./Toast";
 import { MIN_SEARCH_LENGTH } from "@/lib/search-guard";
+import { isComposing } from "@/lib/keyboard";
 
 export function SearchInput({
   className,
@@ -66,7 +67,7 @@ export function SearchInput({
   };
 
   const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "Enter" && isTooShort) {
+    if (e.key === "Enter" && !isComposing(e) && isTooShort) {
       e.preventDefault();
       showInvalidToast();
       return;

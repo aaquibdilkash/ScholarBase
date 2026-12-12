@@ -73,7 +73,7 @@ export default async function PublicProtocolPage({
           </span>
         </div>
 
-        <h1 className="break-words text-2xl font-extrabold leading-tight text-slate-950 [overflow-wrap:anywhere] sm:text-3xl dark:text-white">
+        <h1 className="text-2xl font-extrabold leading-tight text-slate-950 wrap-anywhere sm:text-3xl dark:text-white">
           {project.title}
         </h1>
 
@@ -152,7 +152,7 @@ export default async function PublicProtocolPage({
                     {log.duplicatesSkipped}
                   </span>
                 </div>
-                <code className="mt-1 block break-words text-[11px] text-slate-600 dark:text-slate-400">
+                <code className="mt-1 block wrap-break-word text-[11px] text-slate-600 dark:text-slate-400">
                   {log.queryString}
                 </code>
               </div>

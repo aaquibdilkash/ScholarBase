@@ -73,7 +73,7 @@ export function RorOrganizationPicker({
       {loading ? <p className="mt-1 text-xs text-slate-500">Searching ROR…</p> : null}
       {error ? <p className="mt-1 text-xs text-red-600 dark:text-red-400">{error}</p> : null}
       {results.length > 0 ? (
-        <ul className="absolute z-20 mt-1 max-h-64 w-full overflow-auto rounded-xl border border-[var(--card-border)] bg-white p-1 shadow-xl dark:bg-slate-900" role="listbox">
+        <ul className="absolute z-20 mt-1 max-h-64 w-full overflow-auto rounded-xl border border-(--card-border) bg-white p-1 shadow-xl dark:bg-slate-900" role="listbox">
           {results.map((result) => (
             <li key={result.id}>
               <button

@@ -108,7 +108,7 @@ export function PrismaDiagram({
         <svg
           ref={svgRef}
           viewBox="0 0 720 520"
-          className="mx-auto w-full min-w-[540px] max-w-[720px]"
+          className="mx-auto w-full min-w-135 max-w-180"
           role="img"
           aria-label="PRISMA 2020 Flow Diagram"
         >

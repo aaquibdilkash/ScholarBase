@@ -77,7 +77,7 @@ export function VenueGuidelinesPage({ venue, preview }: { venue: PublicVenue; pr
           <a
             key={href}
             href={href}
-            className="shrink-0 whitespace-nowrap rounded-full border border-[var(--card-border)] bg-[var(--surface)] px-3 py-1.5 font-medium text-slate-600 transition hover:border-slate-400 hover:text-slate-950 dark:text-slate-300 dark:hover:text-slate-50"
+            className="shrink-0 whitespace-nowrap rounded-full border border-(--card-border) bg-(--surface) px-3 py-1.5 font-medium text-slate-600 transition hover:border-slate-400 hover:text-slate-950 dark:text-slate-300 dark:hover:text-slate-50"
           >
             {label}
           </a>
@@ -389,7 +389,7 @@ export function VenueGuidelinesPage({ venue, preview }: { venue: PublicVenue; pr
               </div>
             </dl>
             <Link
-              className="mt-4 block border-t border-[var(--card-border)] pt-4 text-sm font-medium text-blue-700 underline-offset-2 hover:underline dark:text-blue-300"
+              className="mt-4 block border-t border-(--card-border) pt-4 text-sm font-medium text-blue-700 underline-offset-2 hover:underline dark:text-blue-300"
               href={base + "/" + venue.slug}
             >
               Back to {isJournal ? "the journal" : "the conference"}

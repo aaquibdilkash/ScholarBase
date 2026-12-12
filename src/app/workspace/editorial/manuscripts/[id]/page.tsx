@@ -346,7 +346,7 @@ export default async function EditorialManuscriptPage({
             {manuscript.venue.name}
           </span>
         </div>
-        <h1 className="sb-heading mt-2 text-2xl break-words">{manuscript.title}</h1>
+        <h1 className="sb-heading mt-2 text-2xl wrap-break-word">{manuscript.title}</h1>
         <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
           {showAuthors
             ? manuscript.author.name ?? manuscript.author.email
@@ -484,7 +484,7 @@ export default async function EditorialManuscriptPage({
                     {author.name}
                   </span>
                   {index === 0 ? (
-                    <span className="ml-2 rounded-full border border-[var(--card-border)] px-2 py-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                    <span className="ml-2 rounded-full border border-(--card-border) px-2 py-0.5 text-[11px] text-slate-500 dark:text-slate-400">
                       Corresponding
                     </span>
                   ) : null}
@@ -537,7 +537,7 @@ export default async function EditorialManuscriptPage({
               <ul className="mt-3 flex flex-wrap gap-2">
                 {keywords.map((keyword) => (
                   <li
-                    className="rounded-full border border-[var(--card-border)] px-2.5 py-1 text-xs text-slate-600 dark:text-slate-300"
+                    className="rounded-full border border-(--card-border) px-2.5 py-1 text-xs text-slate-600 dark:text-slate-300"
                     key={keyword}
                   >
                     {keyword}
@@ -558,7 +558,7 @@ export default async function EditorialManuscriptPage({
               <h2 id="declarations-heading" className="text-base font-semibold text-slate-950 dark:text-slate-50">
                 Research integrity declarations
               </h2>
-              <dl className="mt-3 divide-y divide-[var(--card-border)]">
+              <dl className="mt-3 divide-y divide-(--card-border)">
                 {[
                   ["Funding", manuscript.fundingStatement],
                   ["Data and code availability", manuscript.dataAvailabilityStatement],
@@ -612,7 +612,7 @@ export default async function EditorialManuscriptPage({
                 .filter((file) => permissions.isEditor || file.kind === "MANUSCRIPT")
                 .map((file) => (
                 <li
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--card-border)] p-3"
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-(--card-border) p-3"
                   key={file.id}
                 >
                   <div className="min-w-0">
@@ -655,7 +655,7 @@ export default async function EditorialManuscriptPage({
                   No reviewer has been assigned yet.
                 </p>
               ) : (
-                <ul className="mt-3 divide-y divide-[var(--card-border)]">
+                <ul className="mt-3 divide-y divide-(--card-border)">
                   {visibleReviews.map((review) => {
                     const body = reviewReportBody(review.inlineComments);
                     return (
@@ -735,7 +735,7 @@ export default async function EditorialManuscriptPage({
                         ) : null}
                         {body ? (
                           <details
-                            className="group mt-2.5 rounded-xl border border-[var(--card-border)] bg-slate-50/50 p-3 dark:bg-slate-900/40"
+                            className="group mt-2.5 rounded-xl border border-(--card-border) bg-slate-50/50 p-3 dark:bg-slate-900/40"
                             open={completedReports <= 1}
                           >
                             <summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-xs font-semibold text-slate-700 dark:text-slate-200">
@@ -747,7 +747,7 @@ export default async function EditorialManuscriptPage({
                                 aria-hidden="true"
                               />
                             </summary>
-                            <p className="mt-2 whitespace-pre-line border-t border-[var(--card-border)] pt-2.5 text-sm leading-6 text-slate-700 dark:text-slate-300">
+                            <p className="mt-2 whitespace-pre-line border-t border-(--card-border) pt-2.5 text-sm leading-6 text-slate-700 dark:text-slate-300">
                               {body}
                             </p>
                           </details>
@@ -802,7 +802,7 @@ export default async function EditorialManuscriptPage({
             <section aria-labelledby="integrity-heading" className="sb-card">
               <h2 id="integrity-heading" className="text-base font-semibold text-slate-950 dark:text-slate-50">Publication integrity</h2>
               <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Published work is not silently edited. Record a correction, retraction, or expression of concern as an immutable public notice.</p>
-              {manuscript.publicationNotices.length > 0 ? <ul className="mt-3 space-y-2">{manuscript.publicationNotices.map((notice) => <li key={notice.id} className="rounded-lg border border-[var(--card-border)] p-3 text-sm"><strong>{notice.type.replace(/_/g, " ")}</strong> · {notice.title}</li>)}</ul> : null}
+              {manuscript.publicationNotices.length > 0 ? <ul className="mt-3 space-y-2">{manuscript.publicationNotices.map((notice) => <li key={notice.id} className="rounded-lg border border-(--card-border) p-3 text-sm"><strong>{notice.type.replace(/_/g, " ")}</strong> · {notice.title}</li>)}</ul> : null}
               <div className="mt-4"><PublicationNoticeForm manuscriptId={manuscript.id} /></div>
             </section>
           ) : null}

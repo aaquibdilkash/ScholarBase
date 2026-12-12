@@ -242,16 +242,16 @@ const AdmissionDetailPage = async ({
         />
       }
     >
-      <h1 className="mb-1.5 sm:mb-2 min-w-0 max-w-full break-words text-lg sm:text-xl md:text-2xl font-bold text-slate-950 [overflow-wrap:anywhere]">
+      <h1 className="mb-1.5 sm:mb-2 min-w-0 max-w-full text-lg sm:text-xl md:text-2xl font-bold text-slate-950 wrap-anywhere">
         {admission.university}
       </h1>
       {admission.department ? (
-        <p className="mb-2 min-w-0 max-w-full break-words text-sm sm:text-base font-medium text-slate-950 [overflow-wrap:anywhere]">
+        <p className="mb-2 min-w-0 max-w-full text-sm sm:text-base font-medium text-slate-950 wrap-anywhere">
           {admission.department}
         </p>
       ) : null}
       {admission.location ? (
-        <p className="mb-2 flex min-w-0 items-start gap-2 break-words text-sm text-slate-600 [overflow-wrap:anywhere] dark:text-slate-300">
+        <p className="mb-2 flex min-w-0 items-start gap-2 text-sm text-slate-600 wrap-anywhere dark:text-slate-300">
           <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
           {admission.location}
         </p>
@@ -264,7 +264,7 @@ const AdmissionDetailPage = async ({
 
       <div className="mb-3 sm:mb-4 flex min-w-0 items-start gap-2 text-xs sm:text-sm text-slate-600">
         <Clock className="mt-0.5 h-5 w-5 shrink-0 text-slate-400" />
-        <span className="min-w-0 flex-1 break-words font-medium [overflow-wrap:anywhere]">
+        <span className="min-w-0 flex-1 font-medium wrap-anywhere">
           {admission.isRolling
             ? "Applications accepted on a rolling basis"
             : admission.deadline

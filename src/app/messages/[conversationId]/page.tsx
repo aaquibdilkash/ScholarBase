@@ -247,8 +247,8 @@ export default function ConversationPage({
     void getConversation(conversationId)
       .then((fresh) => {
         if (!fresh || fresh.messages.length === 0) return;
-        const rows = [...fresh.messages]
-          .reverse()
+        const rows = fresh.messages
+          .toReversed()
           .map((message) => ({ ...message, status: "sent" as const }));
         if (syncLatestRef.current?.(rows)) {
           // The reader is looking at the thread, so anything newly merged is

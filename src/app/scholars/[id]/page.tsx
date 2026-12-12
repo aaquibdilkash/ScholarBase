@@ -131,7 +131,7 @@ export default async function ScholarProfile({
             </div>
 
             <div className="min-w-0">
-              <h1 className="min-w-0 max-w-full break-words text-2xl font-semibold leading-tight tracking-tight text-slate-950 sm:text-3xl dark:text-slate-50">
+              <h1 className="min-w-0 max-w-full wrap-break-word text-2xl font-semibold leading-tight tracking-tight text-slate-950 sm:text-3xl dark:text-slate-50">
                 <span className="flex min-w-0 items-center gap-1.5 sm:gap-2">
                   <span className="truncate" title={profile.name ?? undefined}>
                     {profile.name}

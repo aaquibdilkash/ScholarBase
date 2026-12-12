@@ -178,7 +178,7 @@ export function ScreeningTab({
     const scopusScore = (q: WorkspacePaperDTO["work"]["scopusSnapshot"]) =>
       q === "Q1" ? 25 : q === "Q2" ? 15 : q === "Q3" ? 5 : 0;
 
-    return [...filtered].sort((a, b) => {
+    return filtered.toSorted((a, b) => {
       if (sortMode === "ai") {
         const diff = (aiScores[b.id] ?? 0) - (aiScores[a.id] ?? 0);
         if (diff !== 0) return diff;
@@ -491,7 +491,7 @@ export function ScreeningTab({
             }}
             aria-label="Sort screening queue"
             containerClassName="w-full sm:w-auto"
-            className="!py-1.5 !text-xs"
+            className="py-1.5! text-xs!"
           >
             <option value="tier">Sort: Journal Tier First</option>
             <option value="ai">Sort: AI Relevance (Active Learning)</option>
@@ -579,7 +579,7 @@ export function ScreeningTab({
                 value={inviteId}
                 onChange={(e) => setInviteId(e.target.value)}
                 placeholder="Scholar @handle or email address..."
-                className="sb-input flex-1 !py-2 !text-xs"
+                className="sb-input flex-1 py-2! text-xs!"
               />
               <button
                 type="submit"
@@ -778,7 +778,7 @@ export function ScreeningTab({
               value={noteDraft}
               onChange={(e) => setNoteDraft(e.target.value)}
               placeholder="Optional screening note (saved with your vote)..."
-              className="sb-input !py-1.5 !text-xs"
+              className="sb-input py-1.5! text-xs!"
             />
 
             <div className="hidden flex-wrap items-center justify-between gap-2 pt-1 md:flex">
@@ -855,7 +855,7 @@ export function ScreeningTab({
                     value={customReason}
                     onChange={(e) => setCustomReason(e.target.value)}
                     placeholder="Or type custom reason..."
-                    className="sb-input flex-1 !py-1.5 !text-xs"
+                    className="sb-input flex-1 py-1.5! text-xs!"
                   />
                   <button
                     type="button"

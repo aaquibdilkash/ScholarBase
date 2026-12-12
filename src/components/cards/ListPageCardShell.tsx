@@ -189,7 +189,7 @@ export default function ListPageCardShell({
               </span>
             )}
             {authorHandle ? (
-              <div className="mt-0.5 max-w-full whitespace-normal break-words text-xs font-medium text-slate-500 dark:text-slate-400">
+              <div className="mt-0.5 max-w-full whitespace-normal wrap-break-word text-xs font-medium text-slate-500 dark:text-slate-400">
                 @{authorHandle}
               </div>
             ) : null}

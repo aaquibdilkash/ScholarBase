@@ -6,6 +6,7 @@ import { searchScholarsForPicker } from "@/app/actions/scholars";
 import { useScholarSearch } from "@/hooks/useScholarSearch";
 import { InfoTooltip } from "@/components/ui/InfoTooltip";
 import { ScholarSuggestionDropdown } from "@/components/interactions/ScholarSuggestionDropdown";
+import { isEnterCommit } from "@/lib/keyboard";
 
 export type MentionUser = { id: string; handle: string | null };
 
@@ -89,7 +90,7 @@ export function MentionComposer({
         rows={rows}
         maxLength={maxLength}
         aria-multiline="true"
-        className="w-full break-words resize-y rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm leading-relaxed text-slate-800 outline-none transition focus:bg-white focus:ring-2 focus:ring-blue-600 md:p-4 md:text-base dark:border-slate-800 dark:bg-slate-900/80 dark:text-slate-100"
+        className="w-full wrap-break-word resize-y rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm leading-relaxed text-slate-800 outline-none transition focus:bg-white focus:ring-2 focus:ring-blue-600 md:p-4 md:text-base dark:border-slate-800 dark:bg-slate-900/80 dark:text-slate-100"
         onChange={(e) => onChange(e.target.value)}
         onKeyDown={(e) => {
           if (!visibleSuggestions.length) return;
@@ -103,7 +104,7 @@ export function MentionComposer({
                 (current - 1 + visibleSuggestions.length) %
                 visibleSuggestions.length,
             );
-          } else if (e.key === "Enter" && !e.shiftKey) {
+          } else if (isEnterCommit(e)) {
             const selected = visibleSuggestions[activeIndex];
             if (!selected) return;
             e.preventDefault();
@@ -123,7 +124,7 @@ export function MentionComposer({
         onSelect={insertSuggestion}
       />
       {showPreview && (
-        <div className="mt-2 break-words whitespace-pre-wrap overflow-wrap-anywhere rounded-xl border border-dashed border-slate-200 bg-white/70 p-3 text-sm leading-relaxed text-slate-800 dark:border-slate-800 dark:bg-slate-950/60 dark:text-slate-300">
+        <div className="mt-2 wrap-anywhere whitespace-pre-wrap rounded-xl border border-dashed border-slate-200 bg-white/70 p-3 text-sm leading-relaxed text-slate-800 dark:border-slate-800 dark:bg-slate-950/60 dark:text-slate-300">
           {renderMentionContent(value || placeholder, mentionedUsers)}
         </div>
       )}

@@ -39,7 +39,7 @@ export function buildSurveyPages<
   visibleQuestions: TQuestion[],
   blocks: TBlock[],
 ): SurveyPage<TQuestion>[] {
-  const sortedBlocks = [...blocks].sort((a, b) => a.order - b.order);
+  const sortedBlocks = blocks.toSorted((a, b) => a.order - b.order);
   if (sortedBlocks.length === 0) {
     const fallbackPages: SurveyPage<TQuestion>[] = [];
     for (

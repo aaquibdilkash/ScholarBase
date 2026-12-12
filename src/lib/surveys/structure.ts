@@ -58,7 +58,7 @@ function clamp(value: number, min: number, max: number): number {
  */
 function bucketSequence(blocks: BlockInput[]): string[] {
   const sequence: string[] = [GENERAL_BUCKET];
-  for (const block of [...blocks].sort((a, b) => a.order - b.order)) {
+  for (const block of blocks.toSorted((a, b) => a.order - b.order)) {
     const id = block.id;
     if (typeof id === "string" && id.length > 0) sequence.push(id);
   }
@@ -75,8 +75,8 @@ export function normalizeSurveyStructure(
   questions: Question[],
   blocks: BlockInput[],
 ): { questions: Question[]; blocks: BlockInput[] } {
-  const normalizedBlocks = [...blocks]
-    .sort((a, b) => a.order - b.order)
+  const normalizedBlocks = blocks
+    .toSorted((a, b) => a.order - b.order)
     .map((block, index) => ({ ...block, order: index }));
 
   const validBlockIds = new Set(

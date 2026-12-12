@@ -85,10 +85,10 @@ export function TruncatedCardBody({
     // scrollable overflow to the page: it is absolutely positioned at full
     // natural height, so without clipping it stretches the document past the
     // footer and leaves a blank strip under it.
-    <div className="relative min-w-0 w-full overflow-clip whitespace-normal break-words">
+    <div className="relative min-w-0 w-full overflow-clip whitespace-normal wrap-break-word">
       <div
         ref={bodyRef}
-        className="min-w-0 w-full whitespace-normal break-words"
+        className="min-w-0 w-full whitespace-normal wrap-break-word"
         style={isExpanded ? undefined : lineClampStyle(maxLines)}
       >
         {children}
@@ -105,7 +105,7 @@ export function TruncatedCardBody({
       </div>
     </div>
   ) : (
-    <div ref={bodyRef} className="min-w-0 w-full whitespace-normal break-words">
+    <div ref={bodyRef} className="min-w-0 w-full whitespace-normal wrap-break-word">
       {children}
     </div>
   );

@@ -242,7 +242,7 @@ const EventDetailPage = async ({
           {getCallForPaperCategoryLabel(event.category)}
         </span>
       </div>
-      <h1 className="mb-1.5 sm:mb-2 min-w-0 max-w-full break-words text-lg sm:text-xl md:text-2xl font-bold text-slate-950 [overflow-wrap:anywhere]">
+      <h1 className="mb-1.5 sm:mb-2 min-w-0 max-w-full text-lg sm:text-xl md:text-2xl font-bold text-slate-950 wrap-anywhere">
         {event.title}
       </h1>
 
@@ -265,7 +265,7 @@ const EventDetailPage = async ({
           <div className="flex min-w-0 items-start gap-2 text-xs sm:text-sm text-slate-600">
             <BookOpen className="mt-0.5 h-4 w-4 sm:h-5 sm:w-5 shrink-0 text-slate-400" />
             <span className="shrink-0 font-semibold">Journal:</span>
-            <span className="min-w-0 flex-1 break-words [overflow-wrap:anywhere]">
+            <span className="min-w-0 flex-1 wrap-anywhere">
               <Link
                 href={`/journal-finder/${event.journal.id}`}
                 prefetch={false}
@@ -280,7 +280,7 @@ const EventDetailPage = async ({
           <div className="flex min-w-0 items-start gap-2 text-xs sm:text-sm text-slate-600">
             <Building2 className="mt-0.5 h-4 w-4 sm:h-5 sm:w-5 shrink-0 text-slate-400" />
             <span className="shrink-0 font-semibold">Publisher:</span>
-            <span className="min-w-0 flex-1 break-words [overflow-wrap:anywhere]">
+            <span className="min-w-0 flex-1 wrap-anywhere">
               {event.publisher}
             </span>
           </div>
@@ -289,14 +289,14 @@ const EventDetailPage = async ({
           <div className="flex min-w-0 items-start gap-2 text-xs sm:text-sm text-slate-600">
             <MapPin className="mt-0.5 h-4 w-4 sm:h-5 sm:w-5 shrink-0 text-slate-400" />
             <span className="shrink-0 font-semibold">Location:</span>
-            <span className="min-w-0 flex-1 break-words [overflow-wrap:anywhere]">{event.location}</span>
+            <span className="min-w-0 flex-1 wrap-anywhere">{event.location}</span>
           </div>
         )}
         {event.deadline && (
           <div className="flex min-w-0 items-start gap-2 text-xs sm:text-sm text-slate-600">
             <Clock className="mt-0.5 h-4 w-4 sm:h-5 sm:w-5 shrink-0 text-slate-400" />
             <span className="shrink-0">Registration Deadline:</span>
-            <span className="min-w-0 flex-1 break-words font-medium [overflow-wrap:anywhere]">
+            <span className="min-w-0 flex-1 font-medium wrap-anywhere">
               {new Date(event.deadline).toLocaleDateString("en-US", {
                 weekday: "long",
                 month: "long",

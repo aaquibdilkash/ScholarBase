@@ -250,7 +250,7 @@ export default async function SynthPaperDetailPage({
               <span>/</span>
               <Link
                 href={`/journal-finder/${work.journal.id}`}
-                className="max-w-[220px] truncate font-medium hover:text-sky-700 dark:hover:text-sky-400"
+                className="max-w-55 truncate font-medium hover:text-sky-700 dark:hover:text-sky-400"
               >
                 {work.journal.title}
               </Link>
@@ -280,7 +280,7 @@ export default async function SynthPaperDetailPage({
           )}
         </div>
 
-        <h1 className="break-words text-2xl font-extrabold leading-tight text-slate-950 [overflow-wrap:anywhere] sm:text-3xl dark:text-white">
+        <h1 className="text-2xl font-extrabold leading-tight text-slate-950 wrap-anywhere sm:text-3xl dark:text-white">
           {work.title}
         </h1>
 

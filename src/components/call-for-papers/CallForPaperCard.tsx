@@ -171,7 +171,7 @@ export function CallForPaperCard({
               </CardChip>
             </div>
 
-            <h2 className="mb-2 break-words [overflow-wrap:anywhere] text-lg font-semibold leading-tight text-slate-950 dark:text-slate-50">
+            <h2 className="mb-2 wrap-anywhere text-lg font-semibold leading-tight text-slate-950 dark:text-slate-50">
               {callForPaper.title}
             </h2>
 
@@ -204,7 +204,7 @@ export function CallForPaperCard({
                       event.stopPropagation();
                       router.push(`/journal-finder/${callForPaper.journal!.id}`);
                     }}
-                    className="cursor-pointer break-words font-medium text-blue-600 hover:underline dark:text-blue-400 [overflow-wrap:anywhere]"
+                    className="cursor-pointer font-medium text-blue-600 hover:underline dark:text-blue-400 wrap-anywhere"
                   >
                     {callForPaper.journal.title}
                   </span>
@@ -213,7 +213,7 @@ export function CallForPaperCard({
               {callForPaper.publisher && (
                 <div className="flex items-start gap-2 text-sm text-slate-600 dark:text-slate-300">
                   <Building2 className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
-                  <span className="break-words [overflow-wrap:anywhere]">
+                  <span className="wrap-anywhere">
                     {callForPaper.publisher}
                   </span>
                 </div>
@@ -221,7 +221,7 @@ export function CallForPaperCard({
               {callForPaper.location && (
                 <div className="flex items-start gap-2 text-sm text-slate-600 dark:text-slate-300">
                   <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
-                  <span className="break-words [overflow-wrap:anywhere]">{callForPaper.location}</span>
+                  <span className="wrap-anywhere">{callForPaper.location}</span>
                 </div>
               )}
               {callForPaper.deadline && (

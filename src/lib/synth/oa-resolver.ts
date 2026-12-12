@@ -182,7 +182,7 @@ export async function extractOaPdfInMemory(rawUrl: string): Promise<{
   }
 
   // Verify PDF magic header (%PDF-) before invoking PDF.js parser
-  const header = String.fromCharCode(...merged.slice(0, 5));
+  const header = new TextDecoder().decode(merged.subarray(0, 5));
   if (header !== "%PDF-") {
     throw new Error(
       "Downloaded Open Access file is not a valid PDF. Drop your local PDF directly instead.",

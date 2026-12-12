@@ -18,6 +18,7 @@ import {
   Reply,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { isEnterCommit } from "@/lib/keyboard";
 import { useToast } from "@/components/ui/Toast";
 import { ConfirmationModal } from "@/components/ui/ConfirmationModal";
 import { MAX_MESSAGE_BODY } from "@/lib/constants";
@@ -256,7 +257,7 @@ export const MessageItem = React.memo(
       if (e.key === "Escape") {
         e.preventDefault();
         cancelEdit();
-      } else if (e.key === "Enter" && !e.shiftKey) {
+      } else if (isEnterCommit(e)) {
         e.preventDefault();
         saveEdit();
       }
@@ -524,8 +525,8 @@ export const MessageItem = React.memo(
             <div
               className={
                 emojiOnly
-                  ? `min-w-0 max-w-full overflow-hidden scroll-mt-32 bg-transparent px-1 py-1 [overflow-wrap:anywhere] ${message.status === "sending" ? "opacity-70" : ""}`
-                  : `min-w-0 max-w-full overflow-hidden rounded-lg [overflow-wrap:anywhere] ${
+                  ? `min-w-0 max-w-full overflow-hidden scroll-mt-32 bg-transparent px-1 py-1 wrap-anywhere ${message.status === "sending" ? "opacity-70" : ""}`
+                  : `min-w-0 max-w-full overflow-hidden rounded-lg wrap-anywhere ${
                       message.replyTo ? "px-2 py-2" : "px-4 py-2"
                     } ${
                       isMine
@@ -553,13 +554,13 @@ export const MessageItem = React.memo(
                         Original message was deleted
                       </span>
                     ) : (
-                      <span className="block line-clamp-1 min-w-0 max-w-full text-[11px] [overflow-wrap:anywhere] text-slate-700 dark:text-white">
+                      <span className="block line-clamp-1 min-w-0 max-w-full text-[11px] wrap-anywhere text-slate-700 dark:text-white">
                         {renderBodyWithEmoji(message.replyTo.body, false)}
                       </span>
                     )}
                   </button>
                 )}
-                <p className={emojiOnly ? "text-4xl leading-snug whitespace-pre-wrap [overflow-wrap:anywhere] min-w-0 max-w-full" : "text-sm whitespace-pre-wrap [overflow-wrap:anywhere] min-w-0 max-w-full"}>
+                <p className={emojiOnly ? "text-4xl leading-snug whitespace-pre-wrap wrap-anywhere min-w-0 max-w-full" : "text-sm whitespace-pre-wrap wrap-anywhere min-w-0 max-w-full"}>
                   {renderBodyWithEmoji(message.body, emojiOnly)}
                 </p>
                 <div className="mt-1 flex items-center justify-end gap-1.5">
@@ -583,13 +584,13 @@ export const MessageItem = React.memo(
                   {isMine && (
                     <div className="flex items-center text-blue-100">
                       {message.status === "sending" ? (
-                        <Clock className="h-[14px] w-[14px] opacity-70" />
+                        <Clock className="h-3.5 w-3.5 opacity-70" />
                       ) : message.status === "failed" ? (
-                        <AlertCircle className="h-[14px] w-[14px] text-red-600 dark:text-red-400" />
+                        <AlertCircle className="h-3.5 w-3.5 text-red-600 dark:text-red-400" />
                       ) : isRead ? (
-                        <CheckCheck className="h-[14px] w-[14px] text-blue-200" />
+                        <CheckCheck className="h-3.5 w-3.5 text-blue-200" />
                       ) : (
-                        <Check className="h-[14px] w-[14px] opacity-70" />
+                        <Check className="h-3.5 w-3.5 opacity-70" />
                       )}
                     </div>
                   )}

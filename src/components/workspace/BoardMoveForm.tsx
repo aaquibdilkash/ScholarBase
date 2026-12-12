@@ -57,7 +57,7 @@ export function BoardMoveForm({
   if (!confirming) {
     return (
       <button
-        className="inline-flex items-center gap-1 rounded-full border border-[var(--card-border)] px-2.5 py-1 text-[11px] font-semibold text-slate-700 transition hover:border-slate-400 hover:bg-slate-50 dark:text-slate-300 dark:hover:border-slate-500 dark:hover:bg-slate-800"
+        className="inline-flex items-center gap-1 rounded-full border border-(--card-border) px-2.5 py-1 text-[11px] font-semibold text-slate-700 transition hover:border-slate-400 hover:bg-slate-50 dark:text-slate-300 dark:hover:border-slate-500 dark:hover:bg-slate-800"
         onClick={() => setConfirming(true)}
         type="button"
       >

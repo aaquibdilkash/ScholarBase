@@ -280,7 +280,7 @@ export function GroupInfoPanel({
                 <div className="flex h-20 w-20 items-center justify-center rounded-full bg-blue-100 text-2xl font-bold text-blue-700 dark:bg-blue-950 dark:text-blue-200">
                   {(data.title || "G").charAt(0).toUpperCase()}
                 </div>
-                <h3 className="mt-3 break-words text-lg font-semibold text-slate-900 dark:text-slate-100">
+                <h3 className="mt-3 wrap-break-word text-lg font-semibold text-slate-900 dark:text-slate-100">
                   {data.title || "Group discussion"}
                 </h3>
                 <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">

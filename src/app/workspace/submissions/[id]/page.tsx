@@ -165,7 +165,7 @@ export default async function SubmissionDetailPage({
             </span>
           )}
         </div>
-        <h1 className="sb-heading mt-2 text-2xl break-words">
+        <h1 className="sb-heading mt-2 text-2xl wrap-break-word">
           {manuscript.title}
         </h1>
         <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
@@ -203,7 +203,7 @@ export default async function SubmissionDetailPage({
                     <p className="text-sm font-medium text-slate-900 dark:text-slate-100">
                       {author.name}
                       {index === 0 ? (
-                        <span className="ml-2 rounded-full border border-[var(--card-border)] px-2 py-0.5 text-[11px] font-normal text-slate-500 dark:text-slate-400">
+                        <span className="ml-2 rounded-full border border-(--card-border) px-2 py-0.5 text-[11px] font-normal text-slate-500 dark:text-slate-400">
                           Corresponding author
                         </span>
                       ) : null}
@@ -249,7 +249,7 @@ export default async function SubmissionDetailPage({
                   {keywords.map((keyword) => (
                     <li
                       key={keyword}
-                      className="rounded-full border border-[var(--card-border)] px-2.5 py-1 text-xs text-slate-600 dark:text-slate-300"
+                      className="rounded-full border border-(--card-border) px-2.5 py-1 text-xs text-slate-600 dark:text-slate-300"
                     >
                       {keyword}
                     </li>
@@ -274,7 +274,7 @@ export default async function SubmissionDetailPage({
               {manuscript.files.map((file) => (
                 <li
                   key={file.id}
-                  className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-[var(--card-border)] p-3"
+                  className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-(--card-border) p-3"
                 >
                   <div className="min-w-0">
                     <p className="break-all text-sm font-medium text-slate-900 dark:text-slate-100">
@@ -498,7 +498,7 @@ function DetailRow({
   return (
     <div className="flex items-baseline justify-between gap-3">
       <dt className="text-slate-500 dark:text-slate-400">{label}</dt>
-      <dd className="text-right font-medium break-words text-slate-900 dark:text-slate-100">
+      <dd className="text-right font-medium wrap-break-word text-slate-900 dark:text-slate-100">
         {value}
       </dd>
     </div>

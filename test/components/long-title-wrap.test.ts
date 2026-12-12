@@ -3,7 +3,7 @@
  *
  * A single long token (usually a pasted URL used as a title) used to overflow
  * the card's horizontal padding and get clipped by `overflow-x-clip`, because
- * titles had no wrapping utility. `break-words` / `overflow-wrap: anywhere`
+ * titles had no wrapping utility. `wrap-break-word` / `wrap-anywhere`
  * keeps normal prose wrapping at spaces while still breaking an unbreakable
  * URL, and `truncate` is the acceptable alternative where a line is meant to
  * stay one line.
@@ -17,7 +17,7 @@ import { describe, expect, it } from "vitest";
 
 const ROOT = process.cwd();
 
-const WRAP_UTILITIES = ["break-words", "overflow-wrap", "truncate"];
+const WRAP_UTILITIES = ["wrap-break-word", "wrap-anywhere", "break-word", "truncate"];
 
 function walk(dir: string): string[] {
   const found: string[] = [];

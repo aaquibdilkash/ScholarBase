@@ -179,16 +179,16 @@ export function AcademicPositionCard({ academicPosition,
                 </CardChip>
               )}
             </div>
-            <h2 className="mb-2 break-words [overflow-wrap:anywhere] text-lg font-semibold leading-tight text-slate-950 dark:text-slate-50">
+            <h2 className="mb-2 wrap-anywhere text-lg font-semibold leading-tight text-slate-950 dark:text-slate-50">
               {academicPosition.title}
             </h2>
-            <p className="mb-2 break-words text-sm font-medium text-slate-600 dark:text-slate-300 [overflow-wrap:anywhere]">
+            <p className="mb-2 text-sm font-medium text-slate-600 dark:text-slate-300 wrap-anywhere">
               {academicPosition.institution}
             </p>
             {deptSubject && (
               <p className="mb-2 flex items-start gap-1.5 text-sm text-slate-500 dark:text-slate-400">
                 <BookOpen className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" strokeWidth={2} />
-                <span className="min-w-0 flex-1 break-words [overflow-wrap:anywhere]">
+                <span className="min-w-0 flex-1 wrap-anywhere">
                   {deptSubject}
                 </span>
               </p>

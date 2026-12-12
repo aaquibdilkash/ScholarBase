@@ -107,14 +107,14 @@ export function VenueMasthead({
         {trail ? (
           <>
             <span aria-hidden="true">/</span>
-            <span className="line-clamp-1 break-words text-slate-700 dark:text-slate-300">
+            <span className="line-clamp-1 wrap-break-word text-slate-700 dark:text-slate-300">
               {trail}
             </span>
           </>
         ) : null}
       </nav>
 
-      <div className="mt-4 border-b border-[var(--card-border)] pb-5">
+      <div className="mt-4 border-b border-(--card-border) pb-5">
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs font-semibold uppercase tracking-[0.14em] text-blue-700 dark:text-blue-300">
             {venueLabel(venue.type)}
@@ -130,19 +130,19 @@ export function VenueMasthead({
           <span className="rounded-full border border-emerald-500/30 bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
             Diamond Open Access · No APC
           </span>
-          <span className="rounded-full border border-[var(--card-border)] px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:text-slate-300">
+          <span className="rounded-full border border-(--card-border) px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:text-slate-300">
             {REVIEW_MODEL_LABELS[venue.reviewModel]}
           </span>
         </div>
 
         <div className="mt-2.5 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-          <h1 className="min-w-0 break-words text-2xl font-bold tracking-tight text-slate-950 dark:text-slate-50 sm:text-4xl">
+          <h1 className="min-w-0 wrap-break-word text-2xl font-bold tracking-tight text-slate-950 dark:text-slate-50 sm:text-4xl">
             {venue.name}
           </h1>
           {venue.isPublished && !venue.isDemo ? (
             <Link
               href={`/workspace/submissions/new?venue=${venue.slug}`}
-              className="sb-button-primary inline-flex min-h-[44px] w-full shrink-0 items-center justify-center text-sm sm:w-auto"
+              className="sb-button-primary inline-flex min-h-11 w-full shrink-0 items-center justify-center text-sm sm:w-auto"
             >
               {venue.type === "JOURNAL" ? "Submit a manuscript" : "Submit a paper"}
             </Link>
@@ -156,7 +156,7 @@ export function VenueMasthead({
             width={960}
             height={240}
             label={`Open full cover image for ${venue.name}`}
-            className="mt-5 h-36 w-full rounded-2xl border border-[var(--card-border)] object-cover transition hover:opacity-95 sm:h-52"
+            className="mt-5 h-36 w-full rounded-2xl border border-(--card-border) object-cover transition hover:opacity-95 sm:h-52"
           />
         ) : null}
 
@@ -177,7 +177,7 @@ export function VenueMasthead({
 
       <nav
         aria-label="Venue sections"
-        className="mt-4 flex items-center gap-1 overflow-x-auto rounded-2xl border border-[var(--card-border)] bg-[var(--surface)] p-1.5 shadow-sm"
+        className="mt-4 flex items-center gap-1 overflow-x-auto rounded-2xl border border-(--card-border) bg-(--surface) p-1.5 shadow-sm"
       >
         {(["overview", "guidelines", "archive"] as const).map((tab) => {
           const href =
@@ -222,7 +222,7 @@ export function VenueImprint({ venue }: { venue: PublicVenue }) {
   const licenseText = licenceLabel(venue.licenseUrl);
 
   return (
-    <footer className="mt-12 border-t border-[var(--card-border)] pt-6 text-xs leading-6 text-slate-500 dark:text-slate-400">
+    <footer className="mt-12 border-t border-(--card-border) pt-6 text-xs leading-6 text-slate-500 dark:text-slate-400">
       <p className="font-semibold text-slate-800 dark:text-slate-200">{venue.name}</p>
       <p className="mt-1">
         Published by <span className="font-medium text-slate-700 dark:text-slate-300">{venue.publisherName}</span>

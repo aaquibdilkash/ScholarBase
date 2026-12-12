@@ -145,7 +145,7 @@ export function ArticleCard({
         imageUrl={article.imageUrl}
         priority={priority}
         header={
-          <h2 className="mb-2 break-words [overflow-wrap:anywhere] text-lg font-semibold leading-tight text-slate-950 dark:text-slate-50">
+          <h2 className="mb-2 wrap-anywhere text-lg font-semibold leading-tight text-slate-950 dark:text-slate-50">
             {article.title}
           </h2>
         }

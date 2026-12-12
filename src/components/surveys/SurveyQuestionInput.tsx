@@ -6,6 +6,16 @@ import {
   MAX_SURVEY_ANSWER_LONG,
 } from "@/lib/constants";
 
+/**
+ * Auto-grow fallback for engines without `field-sizing: content`, which is what
+ * `.sb-autogrow` uses. jsdom has no global `CSS`, hence the typeof check.
+ */
+function resizeTextarea(el: HTMLTextAreaElement): void {
+  if (typeof CSS !== "undefined" && CSS.supports("field-sizing", "content")) return;
+  el.style.height = "auto";
+  el.style.height = `${el.scrollHeight}px`;
+}
+
 type QuestionOption = {
   id?: string;
   value: string;
@@ -59,11 +69,9 @@ export function SurveyQuestionInput({
             value={value}
             onChange={(e) => {
               onChange(e.target.value);
-              const el = e.target;
-              el.style.height = "auto";
-              el.style.height = `${el.scrollHeight}px`;
+              resizeTextarea(e.target);
             }}
-            className="sb-textarea max-h-32 min-w-0 w-full resize-none overflow-x-auto overflow-y-auto whitespace-pre-wrap break-words"
+            className="sb-textarea sb-autogrow max-h-32 min-w-0 w-full resize-none overflow-x-auto overflow-y-auto whitespace-pre-wrap wrap-break-word"
             placeholder="Your answer..."
             required={question.required}
             maxLength={MAX_SURVEY_ANSWER_SHORT}
@@ -113,7 +121,7 @@ export function SurveyQuestionInput({
                 className="h-4 w-4 text-blue-600 focus:ring-blue-500"
                 required={question.required}
               />
-              <span className="break-words text-sm font-medium text-slate-700 dark:text-slate-300">
+              <span className="wrap-break-word text-sm font-medium text-slate-700 dark:text-slate-300">
                 {opt.label}
               </span>
             </label>
@@ -142,7 +150,7 @@ export function SurveyQuestionInput({
                   onChange={(e) => onCheckboxChange(opt.value, e.target.checked)}
                   className="h-4 w-4 rounded text-blue-600 focus:ring-blue-500"
                 />
-                <span className="break-words text-sm font-medium text-slate-700 dark:text-slate-300">
+                <span className="wrap-break-word text-sm font-medium text-slate-700 dark:text-slate-300">
                   {opt.label}
                 </span>
               </label>
@@ -200,7 +208,7 @@ case "DROPDOWN":
                   key={row.id ?? row.value}
                   className="border-t border-slate-100 dark:border-slate-700"
                 >
-                  <td className="py-2 pr-2 break-words text-sm font-medium text-slate-700 dark:text-slate-300">
+                  <td className="py-2 pr-2 wrap-break-word text-sm font-medium text-slate-700 dark:text-slate-300">
                     {row.label}
                   </td>
                   {columns.map((_, ci) => (
@@ -298,7 +306,7 @@ case "LINEAR_SCALE": {
                 className="h-4 w-4 text-indigo-600 focus:ring-indigo-500"
                 required={question.required}
               />
-              <span className="break-words text-sm font-medium text-slate-700 dark:text-slate-300">
+              <span className="wrap-break-word text-sm font-medium text-slate-700 dark:text-slate-300">
                 {opt.label}
               </span>
             </label>
@@ -325,11 +333,9 @@ case "LINEAR_SCALE": {
             value={value}
             onChange={(e) => {
               onChange(e.target.value);
-              const el = e.target;
-              el.style.height = "auto";
-              el.style.height = `${el.scrollHeight}px`;
+              resizeTextarea(e.target);
             }}
-            className="sb-textarea max-h-32 min-w-0 w-full resize-none overflow-x-auto overflow-y-auto whitespace-pre-wrap break-words"
+            className="sb-textarea sb-autogrow max-h-32 min-w-0 w-full resize-none overflow-x-auto overflow-y-auto whitespace-pre-wrap wrap-break-word"
             placeholder="Your answer..."
             maxLength={MAX_SURVEY_ANSWER_SHORT}
           />

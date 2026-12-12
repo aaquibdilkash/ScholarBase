@@ -223,7 +223,7 @@ export default function AboutPage() {
               <Link
                 prefetch={false}
                 href="/contact"
-                className="inline-flex items-center gap-2 rounded-xl border sb-soft px-6 py-3 text-base font-semibold text-slate-700 transition hover:bg-[var(--surface-strong)] dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                className="inline-flex items-center gap-2 rounded-xl border sb-soft px-6 py-3 text-base font-semibold text-slate-700 transition hover:bg-(--surface-strong) dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
               >
                 Get in Touch
               </Link>

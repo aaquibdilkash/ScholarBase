@@ -589,12 +589,12 @@ export function AdminInviteScholarForm() {
               </div>
             </div>
           </div>
-          <div className="min-h-[740px] flex-1 bg-slate-100 p-2 dark:bg-slate-950 sm:p-4">
+          <div className="min-h-185 flex-1 bg-slate-100 p-2 dark:bg-slate-950 sm:p-4">
             <iframe
               title="ScholarBase outreach email preview"
               srcDoc={previewHtml}
               sandbox=""
-              className="h-full min-h-[724px] w-full rounded-lg border-0 bg-white shadow-sm"
+              className="h-full min-h-181 w-full rounded-lg border-0 bg-white shadow-sm"
             />
           </div>
         </section>

@@ -329,7 +329,7 @@ const JournalDetailPage = async ({
               Anonymous journal
             </p>
           ) : null}
-          <h1 className="max-w-full break-words text-lg sm:text-xl md:text-2xl font-bold text-slate-950 [overflow-wrap:anywhere]">
+          <h1 className="max-w-full text-lg sm:text-xl md:text-2xl font-bold text-slate-950 wrap-anywhere">
             {j.title}
           </h1>
           <div className="mt-2">
@@ -359,7 +359,7 @@ const JournalDetailPage = async ({
             <p className="text-xs text-slate-900 dark:text-slate-100 font-medium uppercase tracking-wider">
               Subject Area
             </p>
-            <p className="mt-1 break-words text-sm font-semibold text-slate-900 dark:text-slate-100 [overflow-wrap:anywhere]">
+            <p className="mt-1 text-sm font-semibold text-slate-900 dark:text-slate-100 wrap-anywhere">
               {j.subjectArea}
             </p>
           </div>
@@ -369,7 +369,7 @@ const JournalDetailPage = async ({
             <p className="text-xs text-slate-900 dark:text-slate-100 font-medium uppercase tracking-wider">
               Publisher
             </p>
-            <p className="mt-1 break-words text-sm font-semibold text-slate-900 dark:text-slate-100 [overflow-wrap:anywhere]">
+            <p className="mt-1 text-sm font-semibold text-slate-900 dark:text-slate-100 wrap-anywhere">
               {j.publisher}
             </p>
           </div>
@@ -379,7 +379,7 @@ const JournalDetailPage = async ({
             <p className="text-xs text-slate-900 dark:text-slate-100 font-medium uppercase tracking-wider">
               ISSN-L
             </p>
-            <p className="mt-1 break-words text-sm font-semibold text-slate-900 dark:text-slate-100 [overflow-wrap:anywhere]">
+            <p className="mt-1 text-sm font-semibold text-slate-900 dark:text-slate-100 wrap-anywhere">
               {formatIssn(j.issn) || j.issn}
             </p>
           </div>
@@ -389,7 +389,7 @@ const JournalDetailPage = async ({
             <p className="text-xs text-slate-900 dark:text-slate-100 font-medium uppercase tracking-wider">
               Print ISSN
             </p>
-            <p className="mt-1 break-words text-sm font-semibold text-slate-900 dark:text-slate-100 [overflow-wrap:anywhere]">
+            <p className="mt-1 text-sm font-semibold text-slate-900 dark:text-slate-100 wrap-anywhere">
               {formatIssn(j.printIssn) || j.printIssn}
             </p>
           </div>
@@ -399,7 +399,7 @@ const JournalDetailPage = async ({
             <p className="text-xs text-slate-900 dark:text-slate-100 font-medium uppercase tracking-wider">
               Electronic ISSN
             </p>
-            <p className="mt-1 break-words text-sm font-semibold text-slate-900 dark:text-slate-100 [overflow-wrap:anywhere]">
+            <p className="mt-1 text-sm font-semibold text-slate-900 dark:text-slate-100 wrap-anywhere">
               {formatIssn(j.electronicIssn) || j.electronicIssn}
             </p>
           </div>
@@ -548,7 +548,7 @@ const JournalDetailPage = async ({
             {j.jcrDisciplines.length > 0 && (
               <div>
                 <dt className="font-medium text-slate-600">JCR disciplines</dt>
-                <dd className="mt-0.5 break-words text-slate-900">
+                <dd className="mt-0.5 wrap-break-word text-slate-900">
                   {j.jcrDisciplines.join(", ")}
                 </dd>
               </div>
@@ -558,7 +558,7 @@ const JournalDetailPage = async ({
                 <dt className="font-medium text-slate-600">
                   JCR category quartiles
                 </dt>
-                <dd className="mt-0.5 break-words text-slate-900">
+                <dd className="mt-0.5 wrap-break-word text-slate-900">
                   {j.jcrCategoryQuartiles
                     .map((entry) => entry.replace("|", " — "))
                     .join("; ")}
@@ -578,19 +578,19 @@ const JournalDetailPage = async ({
             {j.doajSubjects && (
               <div>
                 <dt className="font-medium text-slate-600">DOAJ subjects</dt>
-                <dd className="mt-0.5 break-words text-slate-900">{j.doajSubjects}</dd>
+                <dd className="mt-0.5 wrap-break-word text-slate-900">{j.doajSubjects}</dd>
               </div>
             )}
             {j.doajKeywords && (
               <div>
                 <dt className="font-medium text-slate-600">Keywords</dt>
-                <dd className="mt-0.5 break-words text-slate-900">{j.doajKeywords}</dd>
+                <dd className="mt-0.5 wrap-break-word text-slate-900">{j.doajKeywords}</dd>
               </div>
             )}
             {j.doajAcceptedLanguages && (
               <div>
                 <dt className="font-medium text-slate-600">Languages accepted</dt>
-                <dd className="mt-0.5 break-words text-slate-900">
+                <dd className="mt-0.5 wrap-break-word text-slate-900">
                   {j.doajAcceptedLanguages}
                 </dd>
               </div>
@@ -598,13 +598,13 @@ const JournalDetailPage = async ({
             {j.doajLicense && (
               <div>
                 <dt className="font-medium text-slate-600">License</dt>
-                <dd className="mt-0.5 break-words text-slate-900">{j.doajLicense}</dd>
+                <dd className="mt-0.5 wrap-break-word text-slate-900">{j.doajLicense}</dd>
               </div>
             )}
             {j.doajReviewProcess && (
               <div>
                 <dt className="font-medium text-slate-600">Review process</dt>
-                <dd className="mt-0.5 break-words text-slate-900">
+                <dd className="mt-0.5 wrap-break-word text-slate-900">
                   {j.doajReviewProcess}
                 </dd>
               </div>
@@ -662,7 +662,7 @@ const JournalDetailPage = async ({
             {j.doajPreservationServices && (
               <div>
                 <dt className="font-medium text-slate-600">Preservation services</dt>
-                <dd className="mt-0.5 break-words text-slate-900">
+                <dd className="mt-0.5 wrap-break-word text-slate-900">
                   {j.doajPreservationServices}
                 </dd>
               </div>
@@ -670,7 +670,7 @@ const JournalDetailPage = async ({
             {j.scopusCoverage && (
               <div>
                 <dt className="font-medium text-slate-600">Scopus coverage years</dt>
-                <dd className="mt-0.5 break-words text-slate-900">
+                <dd className="mt-0.5 wrap-break-word text-slate-900">
                   {j.scopusCoverage}
                 </dd>
               </div>
@@ -680,7 +680,7 @@ const JournalDetailPage = async ({
                 <dt className="font-medium text-slate-600">
                   Former titles in Scopus
                 </dt>
-                <dd className="mt-0.5 break-words text-slate-900">
+                <dd className="mt-0.5 wrap-break-word text-slate-900">
                   {j.scopusDiscontinuedTitles}
                 </dd>
               </div>
@@ -688,7 +688,7 @@ const JournalDetailPage = async ({
             {j.scopusLanguages && (
               <div>
                 <dt className="font-medium text-slate-600">Scopus source languages</dt>
-                <dd className="mt-0.5 break-words text-slate-900">
+                <dd className="mt-0.5 wrap-break-word text-slate-900">
                   {j.scopusLanguages}
                 </dd>
               </div>
@@ -696,7 +696,7 @@ const JournalDetailPage = async ({
             {j.scopusOpenAccessStatus && (
               <div>
                 <dt className="font-medium text-slate-600">Scopus open access status</dt>
-                <dd className="mt-0.5 break-words text-slate-900">
+                <dd className="mt-0.5 wrap-break-word text-slate-900">
                   {j.scopusOpenAccessStatus}
                 </dd>
               </div>
@@ -704,7 +704,7 @@ const JournalDetailPage = async ({
             {j.scopusSubjectAreas.length > 0 && (
               <div>
                 <dt className="font-medium text-slate-600">Scopus subject areas</dt>
-                <dd className="mt-0.5 break-words text-slate-900">
+                <dd className="mt-0.5 wrap-break-word text-slate-900">
                   {j.scopusSubjectAreas.join(", ")}
                 </dd>
               </div>
@@ -712,7 +712,7 @@ const JournalDetailPage = async ({
             {j.scopusSubjectCodes.length > 0 && (
               <div>
                 <dt className="font-medium text-slate-600">Scopus ASJC codes</dt>
-                <dd className="mt-0.5 break-words text-slate-900">
+                <dd className="mt-0.5 wrap-break-word text-slate-900">
                   {j.scopusSubjectCodes.join(", ")}
                 </dd>
               </div>
@@ -720,7 +720,7 @@ const JournalDetailPage = async ({
             {j.scimagoCategories.length > 0 && (
               <div>
                 <dt className="font-medium text-slate-600">SCImago categories</dt>
-                <dd className="mt-0.5 break-words text-slate-900">
+                <dd className="mt-0.5 wrap-break-word text-slate-900">
                   {j.scimagoCategories.join(", ")}
                 </dd>
               </div>
@@ -728,7 +728,7 @@ const JournalDetailPage = async ({
             {j.scimagoAreas.length > 0 && (
               <div>
                 <dt className="font-medium text-slate-600">SCImago subject areas</dt>
-                <dd className="mt-0.5 break-words text-slate-900">
+                <dd className="mt-0.5 wrap-break-word text-slate-900">
                   {j.scimagoAreas.join(", ")}
                 </dd>
               </div>

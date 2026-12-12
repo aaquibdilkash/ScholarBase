@@ -120,7 +120,7 @@ export function AssignReviewerPanel({
         />
 
         {searching || matches.length > 0 ? (
-          <div className="mt-1.5 rounded-xl border border-[var(--card-border)] bg-[var(--card-bg)] p-2 shadow-sm">
+          <div className="mt-1.5 rounded-xl border border-(--card-border) bg-(--card-bg) p-2 shadow-sm">
             {searching ? (
               <p className="px-2 py-1 text-xs text-slate-500 dark:text-slate-400">
                 Searching scholars…
@@ -185,7 +185,7 @@ export function AssignReviewerPanel({
       </div>
 
       {priorRoundReviewers.length > 0 ? (
-        <div className="rounded-xl border border-[var(--card-border)] p-3">
+        <div className="rounded-xl border border-(--card-border) p-3">
           <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">
             Re-invite from earlier round{currentRound > 0 ? ` for round ${currentRound}` : ""}
           </p>
@@ -216,7 +216,7 @@ export function AssignReviewerPanel({
       ) : null}
 
       {suggestions.length > 0 ? (
-        <div className="rounded-xl border border-[var(--card-border)] p-3">
+        <div className="rounded-xl border border-(--card-border) p-3">
           <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">
             From stated research interests
           </p>

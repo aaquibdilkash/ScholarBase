@@ -36,7 +36,7 @@ import {
 
 function MetaRow({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="flex items-baseline justify-between gap-4 border-b border-[var(--card-border)] py-2 last:border-0">
+    <div className="flex items-baseline justify-between gap-4 border-b border-(--card-border) py-2 last:border-0">
       <dt className="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">
         {label}
       </dt>
@@ -142,14 +142,14 @@ export function ArticleView({
               {venue.type === "JOURNAL" ? "Research article" : "Conference paper"}
             </span>
             {article.volume !== null ? (
-              <span className="rounded-full border border-[var(--card-border)] px-2.5 py-0.5 text-[11px] font-medium text-slate-600 dark:text-slate-300">
+              <span className="rounded-full border border-(--card-border) px-2.5 py-0.5 text-[11px] font-medium text-slate-600 dark:text-slate-300">
                 Vol. {article.volume}
                 {article.issue !== null ? ` (${article.issue})` : ""}
                 {pages ? `, pp. ${pages}` : ""}
               </span>
             ) : null}
           </div>
-          <h1 className="mt-2 break-words text-2xl font-bold leading-tight tracking-tight text-slate-950 dark:text-slate-50 sm:text-3xl">
+          <h1 className="mt-2 wrap-break-word text-2xl font-bold leading-tight tracking-tight text-slate-950 dark:text-slate-50 sm:text-3xl">
             {article.title}
           </h1>
 
@@ -170,18 +170,18 @@ export function ArticleView({
             {article.authors.map((author, index) => (
               <li
                 key={`${author.name}-${index}`}
-                className="min-w-0 rounded-xl border border-[var(--card-border)] bg-[var(--surface)] px-3.5 py-2.5 text-slate-800 dark:text-slate-200"
+                className="min-w-0 rounded-xl border border-(--card-border) bg-(--surface) px-3.5 py-2.5 text-slate-800 dark:text-slate-200"
               >
                 <p className="font-semibold text-slate-950 dark:text-slate-50">
                   {author.name}
                   {index === 0 ? (
-                    <span className="ml-2 rounded-full border border-[var(--card-border)] px-2 py-0.5 text-[10px] font-medium text-slate-500 dark:text-slate-400">
+                    <span className="ml-2 rounded-full border border-(--card-border) px-2 py-0.5 text-[10px] font-medium text-slate-500 dark:text-slate-400">
                       Corresponding
                     </span>
                   ) : null}
                 </p>
                 {author.affiliation ? (
-                  <p className="mt-0.5 break-words text-xs text-slate-600 dark:text-slate-400">
+                  <p className="mt-0.5 wrap-break-word text-xs text-slate-600 dark:text-slate-400">
                     {author.affiliation}
                   </p>
                 ) : null}
@@ -198,7 +198,7 @@ export function ArticleView({
                   ) : null}
                   {author.rorId ? (
                     <a
-                      className="rounded-md border border-[var(--card-border)] px-2 py-0.5 font-medium text-blue-700 hover:underline dark:text-blue-300"
+                      className="rounded-md border border-(--card-border) px-2 py-0.5 font-medium text-blue-700 hover:underline dark:text-blue-300"
                       href={author.rorId.startsWith("http") ? author.rorId : `https://ror.org/${author.rorId}`}
                       rel="noopener noreferrer"
                       target="_blank"
@@ -214,7 +214,7 @@ export function ArticleView({
           <div className="mt-5 flex flex-wrap items-center gap-2">
             {article.fileName ? (
               <a
-                className="sb-button-primary inline-flex min-h-[42px] w-full items-center justify-center gap-2 sm:w-auto"
+                className="sb-button-primary inline-flex min-h-10.5 w-full items-center justify-center gap-2 sm:w-auto"
                 href={`/api/papers/${article.id}/file`}
                 rel="noopener noreferrer"
                 target="_blank"
@@ -228,21 +228,21 @@ export function ArticleView({
               </span>
             )}
             <a
-              className="sb-button-soft inline-flex min-h-[42px] items-center gap-1.5 text-xs sm:text-sm"
+              className="sb-button-soft inline-flex min-h-10.5 items-center gap-1.5 text-xs sm:text-sm"
               href={`/api/papers/${article.id}/cite?format=ris`}
             >
               <FileDown className="h-3.5 w-3.5" aria-hidden="true" />
               RIS
             </a>
             <a
-              className="sb-button-soft inline-flex min-h-[42px] items-center gap-1.5 text-xs sm:text-sm"
+              className="sb-button-soft inline-flex min-h-10.5 items-center gap-1.5 text-xs sm:text-sm"
               href={`/api/papers/${article.id}/cite?format=bibtex`}
             >
               <FileDown className="h-3.5 w-3.5" aria-hidden="true" />
               BibTeX
             </a>
             <a
-              className="sb-button-soft inline-flex min-h-[42px] items-center gap-1.5 text-xs sm:text-sm"
+              className="sb-button-soft inline-flex min-h-10.5 items-center gap-1.5 text-xs sm:text-sm"
               href={`/api/papers/${article.id}/jats`}
             >
               <FileDown className="h-3.5 w-3.5" aria-hidden="true" />
@@ -270,7 +270,7 @@ export function ArticleView({
                 {keywords.map((keyword) => (
                   <li
                     key={keyword}
-                    className="rounded-full border border-[var(--card-border)] px-2.5 py-1 text-xs text-slate-700 dark:text-slate-300"
+                    className="rounded-full border border-(--card-border) px-2.5 py-1 text-xs text-slate-700 dark:text-slate-300"
                   >
                     {keyword}
                   </li>
@@ -286,7 +286,7 @@ export function ArticleView({
               </h2>
               <ul className="mt-2 flex flex-wrap gap-2">
                 {jelCodes.map((code) => (
-                  <li key={code} className="rounded-full border border-[var(--card-border)] px-2.5 py-1 text-xs text-slate-700 dark:text-slate-300">
+                  <li key={code} className="rounded-full border border-(--card-border) px-2.5 py-1 text-xs text-slate-700 dark:text-slate-300">
                     {code}
                   </li>
                 ))}
@@ -321,7 +321,7 @@ export function ArticleView({
               <h2 className="text-lg font-semibold tracking-tight text-slate-950 dark:text-slate-50">
                 Research integrity
               </h2>
-              <dl className="mt-3 divide-y divide-[var(--card-border)] rounded-xl border border-[var(--card-border)] px-4">
+              <dl className="mt-3 divide-y divide-(--card-border) rounded-xl border border-(--card-border) px-4">
                 {[
                   ["Funding", article.fundingStatement],
                   ["Data and code availability", article.dataAvailabilityStatement],
@@ -345,7 +345,7 @@ export function ArticleView({
               </h2>
               <CopyCitation text={citation} />
             </div>
-            <p className="mt-2 break-words rounded-xl border border-[var(--card-border)] px-3 py-3 text-sm leading-6 text-slate-700 dark:text-slate-300">
+            <p className="mt-2 wrap-break-word rounded-xl border border-(--card-border) px-3 py-3 text-sm leading-6 text-slate-700 dark:text-slate-300">
               {citation}
             </p>
           </section>
@@ -422,7 +422,7 @@ export function ArticleView({
               {venue.publisherName}
               {issn ? ` · ISSN ${issn}` : ""}
             </p>
-            <div className="mt-4 space-y-2 border-t border-[var(--card-border)] pt-4 text-sm">
+            <div className="mt-4 space-y-2 border-t border-(--card-border) pt-4 text-sm">
               <Link
                 className="block font-medium text-blue-700 underline-offset-2 hover:underline dark:text-blue-300"
                 href={`${base}/${venue.slug}/archive`}

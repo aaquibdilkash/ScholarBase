@@ -43,6 +43,8 @@ npm run start
 npm run lint                # eslint
 npm run typecheck           # tsc --noEmit
 
+npx modern-web-guidance@latest legacy-scan src   # advisory: must not add findings
+
 npm test                    # unit tier, same as test:unit
 npx vitest run test/transactions/vote-matrix.test.ts  # one file
 npm run test:watch
@@ -52,6 +54,45 @@ npm run test:all            # coverage + integration
 ```
 
 CI order is `lint -> typecheck -> test:coverage`, then a production build on pull requests. Match that order before finishing a change.
+
+## Modern web platform (Baseline)
+
+This project's **Baseline target is Baseline 2024**. Install the guidance locally with
+`npx skills add GoogleChrome/modern-web-guidance` (`.agents/` and `skills-lock.json` are
+gitignored) and query it before reaching for a library or a JS workaround:
+
+```bash
+npx modern-web-guidance@latest search "animate a dialog backdrop"
+npx modern-web-guidance@latest retrieve dialog
+```
+
+- **Native first.** Modals are `<dialog>` + `showModal()`: backdrop, focus trap, Escape
+  dismiss and focus return are the platform's job. Light-dismiss overlays use `popover`.
+  Never hand-roll a `fixed inset-0` scrim with a `keydown` Escape handler and a
+  `document.body.style.overflow` lock; `AuthModal` and `UserListModal` are the reference.
+- **CSS before JS.** Prefer `field-sizing: content` (the `.sb-autogrow` helper, guarded
+  by `@supports`, paired with `max-h-*`) over `scrollHeight` autosize, `:user-invalid`/`:has()`
+  over state-driven error classes, `text-wrap: balance|pretty` for headings, and container
+  queries for component layout.
+  Do not reimplement a native control to restyle it: exhaust `color-scheme`,
+  `accent-color`, `scrollbar-color`, `::placeholder`, `::selection` and
+  `::file-selector-button` first.
+- **Motion respects the user.** New transitions and animations need a
+  `@media (prefers-reduced-motion: reduce)` escape hatch and must animate `transform`/
+  `opacity`. `globals.css` has no such block yet — add one before shipping new motion.
+- **Forms.** Auth and contact inputs carry the matching `autocomplete` value
+  (`username`, `current-password`, `new-password`, `email`, `name`, `tel`). Enter-to-submit
+  handlers check `event.nativeEvent.isComposing` so IME composition cannot submit.
+- **JS precision.** `toSorted`/`toReversed`/`findLast`/`findLastIndex` instead of copying
+  first, `Object.groupBy` instead of reduce-into-map, `TextDecoder` instead of
+  `String.fromCharCode(...bytes)`, `AbortSignal.timeout(ms)` instead of
+  `AbortController` + `setTimeout`, and `new Error(message, { cause })` when wrapping —
+  except at a trust boundary, where the cause must not be forwarded.
+- **Tailwind v4 canonical classes.** `bg-(--surface)` not `bg-[var(--surface)]`;
+  `wrap-break-word` not `break-words`; `wrap-anywhere` not `[overflow-wrap:anywhere]`
+  (never both on one element, they set the same property); scale values not arbitrary
+  pixels (`max-w-50` not `max-w-[200px]`); trailing `!` (`text-xs!` not `!text-xs`).
+  `color-scheme` stays declared in CSS so native surfaces match the `sb-theme` cookie.
 
 ## Testing guardrails
 

@@ -1084,7 +1084,7 @@ export function ShieldStudioInner({
                 <InfoTooltip message={SHIELD_FREE_CACHE_TIP} />
               </div>
             </div>
-            <div className="relative min-h-[460px] flex-1">
+            <div className="relative min-h-115 flex-1">
               <textarea
                 value={inputText}
                 onChange={(e) => {
@@ -1095,7 +1095,7 @@ export function ShieldStudioInner({
                 }}
                 placeholder="Paste confidential draft, thesis chapter... or drag & drop a PDF / DOCX here"
                 rows={18}
-                className="h-full min-h-[460px] w-full resize-none rounded-xl border border-slate-200 bg-slate-50 p-4 font-mono text-sm leading-relaxed text-slate-900 placeholder-slate-400 focus:border-slate-950 focus:outline-none dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:placeholder-slate-600 dark:focus:border-slate-100"
+                className="h-full min-h-115 w-full resize-none rounded-xl border border-slate-200 bg-slate-50 p-4 font-mono text-sm leading-relaxed text-slate-900 placeholder-slate-400 focus:border-slate-950 focus:outline-none dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:placeholder-slate-600 dark:focus:border-slate-100"
               />
               {isDragging && (
                 <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-500 bg-white/85 backdrop-blur-sm dark:bg-slate-950/85">
@@ -1352,7 +1352,7 @@ export function ShieldStudioInner({
                   hover for reason
                 </span>
               </div>
-              <div className="h-[310px] overflow-y-auto rounded-xl border border-slate-200/80 bg-slate-50 p-3 text-sm leading-relaxed dark:border-slate-800/80 dark:bg-slate-900">
+              <div className="h-77.5 overflow-y-auto rounded-xl border border-slate-200/80 bg-slate-50 p-3 text-sm leading-relaxed dark:border-slate-800/80 dark:bg-slate-900">
                 {statReport ? (
                   <div>
                     {statReport.sentences.map((s) => (
@@ -1423,7 +1423,7 @@ export function ShieldStudioInner({
               }}
               placeholder="Paste flagged paragraph..."
               rows={16}
-              className="h-[430px] w-full resize-none rounded-xl border border-slate-200 bg-slate-50 p-4 font-mono text-sm leading-relaxed dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200"
+              className="h-107.5 w-full resize-none rounded-xl border border-slate-200 bg-slate-50 p-4 font-mono text-sm leading-relaxed dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200"
             />
             <div className="mt-4 border-t border-slate-200/80 pt-3 dark:border-slate-800/80">
               <div className="mb-3 flex justify-end">
@@ -1657,7 +1657,7 @@ export function ShieldStudioInner({
               </div>
             </div>
             <div
-              className="h-[430px] overflow-y-auto rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm leading-relaxed dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200"
+              className="h-107.5 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm leading-relaxed dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200"
               style={{ fontFamily: "'Times New Roman', Times, serif" }}
               onCopy={(event) => {
                 const selectedText = window.getSelection()?.toString() ?? "";

@@ -182,7 +182,7 @@ const PublicationDetailPage = async ({
       // page; the owner still gets Edit/Delete from the managementControls above.
     >
       <div className="flex items-start gap-2 sm:gap-3 mb-3 sm:mb-4">
-        <h1 className="min-w-0 [overflow-wrap:anywhere] text-lg sm:text-xl md:text-2xl font-bold text-slate-950 flex-1">
+        <h1 className="min-w-0 wrap-anywhere text-lg sm:text-xl md:text-2xl font-bold text-slate-950 flex-1">
           {p.title}
         </h1>
         <span className="shrink-0 rounded-full bg-blue-50 px-2 py-0.5 sm:px-3 sm:py-1 text-xs sm:text-sm font-semibold text-blue-700">
@@ -217,7 +217,7 @@ const PublicationDetailPage = async ({
             <p className="text-xs text-indigo-500 dark:text-indigo-400 font-medium uppercase tracking-wider">
               Journal / Conference
             </p>
-            <p className="mt-1 break-words text-sm font-semibold text-indigo-800 dark:text-indigo-200 [overflow-wrap:anywhere]">
+            <p className="mt-1 text-sm font-semibold text-indigo-800 dark:text-indigo-200 wrap-anywhere">
               {p.journal ? (
                 <Link
                   href={`/journal-finder/${p.journal.id}`}
@@ -237,7 +237,7 @@ const PublicationDetailPage = async ({
             <p className="text-xs text-cyan-500 dark:text-cyan-400 font-medium uppercase tracking-wider">
               Publisher
             </p>
-            <p className="mt-1 break-words text-sm font-semibold text-cyan-800 dark:text-cyan-200 [overflow-wrap:anywhere]">
+            <p className="mt-1 text-sm font-semibold text-cyan-800 dark:text-cyan-200 wrap-anywhere">
               {p.publisher}
             </p>
           </div>
@@ -247,7 +247,7 @@ const PublicationDetailPage = async ({
             <p className="text-xs text-rose-500 dark:text-rose-400 font-medium uppercase tracking-wider">
               Year
             </p>
-            <p className="mt-1 break-words text-sm font-semibold text-rose-800 dark:text-rose-200 [overflow-wrap:anywhere]">{p.year}</p>
+            <p className="mt-1 text-sm font-semibold text-rose-800 dark:text-rose-200 wrap-anywhere">{p.year}</p>
           </div>
         )}
         {p.domain && (
@@ -255,7 +255,7 @@ const PublicationDetailPage = async ({
             <p className="text-xs text-emerald-500 dark:text-emerald-400 font-medium uppercase tracking-wider">
               Domain
             </p>
-            <p className="mt-1 break-words text-sm font-semibold text-emerald-800 dark:text-emerald-200 [overflow-wrap:anywhere]">
+            <p className="mt-1 text-sm font-semibold text-emerald-800 dark:text-emerald-200 wrap-anywhere">
               {p.domain}
             </p>
           </div>
@@ -265,7 +265,7 @@ const PublicationDetailPage = async ({
             <p className="text-xs text-blue-500 dark:text-blue-400 font-medium uppercase tracking-wider">
               Volume
             </p>
-            <p className="mt-1 break-words text-sm font-semibold text-blue-800 dark:text-blue-200 [overflow-wrap:anywhere]">
+            <p className="mt-1 text-sm font-semibold text-blue-800 dark:text-blue-200 wrap-anywhere">
               {p.volume}
             </p>
           </div>
@@ -275,7 +275,7 @@ const PublicationDetailPage = async ({
             <p className="text-xs text-sky-500 dark:text-sky-400 font-medium uppercase tracking-wider">
               Issue
             </p>
-            <p className="mt-1 break-words text-sm font-semibold text-sky-800 dark:text-sky-200 [overflow-wrap:anywhere]">{p.issue}</p>
+            <p className="mt-1 text-sm font-semibold text-sky-800 dark:text-sky-200 wrap-anywhere">{p.issue}</p>
           </div>
         )}
         {p.pages && (
@@ -283,7 +283,7 @@ const PublicationDetailPage = async ({
             <p className="text-xs text-teal-500 dark:text-teal-400 font-medium uppercase tracking-wider">
               Pages
             </p>
-            <p className="mt-1 break-words text-sm font-semibold text-teal-800 dark:text-teal-200 [overflow-wrap:anywhere]">
+            <p className="mt-1 text-sm font-semibold text-teal-800 dark:text-teal-200 wrap-anywhere">
               {p.pages}
             </p>
           </div>
@@ -295,7 +295,7 @@ const PublicationDetailPage = async ({
           <span className="text-sm font-medium text-slate-500">DOI: </span>
           <SafeExternalLink
             url={`https://doi.org/${p.doi}`}
-            className="break-words text-sm text-blue-600 underline [overflow-wrap:anywhere] hover:text-blue-800"
+            className="text-sm text-blue-600 underline wrap-anywhere hover:text-blue-800"
           >
             {p.doi}
           </SafeExternalLink>
@@ -305,7 +305,7 @@ const PublicationDetailPage = async ({
       {p.isbn && (
         <div className="mb-2 min-w-0">
           <span className="text-sm font-medium text-slate-500">ISBN: </span>
-          <span className="break-words text-sm text-slate-700 [overflow-wrap:anywhere]">{p.isbn}</span>
+          <span className="text-sm text-slate-700 wrap-anywhere">{p.isbn}</span>
         </div>
       )}
 
@@ -318,7 +318,7 @@ const PublicationDetailPage = async ({
             .map((kw) => (
               <span
                 key={kw.toLowerCase()}
-                className="max-w-full break-words rounded-full border border-purple-200 bg-purple-100 px-2 py-0.5 sm:px-3 sm:py-1 text-[11px] sm:text-xs font-medium text-purple-800 [overflow-wrap:anywhere] dark:border-purple-800/30 dark:bg-purple-900/20 dark:text-purple-300"
+                className="max-w-full rounded-full border border-purple-200 bg-purple-100 px-2 py-0.5 sm:px-3 sm:py-1 text-[11px] sm:text-xs font-medium text-purple-800 wrap-anywhere dark:border-purple-800/30 dark:bg-purple-900/20 dark:text-purple-300"
               >
                 {kw}
               </span>

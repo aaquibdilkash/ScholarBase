@@ -19,7 +19,7 @@ export function SurveySectionHeader({
           ? `Section ${sectionIndex} of ${sectionCount}`
           : "Section"}
       </p>
-      <h3 className="mt-1 break-words text-base font-bold text-slate-900 dark:text-slate-100">
+      <h3 className="mt-1 wrap-break-word text-base font-bold text-slate-900 dark:text-slate-100">
         {title}
       </h3>
     </div>

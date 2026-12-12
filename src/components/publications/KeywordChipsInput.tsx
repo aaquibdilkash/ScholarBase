@@ -7,6 +7,7 @@ import {
   MAX_PUBLICATION_KEYWORD_COUNT,
   MAX_PUBLICATION_KEYWORD_LENGTH,
 } from "@/lib/constants";
+import { isComposing } from "@/lib/keyboard";
 
 /** Split a comma-separated keywords string into a deduplicated, capped list. */
 export function normalizeKeywordList(
@@ -102,7 +103,7 @@ export function KeywordChipsInput({
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === "Enter" || e.key === ",") {
+            if ((e.key === "Enter" || e.key === ",") && !isComposing(e)) {
               e.preventDefault();
               addDraft();
             } else if (e.key === "Backspace" && !draft && chips.length) {

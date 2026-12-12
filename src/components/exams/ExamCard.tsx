@@ -164,7 +164,7 @@ export function ExamCard({
           )}
         </div>
 
-        <h2 className="mb-2 break-words [overflow-wrap:anywhere] text-lg font-semibold leading-tight text-slate-950 dark:text-slate-50">
+        <h2 className="mb-2 wrap-anywhere text-lg font-semibold leading-tight text-slate-950 dark:text-slate-50">
           {exam.title}
         </h2>
 
@@ -176,16 +176,16 @@ export function ExamCard({
         {(exam.conductingBody || exam.session || exam.deadline) && (
           <div className="mt-3 flex flex-wrap gap-3 text-xs font-medium text-slate-500">
             {exam.conductingBody && (
-              <span className="break-words [overflow-wrap:anywhere]">
+              <span className="wrap-anywhere">
                 Conducting Body: {exam.conductingBody}
               </span>
             )}
             {exam.deadline && (
-              <span className="break-words">
+              <span className="wrap-break-word">
                 {examDeadlinePrefix(exam.postType)}: {formatDate(exam.deadline)}
               </span>
             )}
-            {exam.session && <span className="break-words">Session: {exam.session}</span>}
+            {exam.session && <span className="wrap-break-word">Session: {exam.session}</span>}
           </div>
         )}
       </Link>

@@ -98,7 +98,7 @@ export function DoiPanel({
             <ActionResultMessage className="mt-3" state={state} />
           </form>
         ) : (
-          <p className="mt-3 rounded-xl border border-[var(--card-border)] p-3 text-xs text-slate-600 dark:text-slate-300">
+          <p className="mt-3 rounded-xl border border-(--card-border) p-3 text-xs text-slate-600 dark:text-slate-300">
             Zenodo is not configured yet. Add the{" "}
             <code className="font-mono">ZENODO_TOKEN</code> environment variable,
             restart the app, and this panel will mint real DOIs. No article data

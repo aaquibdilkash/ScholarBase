@@ -235,7 +235,7 @@ export function JournalCard({
         )}
         <div className="mb-2 flex flex-wrap items-center gap-2">
           {journal.publisher && (
-            <span className={`${CHIP_BLUE} max-w-full break-words [overflow-wrap:anywhere]`}>
+            <span className={`${CHIP_BLUE} max-w-full wrap-anywhere`}>
               {journal.publisher}
             </span>
           )}
@@ -272,7 +272,7 @@ export function JournalCard({
             </span>
           )}
         </div>
-        <h2 className="mb-2 break-words [overflow-wrap:anywhere] text-lg font-semibold leading-tight text-slate-950 dark:text-slate-50">
+        <h2 className="mb-2 wrap-anywhere text-lg font-semibold leading-tight text-slate-950 dark:text-slate-50">
           {journal.title}
         </h2>
 

@@ -569,7 +569,7 @@ function ConversationSidebar({ user, isAuthLoading, isInline = false }: { user: 
                                 You left this group
                               </p>
                             ) : latestMessage ? (
-                              <p className={`mt-0.5 min-w-0 max-w-full line-clamp-1 text-sm [overflow-wrap:anywhere] ${isUnread ? "text-slate-800 font-medium dark:text-slate-200" : "text-slate-500 dark:text-slate-400"}`}>
+                              <p className={`mt-0.5 min-w-0 max-w-full line-clamp-1 text-sm wrap-anywhere ${isUnread ? "text-slate-800 font-medium dark:text-slate-200" : "text-slate-500 dark:text-slate-400"}`}>
                                 {latestMessage.body}
                               </p>
                             ) : null}
@@ -779,7 +779,7 @@ export default function MessagesClientLayout({
           className={
             isInboxIndex
               ? `relative z-0 flex w-full min-h-0 flex-1 flex-col border-b border-slate-200 sb-sidebar-bg lg:static lg:z-auto lg:h-auto lg:flex-none lg:border-b-0 lg:border-r dark:border-slate-800 ${isSidebarOpen ? "lg:w-80" : "lg:w-20"}`
-              : `fixed top-[var(--sb-navbar-h,3.5rem)] left-0 z-conversation-drawer h-[calc(100dvh-var(--sb-navbar-h,3.5rem))] shrink-0 lg:static lg:h-auto lg:z-auto flex-col border-r border-slate-200 sb-sidebar-bg transition-all duration-300 ease-in-out dark:border-slate-800 ${mobileOpen ? "translate-x-0" : "-translate-x-full"} lg:translate-x-0 w-80 max-w-[calc(var(--sb-min-viewport-width)-1.5rem)] ${isSidebarOpen ? "lg:w-80" : "lg:w-20"}`
+              : `fixed top-(--sb-navbar-h,3.5rem) left-0 z-conversation-drawer h-[calc(100dvh-var(--sb-navbar-h,3.5rem))] shrink-0 lg:static lg:h-auto lg:z-auto flex-col border-r border-slate-200 sb-sidebar-bg transition-all duration-300 ease-in-out dark:border-slate-800 ${mobileOpen ? "translate-x-0" : "-translate-x-full"} lg:translate-x-0 w-80 max-w-[calc(var(--sb-min-viewport-width)-1.5rem)] ${isSidebarOpen ? "lg:w-80" : "lg:w-20"}`
           }
         >
           <Suspense fallback={

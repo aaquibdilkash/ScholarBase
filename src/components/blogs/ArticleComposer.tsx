@@ -284,13 +284,13 @@ export function ArticleComposer({
               </span>
             </div>
 
-            <div className="flex min-h-[560px] min-w-0 flex-col overflow-hidden rounded-[24px] border border-slate-200 bg-white">
+            <div className="flex min-h-140 min-w-0 flex-col overflow-hidden rounded-[24px] border border-slate-200 bg-white">
               <Editor
                 maxLength={MAX_ARTICLE_CONTENT}
                 value={content}
                 onChange={(value: string) => updateDraftField("content", value)}
                 onImageUpload={handleImageUpload}
-                className="min-h-[560px]"
+                className="min-h-140"
                 scrollable
               />
               <input type="hidden" name="content" value={content} />
@@ -299,7 +299,7 @@ export function ArticleComposer({
           </div>
         </>
       ) : (
-        <section className="sb-surface-strong flex min-h-[720px] min-w-0 flex-col overflow-hidden border border-slate-200/70">
+        <section className="sb-surface-strong flex min-h-180 min-w-0 flex-col overflow-hidden border border-slate-200/70">
           <div className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-100 px-6 py-4 dark:border-slate-800">
             <div className="min-w-0">
               <p className="text-xs font-semibold uppercase tracking-[0.22em] text-slate-500 dark:text-slate-400">
@@ -315,7 +315,7 @@ export function ArticleComposer({
           </div>
 
           <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-6 sm:p-8 lg:p-10">
-            <p className="break-words text-sm leading-relaxed text-slate-600 dark:text-slate-400">
+            <p className="wrap-break-word text-sm leading-relaxed text-slate-600 dark:text-slate-400">
               {draftFields.excerpt ||
                 "Your short description will appear here."}
             </p>

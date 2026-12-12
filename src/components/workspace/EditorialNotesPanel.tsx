@@ -56,7 +56,7 @@ export function EditorialNotesPanel({
           {notes.map((entry) => (
             <li
               key={entry.id}
-              className="rounded-xl border border-[var(--card-border)] bg-slate-50/60 p-3 text-sm dark:bg-slate-900/40"
+              className="rounded-xl border border-(--card-border) bg-slate-50/60 p-3 text-sm dark:bg-slate-900/40"
             >
               <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
                 {entry.authorName ?? "Editor"} · <LocalDate date={entry.createdAt} />

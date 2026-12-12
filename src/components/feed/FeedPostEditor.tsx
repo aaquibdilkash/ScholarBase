@@ -14,6 +14,7 @@ import { EditorLoadingSkeleton } from "@/components/ui/Skeleton";
 import { FEED_CONTENT_TIP } from "@/constants/tooltips";
 import { MAX_SOCIAL_POST_CONTENT } from "@/lib/constants";
 import { RichContent } from "@/components/content/RichContent";
+import { isEnterCommit } from "@/lib/keyboard";
 
 const Editor = dynamic(
   () => import("@/components/ui/Editor").then((module) => module.Editor),
@@ -100,7 +101,7 @@ export function FeedPostEditor({
         (current) =>
           (current - 1 + visibleSuggestions.length) % visibleSuggestions.length,
       );
-    } else if (event.key === "Enter" && !event.shiftKey) {
+    } else if (isEnterCommit(event)) {
       const selected = visibleSuggestions[activeIndex];
       if (!selected) return;
       event.preventDefault();
@@ -131,7 +132,7 @@ export function FeedPostEditor({
         loading={isSearching && visibleSuggestions.length === 0}
         onSelect={insertSuggestion}
       />
-      <div className="mt-2 break-words overflow-wrap-anywhere rounded-xl border border-dashed border-slate-200 bg-white/70 p-3 text-sm leading-relaxed text-slate-800 dark:border-slate-800 dark:bg-slate-950/60 dark:text-slate-300">
+      <div className="mt-2 wrap-anywhere rounded-xl border border-dashed border-slate-200 bg-white/70 p-3 text-sm leading-relaxed text-slate-800 dark:border-slate-800 dark:bg-slate-950/60 dark:text-slate-300">
         {value.trim() ? (
           <RichContent content={value} mentions={mentionedUsers} compact />
         ) : (

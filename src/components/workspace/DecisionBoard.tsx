@@ -63,7 +63,7 @@ function BoardCardView({
   const canPublish = canEditorSetStatus(actor, "PUBLISHED");
 
   return (
-    <article className="rounded-xl border border-[var(--card-border)] bg-[var(--card-bg)] p-3">
+    <article className="rounded-xl border border-(--card-border) bg-(--card-bg) p-3">
       <Link
         className="block text-sm font-semibold text-slate-900 underline-offset-2 hover:underline dark:text-slate-100"
         href={`/workspace/editorial/manuscripts/${card.id}`}
@@ -157,14 +157,14 @@ export function DecisionBoard({
 
                 return (
                   <div
-                    className="flex min-w-0 flex-col rounded-2xl border border-[var(--card-border)] bg-slate-500/5 p-3 md:min-w-[15rem] md:flex-1 md:snap-start"
+                    className="flex min-w-0 flex-col rounded-2xl border border-(--card-border) bg-slate-500/5 p-3 md:min-w-[15rem] md:flex-1 md:snap-start"
                     key={column.key}
                   >
                     <div className="flex items-baseline justify-between gap-2 px-1">
                       <h3 className="text-sm font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">
                         {column.label}
                       </h3>
-                      <span className="rounded-full border border-[var(--card-border)] px-1.5 py-0.5 text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+                      <span className="rounded-full border border-(--card-border) px-1.5 py-0.5 text-[10px] font-semibold text-slate-500 dark:text-slate-400">
                         {cards.length}
                       </span>
                     </div>
@@ -174,7 +174,7 @@ export function DecisionBoard({
 
                     <div className="mt-2 space-y-2">
                       {cards.length === 0 ? (
-                        <p className="rounded-xl border border-dashed border-[var(--card-border)] p-3 text-xs text-slate-500 dark:text-slate-400">
+                        <p className="rounded-xl border border-dashed border-(--card-border) p-3 text-xs text-slate-500 dark:text-slate-400">
                           Nothing here.
                         </p>
                       ) : (

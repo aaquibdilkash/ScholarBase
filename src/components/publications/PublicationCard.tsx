@@ -136,7 +136,7 @@ export function PublicationCard({
     >
       <Link href={`/publications/${publication.id}`} prefetch={false} className="block group">
         <div className="flex items-start justify-between gap-3 mb-2">
-          <h2 className="min-w-0 [overflow-wrap:anywhere] text-lg font-semibold leading-tight text-slate-950 dark:text-slate-50">
+          <h2 className="min-w-0 wrap-anywhere text-lg font-semibold leading-tight text-slate-950 dark:text-slate-50">
             {publication.title}
           </h2>
           <span className="shrink-0 rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-semibold text-blue-700 dark:bg-blue-500/15 dark:text-blue-300">
@@ -145,7 +145,7 @@ export function PublicationCard({
           </span>
         </div>
 
-        <p className="break-words text-sm text-slate-500 mb-2 dark:text-slate-400">
+        <p className="wrap-break-word text-sm text-slate-500 mb-2 dark:text-slate-400">
           <span className="font-medium text-slate-700 dark:text-slate-200">Authors:</span>{" "}
           {authorLinks ?? publication.authors}
         </p>
@@ -159,7 +159,7 @@ export function PublicationCard({
 
         <div className="mt-3 flex flex-wrap gap-2 text-xs text-slate-500">
           {publication.journal?.title || publication.journalOrConference ? (
-            <span className="max-w-full break-words rounded-full border border-slate-200 bg-slate-200 px-2.5 py-1 text-slate-800 [overflow-wrap:anywhere] dark:bg-slate-800 dark:border-slate-800 dark:text-slate-300">
+            <span className="max-w-full rounded-full border border-slate-200 bg-slate-200 px-2.5 py-1 text-slate-800 wrap-anywhere dark:bg-slate-800 dark:border-slate-800 dark:text-slate-300">
               {publication.journal ? (
                 <span
                   role="link"
@@ -202,7 +202,7 @@ export function PublicationCard({
             .map((kw) => (
               <span
                 key={kw.toLowerCase()}
-                className="max-w-full break-words rounded-full border border-slate-200 bg-slate-200 px-2 py-0.5 text-xs font-medium text-slate-800 [overflow-wrap:anywhere] dark:bg-slate-800 dark:border-slate-800 dark:text-slate-300"
+                className="max-w-full rounded-full border border-slate-200 bg-slate-200 px-2 py-0.5 text-xs font-medium text-slate-800 wrap-anywhere dark:bg-slate-800 dark:border-slate-800 dark:text-slate-300"
               >
                 {kw}
               </span>

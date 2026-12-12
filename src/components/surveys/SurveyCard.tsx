@@ -158,7 +158,7 @@ export function SurveyCard({
           </span>
         </div>
 
-        <h2 className="mb-2 break-words text-lg font-semibold leading-tight text-slate-950 dark:text-slate-50 [overflow-wrap:anywhere]">
+        <h2 className="mb-2 text-lg font-semibold leading-tight text-slate-950 dark:text-slate-50 wrap-anywhere">
           {survey.title}
         </h2>
 

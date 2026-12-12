@@ -234,7 +234,7 @@ const progressPct =
 
       {/* Survey description */}
       {!!description?.trim() && (
-        <p className="whitespace-pre-wrap break-words text-sm text-slate-600 dark:text-slate-300">
+        <p className="whitespace-pre-wrap wrap-break-word text-sm text-slate-600 dark:text-slate-300">
           {stripHtml(description)}
         </p>
       )}

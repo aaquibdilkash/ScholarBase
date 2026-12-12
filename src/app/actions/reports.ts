@@ -1531,6 +1531,9 @@ export async function moderateContent(
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "Moderation action failed.";
+    // Server Action = RPC trust boundary: `{ cause }` would carry Prisma and
+    // database internals into the client's error, so only a message is rethrown.
+    // This is the guide's own "Drop when" case for js/error-cause.
     throw new Error(`Failed to ${action.toLowerCase()} content: ${message}`);
   }
 }

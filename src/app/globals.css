@@ -57,7 +57,9 @@ html[data-theme="dark"] {
   --muted: #9ca3af;
   --surface: rgba(17, 24, 39, 0.74);
   --surface-strong: rgba(15, 23, 42, 0.92);
+  --surface-soft: rgba(255, 255, 255, 0.06);
   --border: rgba(148, 163, 184, 0.12);
+  --border-strong: rgba(148, 163, 184, 0.2);
   --card-bg: rgba(15, 23, 42, 0.78);
   --card-border: rgba(148, 163, 184, 0.24);
   --input-bg: rgba(15, 23, 42, 0.9);
@@ -359,6 +361,16 @@ html[data-theme="dark"] {
     background-color: var(--input-bg);
     border-color: var(--card-border);
     color: var(--input-text);
+  }
+
+  /* Auto-growing textarea: the platform sizes the box to its content, so the
+     `scrollHeight` writes are not needed. `@supports` keeps the class a no-op
+     in engines without field-sizing, where the JS fallback still runs. Pair it
+     with `max-h-*` to cap growth; overflow then scrolls as usual. */
+  @supports (field-sizing: content) {
+    .sb-autogrow {
+      field-sizing: content;
+    }
   }
 
   /* Native single-value selects all use the same breathing room for the

@@ -72,7 +72,7 @@ export function buildCodebook(survey: ExportSurvey): string[][] {
   const rows: string[][] = [
     ["Variable", "Question Text", "Type", "Required", "Options / Scale", "Notes"],
   ];
-  for (const q of [...survey.questions].sort((a, b) => a.order - b.order)) {
+  for (const q of survey.questions.toSorted((a, b) => a.order - b.order)) {
     const notes: string[] = [];
     if (q.archivedAt) notes.push("Archived question (historical data)");
     if (q.shuffleOptions) {
@@ -145,7 +145,7 @@ export function buildRawData(
   includeIdentity: boolean,
   anonymize: boolean = false,
 ): string[][] {
-  const questions = [...survey.questions].sort((a, b) => a.order - b.order);
+  const questions = survey.questions.toSorted((a, b) => a.order - b.order);
 
   type Variable = {
     key: string;

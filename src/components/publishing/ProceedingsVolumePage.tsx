@@ -97,7 +97,7 @@ export function ProceedingsVolumePage({
             </dl>
 
             {editors.length > 0 ? (
-              <div className="mt-5 border-t border-[var(--card-border)] pt-4">
+              <div className="mt-5 border-t border-(--card-border) pt-4">
                 <p className="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">
                   Volume editors
                 </p>
@@ -172,7 +172,7 @@ export function ProceedingsVolumePage({
                 <dd className="text-right font-medium">{isbn ?? "—"}</dd>
               </div>
             </dl>
-            <div className="mt-4 space-y-2 border-t border-[var(--card-border)] pt-4 text-sm">
+            <div className="mt-4 space-y-2 border-t border-(--card-border) pt-4 text-sm">
               <Link
                 className="block font-medium text-blue-700 underline-offset-2 hover:underline dark:text-blue-300"
                 href={`${base}/${venue.slug}/archive`}

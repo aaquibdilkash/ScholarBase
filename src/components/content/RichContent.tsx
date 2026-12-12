@@ -80,7 +80,7 @@ export function RichContent({
   // Typography parity with the Tiptap editor (prose) + compact card density.
   // `sb-rich-content` in globals.css provides the unlayered fallback for
   // list bullets/numbers, headings and quotes killed by Tailwind preflight.
-  const baseClass = `sb-rich-content prose prose-slate dark:prose-invert max-w-none break-words overflow-wrap-anywhere ${
+  const baseClass = `sb-rich-content prose prose-slate dark:prose-invert max-w-none wrap-anywhere ${
     compact ? "prose-sm" : "prose-sm sm:prose-base"
   } ${className}`;
 

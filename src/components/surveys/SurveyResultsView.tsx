@@ -296,7 +296,7 @@ export function SurveyResultsView({
     <div className="space-y-6">
       <div className="rounded-2xl border border-slate-200 bg-white p-6 flex min-w-0 max-w-full flex-col gap-4 overflow-hidden lg:flex-row lg:items-center lg:justify-between dark:bg-slate-900 dark:border-slate-700">
         <div className="min-w-0 max-w-full flex-1">
-          <h2 className="mb-2 break-words text-lg font-semibold text-slate-800 dark:text-white">
+          <h2 className="mb-2 wrap-break-word text-lg font-semibold text-slate-800 dark:text-white">
             {survey.title}
           </h2>
           <p className="text-sm text-slate-500 dark:text-slate-300">
@@ -313,7 +313,7 @@ export function SurveyResultsView({
                 type="button"
                 onClick={() => handleDownload("xlsx")}
                 disabled={authLoading || exportStarting || exportInProgress || (!!exportJob && exportJob.format !== "xlsx")}
-                className="sb-button-soft text-sm inline-flex w-full min-w-0 max-w-full items-center justify-center gap-2.5 text-center disabled:opacity-50 min-[420px]:w-auto min-[420px]:min-w-[180px] min-[420px]:flex-1 lg:w-auto lg:min-w-0 lg:max-w-none lg:flex-none lg:whitespace-nowrap"
+                className="sb-button-soft text-sm inline-flex w-full min-w-0 max-w-full items-center justify-center gap-2.5 text-center disabled:opacity-50 min-[420px]:w-auto min-[420px]:min-w-45 min-[420px]:flex-1 lg:w-auto lg:min-w-0 lg:max-w-none lg:flex-none lg:whitespace-nowrap"
               >
                 {startingFormat === "xlsx" || (exportJob?.format === "xlsx" && exportInProgress) ? (
                   <Loader2 className="h-8 w-8 shrink-0 animate-spin" />
@@ -328,7 +328,7 @@ export function SurveyResultsView({
                   ) : (
                     <>
                       <span className="font-semibold">XLSX</span>
-                      <span className="text-[11px] font-normal break-words opacity-80">
+                      <span className="text-[11px] font-normal wrap-break-word opacity-80">
                         (Codebook + Data)
                       </span>
                     </>
@@ -340,7 +340,7 @@ export function SurveyResultsView({
                 type="button"
                 onClick={() => handleDownload("csv")}
                 disabled={authLoading || exportStarting || exportInProgress || (!!exportJob && exportJob.format !== "csv")}
-                className="sb-button-soft text-sm inline-flex w-full min-w-0 max-w-full items-center justify-center gap-2.5 text-center disabled:opacity-50 min-[420px]:w-auto min-[420px]:min-w-[180px] min-[420px]:flex-1 lg:w-auto lg:min-w-0 lg:max-w-none lg:flex-none lg:whitespace-nowrap"
+                className="sb-button-soft text-sm inline-flex w-full min-w-0 max-w-full items-center justify-center gap-2.5 text-center disabled:opacity-50 min-[420px]:w-auto min-[420px]:min-w-45 min-[420px]:flex-1 lg:w-auto lg:min-w-0 lg:max-w-none lg:flex-none lg:whitespace-nowrap"
               >
                 {startingFormat === "csv" || (exportJob?.format === "csv" && exportInProgress) ? (
                   <Loader2 className="h-8 w-8 shrink-0 animate-spin" />
@@ -355,7 +355,7 @@ export function SurveyResultsView({
                   ) : (
                     <>
                       <span className="font-semibold">CSV</span>
-                      <span className="text-[11px] font-normal break-words opacity-80">
+                      <span className="text-[11px] font-normal wrap-break-word opacity-80">
                         (R / Python / Stata)
                       </span>
                     </>
@@ -405,7 +405,7 @@ export function SurveyResultsView({
                 <span className="text-xs font-semibold text-blue-600 dark:text-blue-400">
                   Q{idx + 1} • {q.type.replace(/_/g, " ").toLowerCase()}
                 </span>
-                <h3 className="break-words whitespace-pre-wrap text-sm font-semibold text-slate-800 mt-1 dark:text-white">
+                <h3 className="wrap-break-word whitespace-pre-wrap text-sm font-semibold text-slate-800 mt-1 dark:text-white">
                   {q.title}
                   {q.archivedAt ? " (archived)" : ""}
                 </h3>
@@ -427,7 +427,7 @@ export function SurveyResultsView({
                   <div className="space-y-4">
                     {stats.rows.map((row) => (
                       <div key={row.label}>
-                        <p className="mb-1 break-words text-sm font-semibold text-slate-700 dark:text-slate-300">
+                        <p className="mb-1 wrap-break-word text-sm font-semibold text-slate-700 dark:text-slate-300">
                           {row.label}
                         </p>
                         <div className="space-y-1">
@@ -471,7 +471,7 @@ export function SurveyResultsView({
                       return (
                         <div key={option} className="min-w-0 space-y-1">
                           <div className="flex items-center justify-between gap-3 text-sm">
-                            <span className="break-words font-medium text-slate-700 dark:text-slate-300">
+                            <span className="wrap-break-word font-medium text-slate-700 dark:text-slate-300">
                               {option}
                             </span>
                             <span className="text-slate-500 dark:text-slate-400">
@@ -530,7 +530,7 @@ export function SurveyResultsView({
                         return (
                           <div
                             key={i}
-                            className="break-words rounded-lg bg-slate-50 p-3 text-sm text-slate-700 dark:bg-slate-700 dark:text-slate-300"
+                            className="wrap-break-word rounded-lg bg-slate-50 p-3 text-sm text-slate-700 dark:bg-slate-700 dark:text-slate-300"
                           >
                             {text}
                           </div>

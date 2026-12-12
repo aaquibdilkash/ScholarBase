@@ -134,11 +134,11 @@ export function HelpPostCard({
                 {helpPost.category}
               </span>
             </div>
-            <h2 className="mb-1 break-words [overflow-wrap:anywhere] text-lg font-semibold leading-tight text-slate-950 dark:text-slate-50">
+            <h2 className="mb-1 wrap-anywhere text-lg font-semibold leading-tight text-slate-950 dark:text-slate-50">
               {helpPost.title}
             </h2>
             {helpPost.subject && (
-              <p className="mt-2 break-words text-sm text-slate-600 [overflow-wrap:anywhere] dark:text-slate-300">
+              <p className="mt-2 text-sm text-slate-600 wrap-anywhere dark:text-slate-300">
                 <span className="font-semibold text-slate-800 dark:text-slate-100">
                   Subject:
                 </span>{" "}

@@ -258,10 +258,10 @@ const AcademicPositionDetailPage = async ({
         />
       }
     >
-      <h1 className="mb-1.5 sm:mb-2 min-w-0 max-w-full break-words text-lg sm:text-xl md:text-2xl font-bold text-slate-950 [overflow-wrap:anywhere]">
+      <h1 className="mb-1.5 sm:mb-2 min-w-0 max-w-full text-lg sm:text-xl md:text-2xl font-bold text-slate-950 wrap-anywhere">
         {academicPosition.title}
       </h1>
-      <p className="mb-2 min-w-0 max-w-full break-words text-sm sm:text-base font-medium text-slate-600 [overflow-wrap:anywhere]">
+      <p className="mb-2 min-w-0 max-w-full text-sm sm:text-base font-medium text-slate-600 wrap-anywhere">
         {academicPosition.institution}
       </p>
       <div className="mb-3 sm:mb-4 flex flex-wrap items-center gap-2">
@@ -287,7 +287,7 @@ const AcademicPositionDetailPage = async ({
           {academicPosition.department && (
             <span className="inline-flex min-w-0 items-start gap-1.5">
               <Building2 className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
-              <span className="break-words [overflow-wrap:anywhere]">
+              <span className="wrap-anywhere">
                 {academicPosition.department}
               </span>
             </span>
@@ -295,7 +295,7 @@ const AcademicPositionDetailPage = async ({
           {academicPosition.subject && (
             <span className="inline-flex min-w-0 items-start gap-1.5">
               <BookOpen className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
-              <span className="break-words font-medium [overflow-wrap:anywhere]">
+              <span className="font-medium wrap-anywhere">
                 {academicPosition.subject}
               </span>
             </span>
@@ -332,7 +332,7 @@ const AcademicPositionDetailPage = async ({
       <div className="mb-3 sm:mb-4 flex min-w-0 items-start gap-2 text-xs sm:text-sm text-slate-600">
         <Clock className="mt-0.5 h-5 w-5 shrink-0 text-slate-400" />
         <span className="shrink-0">{academicPosition.isRolling ? "Application timing:" : "Last Date to Apply:"}</span>
-        <span className="min-w-0 flex-1 break-words font-medium [overflow-wrap:anywhere]">
+        <span className="min-w-0 flex-1 font-medium wrap-anywhere">
           {academicPosition.isRolling
             ? "Accepted on a rolling basis"
             : new Date(academicPosition.deadline!).toLocaleDateString("en-US", {

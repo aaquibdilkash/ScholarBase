@@ -190,17 +190,17 @@ function CreateVenueCard() {
 
         {step === "appearance" ? <section className="space-y-5">
           <header><h3 className="text-lg font-semibold text-slate-950 dark:text-slate-50">Add a recognizable cover</h3><p className="mt-1 text-sm leading-6 text-slate-600 dark:text-slate-400">This image appears on the public venue page. You can skip it and add one later.</p></header>
-          <div className="rounded-xl border border-dashed border-[var(--card-border)] p-5"><FieldLabel optional tip="The cover shown on the public journal or conference landing page.">Venue cover image</FieldLabel><ContentImageUploadField kind="venue-cover" value={coverImageUrl} onChange={(value) => updateDraftField("coverImageUrl", value)} buttonLabel="Upload cover image" /></div>
+          <div className="rounded-xl border border-dashed border-(--card-border) p-5"><FieldLabel optional tip="The cover shown on the public journal or conference landing page.">Venue cover image</FieldLabel><ContentImageUploadField kind="venue-cover" value={coverImageUrl} onChange={(value) => updateDraftField("coverImageUrl", value)} buttonLabel="Upload cover image" /></div>
         </section> : null}
 
         {step === "review" ? <section className="space-y-5">
           <header><h3 className="text-lg font-semibold text-slate-950 dark:text-slate-50">Review venue identity</h3><p className="mt-1 text-sm leading-6 text-slate-600 dark:text-slate-400">The venue starts as an unpublished draft. You will complete the editorial profile before publishing it.</p></header>
-          <dl className="divide-y divide-[var(--card-border)] rounded-xl border border-[var(--card-border)]"><div className="flex items-center justify-between gap-4 p-4"><dt className="text-sm text-slate-500 dark:text-slate-400">Name</dt><dd className="text-right text-sm font-semibold text-slate-950 dark:text-slate-50">{name || "Not provided"}</dd></div><div className="flex items-center justify-between gap-4 p-4"><dt className="text-sm text-slate-500 dark:text-slate-400">Type</dt><dd className="text-right text-sm font-semibold text-slate-950 dark:text-slate-50">{type === "JOURNAL" ? "Journal" : "Conference"}</dd></div><div className="flex items-center justify-between gap-4 p-4"><dt className="text-sm text-slate-500 dark:text-slate-400">Public URL</dt><dd className="text-right text-sm font-semibold text-slate-950 dark:text-slate-50">{type === "JOURNAL" ? "/sbj/" : "/sbc/"}{slug || "…"}</dd></div><div className="flex items-center justify-between gap-4 p-4"><dt className="text-sm text-slate-500 dark:text-slate-400">Cover image</dt><dd className="text-right text-sm font-semibold text-slate-950 dark:text-slate-50">{coverImageUrl ? "Added" : "Skipped"}</dd></div></dl>
+          <dl className="divide-y divide-(--card-border) rounded-xl border border-(--card-border)"><div className="flex items-center justify-between gap-4 p-4"><dt className="text-sm text-slate-500 dark:text-slate-400">Name</dt><dd className="text-right text-sm font-semibold text-slate-950 dark:text-slate-50">{name || "Not provided"}</dd></div><div className="flex items-center justify-between gap-4 p-4"><dt className="text-sm text-slate-500 dark:text-slate-400">Type</dt><dd className="text-right text-sm font-semibold text-slate-950 dark:text-slate-50">{type === "JOURNAL" ? "Journal" : "Conference"}</dd></div><div className="flex items-center justify-between gap-4 p-4"><dt className="text-sm text-slate-500 dark:text-slate-400">Public URL</dt><dd className="text-right text-sm font-semibold text-slate-950 dark:text-slate-50">{type === "JOURNAL" ? "/sbj/" : "/sbc/"}{slug || "…"}</dd></div><div className="flex items-center justify-between gap-4 p-4"><dt className="text-sm text-slate-500 dark:text-slate-400">Cover image</dt><dd className="text-right text-sm font-semibold text-slate-950 dark:text-slate-50">{coverImageUrl ? "Added" : "Skipped"}</dd></div></dl>
         </section> : null}
 
         {localError ? <p role="alert" className="rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-700 dark:border-red-500/30 dark:bg-red-900/20 dark:text-red-300">{localError}</p> : null}
         <ActionResultMessage state={state} />
-        <div className="flex flex-wrap items-center justify-between gap-4 border-t border-[var(--card-border)] pt-4">
+        <div className="flex flex-wrap items-center justify-between gap-4 border-t border-(--card-border) pt-4">
           <p className="text-xs text-slate-500 dark:text-slate-400">You can complete the profile and publishing setup after creation.</p>
           <div className="flex items-center gap-3">
             {step !== "identity" ? <button type="button" onClick={() => setStep(step === "review" ? "appearance" : "identity")} className="sb-button-soft">Back</button> : null}
@@ -264,12 +264,12 @@ function VenueCard({ venue }: { venue: VenueAdminRow }) {
               width={96}
               height={64}
               unoptimized
-              className="h-16 w-24 shrink-0 rounded-lg border border-[var(--card-border)] object-cover"
+              className="h-16 w-24 shrink-0 rounded-lg border border-(--card-border) object-cover"
             />
           ) : (
             <span
               aria-hidden
-              className="flex h-16 w-24 shrink-0 items-center justify-center rounded-lg border border-dashed border-[var(--card-border)] text-slate-400 dark:text-slate-500"
+              className="flex h-16 w-24 shrink-0 items-center justify-center rounded-lg border border-dashed border-(--card-border) text-slate-400 dark:text-slate-500"
             >
               <ImageIcon className="h-5 w-5" />
             </span>
@@ -375,7 +375,7 @@ function VenueCard({ venue }: { venue: VenueAdminRow }) {
       )}
       <ActionResultMessage state={deleteState} />
 
-      <div className="mt-6 border-t border-[var(--card-border)] pt-4">
+      <div className="mt-6 border-t border-(--card-border) pt-4">
         <h4 className="text-base font-semibold text-slate-900 dark:text-slate-100">Editorial roles</h4>
         <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
           Roles decide who can assign reviewers, decide, and publish at this venue.
@@ -390,7 +390,7 @@ function VenueCard({ venue }: { venue: VenueAdminRow }) {
             {roles.map((role) => (
               <li
                 key={role.id}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--card-border)] px-3 py-2.5 text-sm text-slate-900 dark:text-slate-100"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-(--card-border) px-3 py-2.5 text-sm text-slate-900 dark:text-slate-100"
               >
                 <span className="min-w-0">
                   <span className="font-medium">

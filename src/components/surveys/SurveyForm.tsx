@@ -495,7 +495,7 @@ export default function SurveyForm({
                 <ChevronUp className="h-4 w-4" />
               )}
             </button>
-            <h3 className="min-w-0 break-words text-sm font-bold uppercase tracking-wide text-slate-700 dark:text-slate-200">
+            <h3 className="min-w-0 wrap-break-word text-sm font-bold uppercase tracking-wide text-slate-700 dark:text-slate-200">
               {block ? block.title : "General questions"}
             </h3>
           </div>
@@ -859,7 +859,7 @@ export default function SurveyForm({
               value={selectedDemographic}
               onChange={(e) => setSelectedDemographic(e.target.value)}
               containerClassName="min-w-0 w-full sm:min-w-[22rem] sm:flex-1"
-              className="sb-select h-10 min-h-10 text-sm !pr-10"
+              className="sb-select h-10 min-h-10 text-sm pr-10!"
               aria-label="Insert a standard demographic block"
             >
               <option value="">+ Insert Demographics…</option>
@@ -873,7 +873,7 @@ export default function SurveyForm({
               value={demographicTargetBlock}
               onChange={(e) => setDemographicTargetBlock(e.target.value)}
               containerClassName="min-w-0 w-full sm:max-w-56"
-              className="sb-select h-10 min-h-10 text-sm !pr-10"
+              className="sb-select h-10 min-h-10 text-sm pr-10!"
               aria-label="Section to insert the demographic block into"
             >
               <option value="">Into: General questions</option>

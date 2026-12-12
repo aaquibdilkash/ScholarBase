@@ -78,7 +78,7 @@ export function SurveyQrCode({ surveyId, surveyTitle }: { surveyId: string; surv
               </button>
             </div>
 
-            <div className="mx-auto mb-3 flex min-h-[280px] items-center justify-center rounded-xl bg-white p-3">
+            <div className="mx-auto mb-3 flex min-h-70 items-center justify-center rounded-xl bg-white p-3">
               {error ? (
                 <p className="text-sm text-red-600">{error}</p>
               ) : (

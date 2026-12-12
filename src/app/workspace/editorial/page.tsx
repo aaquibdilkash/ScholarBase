@@ -382,7 +382,7 @@ export default async function EditorialPage({
       {availableTabs.length > 1 ? (
         <nav
           aria-label="Editorial queues"
-          className="flex items-center gap-1.5 overflow-x-auto rounded-2xl border border-[var(--card-border)] bg-[var(--surface)] p-1.5 shadow-sm"
+          className="flex items-center gap-1.5 overflow-x-auto rounded-2xl border border-(--card-border) bg-(--surface) p-1.5 shadow-sm"
         >
           {availableTabs.map((tab) => {
             const isActive = tab.key === activeTab;
@@ -451,7 +451,7 @@ export default async function EditorialPage({
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="rounded-full border border-[var(--card-border)] px-2.5 py-0.5 text-[11px] font-medium text-slate-600 dark:text-slate-300">
+                    <span className="rounded-full border border-(--card-border) px-2.5 py-0.5 text-[11px] font-medium text-slate-600 dark:text-slate-300">
                       {task.invitationStatus === "INVITED"
                         ? "Pending response"
                         : "Accepted"}
@@ -532,7 +532,7 @@ export default async function EditorialPage({
             Open a paper to register its DOI. Registration happens after
             publication so an issue never waits on Zenodo.
           </p>
-          <ul className="mt-3 divide-y divide-[var(--card-border)]">
+          <ul className="mt-3 divide-y divide-(--card-border)">
             {recentPublished.map((manuscript) => (
               <li
                 className="flex flex-wrap items-start justify-between gap-3 py-3 first:pt-0 last:pb-0"

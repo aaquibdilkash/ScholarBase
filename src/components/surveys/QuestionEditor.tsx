@@ -212,7 +212,7 @@ export function QuestionEditor({
               value={question.blockId ?? ""}
               onChange={(e) => onMoveToSection(e.target.value || null)}
               containerClassName="min-w-0 w-full sm:max-w-40"
-              className="sb-select text-xs !pr-10"
+              className="sb-select text-xs pr-10!"
               aria-label="Assign question to a section"
             >
               <option value="">No section</option>
@@ -360,7 +360,7 @@ export function QuestionEditor({
                 });
               }}
               containerClassName="min-w-0 w-full"
-              className="sb-select !pr-10"
+              className="sb-select pr-10!"
             >
               {QUESTION_TYPES.map((t) => (
                 <option key={t.value} value={t.value}>
@@ -558,7 +558,7 @@ export function QuestionEditor({
                 handleMatrixModeChange(e.target.value as "SINGLE" | "MULTIPLE")
               }
               containerClassName="mb-3 w-full sm:max-w-md"
-              className="sb-select h-10 min-h-10 !pr-10"
+              className="sb-select h-10 min-h-10 pr-10!"
               aria-label="Matrix selection mode"
             >
               <option value="SINGLE">Single choice per row</option>
@@ -667,7 +667,7 @@ export function QuestionEditor({
                       onChange({ ...question, skipLogic: next });
                     }}
                     containerClassName="min-w-0 w-full sm:max-w-36"
-                    className="sb-select !pr-10"
+                    className="sb-select pr-10!"
                   >
                     <option value="equals">equals</option>
                     <option value="not_equals">does not equal</option>
@@ -683,7 +683,7 @@ export function QuestionEditor({
                       onChange({ ...question, skipLogic: next });
                     }}
                     containerClassName="min-w-0 w-full sm:max-w-48"
-                    className="sb-select !pr-10"
+                    className="sb-select pr-10!"
                   >
                     <option value="">choose option…</option>
                     {question.options.map((opt) => (
@@ -704,7 +704,7 @@ export function QuestionEditor({
                       onChange({ ...question, skipLogic: next });
                     }}
                     containerClassName="min-w-0 w-full sm:max-w-52"
-                    className="sb-select !pr-10"
+                    className="sb-select pr-10!"
                   >
                     <option value="">choose question…</option>
                     {laterQuestions.map((q) => (

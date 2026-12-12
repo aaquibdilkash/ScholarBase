@@ -211,6 +211,11 @@ export default async function RootLayout({
       suppressHydrationWarning
     >
       <head>
+        {/* Tells the UA how to paint its own chrome — scrollbar, form controls,
+            the canvas behind the page — before the stylesheet lands, so a dark
+            reader never sees a white flash. Kept in step with the `sb-theme`
+            cookie here and with `applyTheme` in ThemeToggle. */}
+        <meta name="color-scheme" content={isDark ? "dark" : "light"} />
         {/* Synchronous, inline, and blocking on purpose: this is the earliest
             code we control, which is the only way to catch a
             `beforeinstallprompt` that fires before React hydrates. */}
@@ -235,7 +240,7 @@ export default async function RootLayout({
           {/* Owns the mobile nav drawer's open state so the shell column can
               mark itself `inert` while it is open. */}
           <NavigationDrawerProvider>
-            <div className="relative flex min-h-screen w-full min-w-[var(--sb-min-viewport-width)] flex-col overflow-x-clip lg:h-dvh lg:min-h-0 lg:flex-row lg:overflow-hidden">
+            <div className="relative flex min-h-screen w-full min-w-(--sb-min-viewport-width) flex-col overflow-x-clip lg:h-dvh lg:min-h-0 lg:flex-row lg:overflow-hidden">
               <Sidebar user={sidebarUser} defaultCollapsed={isSidebarCollapsed} />
 
               {/* `inert` while the drawer is open: nothing in this column can be

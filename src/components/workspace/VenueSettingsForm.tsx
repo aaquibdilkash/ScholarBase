@@ -406,7 +406,7 @@ export function VenueSettingsForm({ venue, section = "general", onContinue, cont
         <div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="sb-heading text-lg">Editorial board</h2><p className="mt-1 text-base text-slate-600 dark:text-slate-300">{board.length} member{board.length === 1 ? "" : "s"} · Add the structured public board used by the publish gate and ISSN metadata.</p></div><button type="button" className="sb-button-soft inline-flex items-center gap-2" onClick={() => { updateDraftField("board", [...board, { name: "", roleTitle: "", affiliation: "", country: "", orcid: "" }]); toast({ title: "Board member row added", description: "Complete the row and save venue settings." }); }}><Plus className="h-4 w-4" />Add member</button></div>
         <div className="space-y-4">
           {board.map((row, index) => (
-            <div key={index} className="rounded-lg border border-[var(--card-border)] p-4">
+            <div key={index} className="rounded-lg border border-(--card-border) p-4">
               <div className="grid gap-3 sm:grid-cols-2">
                 <TextField id={`${venue.id}-board-name-${index}`} name="boardName" label="Name" value={row.name} onValueChange={(value) => updateBoard(index, "name", value)} maxLength={MAX_VENUE_BOARD_NAME} required tip="The board member's public name." />
                 <TextField id={`${venue.id}-board-role-${index}`} name="boardRoleTitle" label="Role" value={row.roleTitle} onValueChange={(value) => updateBoard(index, "roleTitle", value)} maxLength={MAX_VENUE_BOARD_ROLE} required tip="For example, Associate Editor or Advisory Board Member." />
@@ -417,13 +417,13 @@ export function VenueSettingsForm({ venue, section = "general", onContinue, cont
               <button type="button" className="mt-3 inline-flex items-center gap-1 text-xs text-red-600 dark:text-red-300" onClick={() => { updateDraftField("board", board.filter((_, rowIndex) => rowIndex !== index)); toast({ title: "Board member removed from draft", description: "Save venue settings to apply this change." }); }}><Trash2 className="h-3.5 w-3.5" />Remove member</button>
             </div>
           ))}
-          {board.length === 0 && <p className="rounded-lg border border-dashed border-[var(--card-border)] p-4 text-sm text-slate-500 dark:text-slate-400">No board members yet. Add at least one before publishing.</p>}
+          {board.length === 0 && <p className="rounded-lg border border-dashed border-(--card-border) p-4 text-sm text-slate-500 dark:text-slate-400">No board members yet. Add at least one before publishing.</p>}
         </div>
       </section>}
 
       {state.message && <p role={state.success ? "status" : "alert"} className={state.success ? "rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-900/20 dark:text-emerald-200" : "rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-700 dark:border-red-500/30 dark:bg-red-900/20 dark:text-red-300"}>{state.message}</p>}
       {!isRestored && <p className="text-xs text-slate-500 dark:text-slate-400">Restoring your draft…</p>}
-      <div className="flex flex-wrap items-center justify-between gap-4 border-t border-[var(--card-border)] pt-4">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-t border-(--card-border) pt-4">
         <p className="text-xs text-slate-500 dark:text-slate-400">
           Changes are saved only when you choose Save. You can move between sections without losing this draft.
         </p>
@@ -522,7 +522,7 @@ export function VenueSettingsPanel({
             }).map((item) => (
               <li
                 key={item.id}
-                className="flex items-start gap-2 rounded-lg border border-[var(--card-border)] p-2.5 text-xs"
+                className="flex items-start gap-2 rounded-lg border border-(--card-border) p-2.5 text-xs"
               >
                 {item.satisfied ? (
                   <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
@@ -557,13 +557,13 @@ function VenuePublishingRecords({ venue }: { venue: VenueSettingsValues }) {
         </div>
         <ul className="space-y-3 text-sm">
           {current.map((edition) => (
-            <li key={edition.id} className="space-y-3 rounded-xl border border-[var(--card-border)] p-4">
+            <li key={edition.id} className="space-y-3 rounded-xl border border-(--card-border) p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span><strong>{edition.label.replace(/\s+[—-]\s+(legacy proceedings|imported archive)$/i, "")}</strong><span className="ml-2 text-slate-500">/{edition.slug}</span>{/(legacy proceedings|imported archive)/i.test(edition.label) ? <span className="ml-2 rounded-full border border-amber-300/40 bg-amber-500/10 px-2 py-0.5 text-xs text-amber-700 dark:text-amber-300">Historical archive</span> : null}</span>
                 <span className="text-slate-500">{edition.volume ? `Vol. ${edition.volume}` : "No volume"}{edition.isPublished ? " · Public" : " · Draft"}</span>
               </div>
               <ConferenceEditionStatusForm editionId={edition.id} status={edition.status} isPublished={edition.isPublished} startsAt={edition.startsAt} endsAt={edition.endsAt} location={edition.location} timezone={edition.timezone} websiteUrl={edition.websiteUrl} proceedingsDoi={edition.proceedingsDoi} coverImageUrl={edition.coverImageUrl} cfpOpenAt={edition.cfpOpenAt} submissionDeadline={edition.submissionDeadline} notificationAt={edition.notificationAt} cameraReadyAt={edition.cameraReadyAt} maxSubmissionsPerAuthor={edition.maxSubmissionsPerAuthor} />
-              <details className="rounded-lg border border-[var(--card-border)] p-3">
+              <details className="rounded-lg border border-(--card-border) p-3">
                 <summary className="cursor-pointer font-medium">Program ({edition.programItems?.length ?? 0})</summary>
                 <ul className="mt-3 space-y-1 text-xs text-slate-500">{(edition.programItems ?? []).map((item) => <li key={item.id}><strong>{item.type.replace(/_/g, " ")}</strong> · {item.title}{item.speakers ? ` · ${item.speakers}` : ""}</li>)}</ul>
                 <ConferenceProgramForm editionId={edition.id} />
@@ -576,7 +576,7 @@ function VenuePublishingRecords({ venue }: { venue: VenueSettingsValues }) {
           <p className="mt-2 text-slate-600 dark:text-slate-400">These compatibility records preserve older conference submissions. They are not new editions and are not used when you create the next annual, biannual, or quarterly event.</p>
           <ul className="mt-3 space-y-2 text-xs text-slate-500">{historical.map((edition) => <li key={edition.id}>{edition.label.replace(/\s+[—-]\s+(legacy proceedings|imported archive)$/i, "")} · {edition.isPublished ? "Public archive" : "Unpublished archive"}</li>)}</ul>
         </details> : null}
-        <details className="rounded-xl border border-dashed border-[var(--card-border)] p-4">
+        <details className="rounded-xl border border-dashed border-(--card-border) p-4">
           <summary className="cursor-pointer font-semibold">Create a new conference edition</summary>
           <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">Use this only for a new real event. Imported archive records above are preserved for historical papers.</p>
           <ConferenceEditionForm venueId={venue.id} />
@@ -592,9 +592,9 @@ function VenuePublishingRecords({ venue }: { venue: VenueSettingsValues }) {
         <p className="mt-1 text-base text-slate-600 dark:text-slate-300">Create and release issues centrally. Articles inherit their volume, issue number, and publication state from the issue.</p>
       </div>
       <ul className="space-y-3 text-sm">
-        {(venue.journalIssues ?? []).map((issue) => <li key={issue.id} className="space-y-2 rounded-xl border border-[var(--card-border)] p-4"><div className="flex flex-wrap items-center justify-between gap-2"><span><strong>Volume {issue.volume}, Issue {issue.number}</strong>{issue.title ? <span className="ml-2 text-slate-500">{issue.title}</span> : null}</span><span className="text-slate-500">{issue.isPublished ? "Public" : "Draft"}</span></div><JournalIssueStatusForm issueId={issue.id} status={issue.status} isPublished={issue.isPublished} title={issue.title} description={issue.description} publicationDate={issue.publicationDate} guestEditors={issue.guestEditors} cfpOpenAt={issue.cfpOpenAt} submissionDeadline={issue.submissionDeadline} coverImageUrl={issue.coverImageUrl} doi={issue.doi} /></li>)}
+        {(venue.journalIssues ?? []).map((issue) => <li key={issue.id} className="space-y-2 rounded-xl border border-(--card-border) p-4"><div className="flex flex-wrap items-center justify-between gap-2"><span><strong>Volume {issue.volume}, Issue {issue.number}</strong>{issue.title ? <span className="ml-2 text-slate-500">{issue.title}</span> : null}</span><span className="text-slate-500">{issue.isPublished ? "Public" : "Draft"}</span></div><JournalIssueStatusForm issueId={issue.id} status={issue.status} isPublished={issue.isPublished} title={issue.title} description={issue.description} publicationDate={issue.publicationDate} guestEditors={issue.guestEditors} cfpOpenAt={issue.cfpOpenAt} submissionDeadline={issue.submissionDeadline} coverImageUrl={issue.coverImageUrl} doi={issue.doi} /></li>)}
       </ul>
-      <details className="rounded-xl border border-dashed border-[var(--card-border)] p-4">
+      <details className="rounded-xl border border-dashed border-(--card-border) p-4">
         <summary className="cursor-pointer font-semibold">Create a new journal issue</summary>
         <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">Define the issue metadata first, then open it for editors to assign accepted articles.</p>
         <JournalIssueForm venueId={venue.id} />

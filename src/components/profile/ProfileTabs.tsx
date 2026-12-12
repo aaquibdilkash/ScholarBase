@@ -1043,9 +1043,9 @@ export function ActivityItemCard({ item }: { item: ActivityItem }) {
       : (ACTIVITY_ACTION[item.action] ?? "interacted with");
 
   const linkCls =
-    "break-words overflow-wrap-anywhere font-semibold text-blue-600 hover:underline dark:text-blue-400";
+    "wrap-anywhere font-semibold text-blue-600 hover:underline dark:text-blue-400";
   const plainCls =
-    "break-words overflow-wrap-anywhere font-semibold text-slate-700";
+    "wrap-anywhere font-semibold text-slate-700";
   const boldCls = "font-semibold text-slate-800 dark:text-slate-100";
 
   // Render the main related-entity title as a link (when a route exists) or plain bold text.
@@ -1321,7 +1321,7 @@ export function ActivityItemCard({ item }: { item: ActivityItem }) {
             {renderDescription()}
           </p>
           {renderRichBlock()}
-          <p className="mt-1 break-words text-sm text-slate-500 dark:text-slate-400">
+          <p className="mt-1 wrap-break-word text-sm text-slate-500 dark:text-slate-400">
             {formatTimeAgo(new Date(item.createdAt))}
           </p>
         </div>

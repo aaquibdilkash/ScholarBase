@@ -1,11 +1,11 @@
 /**
  * @vitest-environment jsdom
  *
- * Regression: survey text used `break-words break-all` together. `word-break:
+ * Regression: survey text used `wrap-break-word break-all` together. `word-break:
  * break-all` wins and splits ordinary words mid-word ("m|aking"), even though
  * there was a perfectly good space to wrap at. Only genuinely unbreakable runs
  * (URLs, IDs) need to break, so these components must use `overflow-wrap:
- * break-word` (`break-words`) alone. Normal words then move to the next line
+ * break-word` (`wrap-break-word`) alone. Normal words then move to the next line
  * intact while long URLs still wrap inside the card's padding.
  */
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -62,11 +62,11 @@ describe("Survey text wrapping", () => {
 
     const title = container.querySelector("h3")!;
     expect(title.textContent).toContain("making us more globally connected");
-    expect(title.className).toContain("break-words");
+    expect(title.className).toContain("wrap-break-word");
     expect(title.className).not.toContain("break-all");
 
     const optionLabel = container.querySelector("label span")!;
-    expect(optionLabel.className).toContain("break-words");
+    expect(optionLabel.className).toContain("wrap-break-word");
     expect(optionLabel.className).not.toContain("break-all");
   });
 
@@ -80,7 +80,7 @@ describe("Survey text wrapping", () => {
     );
 
     const prose = container.querySelector("p")!;
-    expect(prose.className).toContain("break-words");
+    expect(prose.className).toContain("wrap-break-word");
     expect(prose.className).not.toContain("break-all");
   });
 });

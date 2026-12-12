@@ -52,7 +52,7 @@ export function ReviewInvitationCard({
           >
             Review invitation
           </h2>
-          <span className="rounded-full border border-[var(--card-border)] px-2.5 py-0.5 text-[11px] font-medium text-slate-600 dark:text-slate-300">
+          <span className="rounded-full border border-(--card-border) px-2.5 py-0.5 text-[11px] font-medium text-slate-600 dark:text-slate-300">
             {REVIEW_MODEL_LABELS[reviewModel]}
           </span>
         </div>
@@ -90,7 +90,7 @@ export function ReviewInvitationCard({
       {declining ? (
         <form
           action={declineAction}
-          className="space-y-3 rounded-xl border border-[var(--card-border)] p-3"
+          className="space-y-3 rounded-xl border border-(--card-border) p-3"
         >
           <input name="manuscriptId" type="hidden" value={manuscriptId} />
           <input name="decision" type="hidden" value="DECLINE" />

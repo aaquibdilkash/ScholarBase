@@ -88,14 +88,14 @@ describe("message text wrapping", () => {
     expect(body.textContent).toBe(
       "I am great you say? editttttt, checking tag",
     );
-    expect(body.className).toContain("[overflow-wrap:anywhere]");
+    expect(body.className).toContain("wrap-anywhere");
     expect(body.className).not.toContain("break-all");
 
     const quote = container.querySelector(
       'button[aria-label="Jump to quoted message"] span.line-clamp-1',
     )!;
     expect(quote.textContent).toBe(LONG_URL);
-    expect(quote.className).toContain("[overflow-wrap:anywhere]");
+    expect(quote.className).toContain("wrap-anywhere");
     expect(quote.className).not.toContain("break-all");
   });
 
@@ -110,7 +110,7 @@ describe("message text wrapping", () => {
     );
 
     const preview = container.querySelector("p.line-clamp-1")!;
-    expect(preview.className).toContain("[overflow-wrap:anywhere]");
+    expect(preview.className).toContain("wrap-anywhere");
     expect(preview.className).not.toContain("break-all");
   });
 });

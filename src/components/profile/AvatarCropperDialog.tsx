@@ -339,7 +339,7 @@ export default function AvatarCropperDialog({
             Drag to reposition. Scroll, pinch, or use the slider to zoom.
           </p>
 
-          <div className="relative mx-auto aspect-square w-full max-w-[320px]">
+          <div className="relative mx-auto aspect-square w-full max-w-80">
             <canvas
               ref={canvasRef}
               style={{ width: "100%", height: "100%", touchAction: "none" }}

@@ -18,6 +18,7 @@ import { useToast } from "@/components/ui/Toast";
 import { JOURNAL_FILTER_SPEC } from "@/lib/list-filters/journal";
 import type { FilterValues } from "@/lib/list-filters/types";
 import { compileAllDatabaseQueries } from "@/lib/synth/boolean";
+import { isComposing } from "@/lib/keyboard";
 import { FRAMEWORK_ROLES } from "@/lib/synth/constants";
 import {
   appendJournalFiltersToSearchParams,
@@ -374,13 +375,13 @@ export function SearchImportTab({
                     setTermDrafts((prev) => ({ ...prev, [block.id]: e.target.value }))
                   }
                   onKeyDown={(e) => {
-                    if (e.key === "Enter") {
+                    if (e.key === "Enter" && !isComposing(e)) {
                       e.preventDefault();
                       addTerm(block.id);
                     }
                   }}
                   placeholder="Add keyword/synonym..."
-                  className="sb-input !py-1.5 !text-xs"
+                  className="sb-input py-1.5! text-xs!"
                 />
                 <button
                   type="button"
@@ -396,7 +397,7 @@ export function SearchImportTab({
 
         <div className="mt-3 rounded-2xl border border-slate-200 bg-slate-50 p-2.5 text-xs dark:border-slate-800 dark:bg-slate-950">
           <span className="font-semibold text-slate-500">{activeDbView} Syntax: </span>
-          <code className="break-words text-slate-800 dark:text-slate-200">
+          <code className="wrap-break-word text-slate-800 dark:text-slate-200">
             {compiledAll[activeDbView] || "Add terms above or type a custom query below."}
           </code>
         </div>
@@ -409,7 +410,7 @@ export function SearchImportTab({
               value={rawQuery}
               onChange={(e) => setRawQuery(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key === "Enter") {
+                if (e.key === "Enter" && !isComposing(e)) {
                   e.preventDefault();
                   runSearch();
                 }
@@ -454,7 +455,7 @@ export function SearchImportTab({
                   onChange={(e) => setYearFrom(e.target.value)}
                   aria-label="From Year"
                   placeholder="From"
-                  className="sb-input !w-24 !py-1.5 !text-xs"
+                  className="sb-input w-24! py-1.5! text-xs!"
                 />
                 <span className="text-xs text-slate-400">–</span>
                 <input
@@ -463,7 +464,7 @@ export function SearchImportTab({
                   onChange={(e) => setYearTo(e.target.value)}
                   aria-label="To Year"
                   placeholder="To"
-                  className="sb-input !w-24 !py-1.5 !text-xs"
+                  className="sb-input w-24! py-1.5! text-xs!"
                 />
               </div>
 
@@ -519,7 +520,7 @@ export function SearchImportTab({
             </div>
           </div>
 
-          <div className="max-h-[460px] space-y-2.5 overflow-y-auto pr-1">
+          <div className="max-h-115 space-y-2.5 overflow-y-auto pr-1">
             {results.map((paper) => {
               const checked = selectedIds.has(paper.tempId);
               return (

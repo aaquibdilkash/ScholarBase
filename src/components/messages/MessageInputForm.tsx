@@ -6,6 +6,7 @@ import { ArrowRight, X } from "lucide-react";
 import { useToast } from "@/components/ui/Toast";
 import type { User } from "@supabase/supabase-js";
 import { MAX_MESSAGE_BODY } from "@/lib/constants";
+import { isEnterCommit } from "@/lib/keyboard";
 import { InfoTooltip } from "@/components/ui/InfoTooltip";
 import { MESSAGE_BODY_TIP } from "@/constants/tooltips";
 import {
@@ -13,8 +14,6 @@ import {
   removePendingMessage,
   updatePendingMessageStatus,
 } from "@/utils/message-outbox";
-
-const MAX_TEXTAREA_HEIGHT = 160;
 
 export type SentMessage = {
   id: string;
@@ -82,7 +81,6 @@ export function MessageInputForm({
     // param). Without the explicit empty value the previous thread's draft
     // stayed in the box and could be sent to the new recipient.
     setDraft(saved ?? "");
-    if (textAreaRef.current) textAreaRef.current.style.height = "";
   }, [conversationId]);
 
   useEffect(() => {
@@ -106,12 +104,6 @@ export function MessageInputForm({
     setDraft(e.target.value);
     localStorage.setItem(`draft-${conversationId}`, e.target.value);
     if (onTyping) onTyping();
-
-    if (textAreaRef.current) {
-      textAreaRef.current.style.height = "auto";
-      const nextHeight = Math.min(textAreaRef.current.scrollHeight, MAX_TEXTAREA_HEIGHT);
-      textAreaRef.current.style.height = `${nextHeight}px`;
-    }
   };
 
   // ⚡ INSTANT CLIENT-SIDE ONSUBMIT (Zero Latency)
@@ -175,7 +167,6 @@ export function MessageInputForm({
     // 3. Clear input + reply target immediately
     setDraft("");
     localStorage.removeItem(`draft-${conversationId}`);
-    if (textAreaRef.current) textAreaRef.current.style.height = "auto";
     onCancelReply?.();
 
     try {
@@ -216,7 +207,7 @@ export function MessageInputForm({
       }
       return;
     }
-    if (e.key === "Enter" && !e.shiftKey) {
+    if (isEnterCommit(e)) {
       e.preventDefault();
       if (!submittingRef.current && draft.trim()) {
         const form = e.currentTarget.form;
@@ -247,7 +238,7 @@ export function MessageInputForm({
                   Original message deleted
                 </p>
               ) : (
-                <p className="mt-0.5 min-w-0 max-w-full line-clamp-1 text-xs text-slate-600 [overflow-wrap:anywhere] dark:text-slate-300">
+                <p className="mt-0.5 min-w-0 max-w-full line-clamp-1 text-xs text-slate-600 wrap-anywhere dark:text-slate-300">
                   {replyingTo.body}
                 </p>
               )}
@@ -265,14 +256,14 @@ export function MessageInputForm({
       )}
 
       <div className="flex items-end gap-3">
-        <div className="relative flex min-h-[52px] flex-1">
+        <div className="relative flex min-h-13 flex-1">
           <textarea
             ref={textAreaRef}
             id="body"
             name="body"
             value={draft}
             onChange={handleInput}
-            className="sb-input h-[52px] min-h-[52px] w-full resize-none overflow-y-auto overflow-x-hidden rounded-2xl px-4 !py-3 pr-4 leading-5 disabled:cursor-not-allowed disabled:opacity-60 [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-slate-200 dark:[&::-webkit-scrollbar-thumb]:bg-slate-800"
+            className="sb-input sb-autogrow max-h-40 min-h-13 w-full resize-none overflow-y-auto overflow-x-hidden rounded-2xl px-4 py-3! pr-4 leading-5 disabled:cursor-not-allowed disabled:opacity-60 [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-slate-200 dark:[&::-webkit-scrollbar-thumb]:bg-slate-800"
             placeholder={isDisabled ? "Messaging is unavailable" : "Write a message..."}
             required
             rows={1}
@@ -291,7 +282,7 @@ export function MessageInputForm({
         <button
           type="submit"
           disabled={!draft.trim() || isSubmitting || isDisabled}
-          className="sb-button-primary h-[52px] w-[52px] shrink-0 !p-0 disabled:opacity-50"
+          className="sb-button-primary h-13 w-13 shrink-0 p-0! disabled:opacity-50"
         >
           <ArrowRight className="h-5 w-5" />
         </button>

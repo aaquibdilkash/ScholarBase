@@ -129,7 +129,7 @@ export function OtpInput({
             onPaste={handlePaste}
             disabled={busy}
             aria-label={`Digit ${i + 1}`}
-            className="sb-input h-12 w-10 !px-0 text-center font-mono text-lg font-bold disabled:opacity-50"
+            className="sb-input h-12 w-10 px-0! text-center font-mono text-lg font-bold disabled:opacity-50"
           />
         ))}
       </div>

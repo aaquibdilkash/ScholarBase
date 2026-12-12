@@ -107,8 +107,6 @@ function recordError(message) {
 }
 
 async function doRequest(kind, path, options = {}) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), requestTimeoutMs);
   const startedAt = Date.now();
 
   try {
@@ -124,7 +122,7 @@ async function doRequest(kind, path, options = {}) {
       method: options.method || "GET",
       headers,
       redirect: "manual",
-      signal: controller.signal,
+      signal: AbortSignal.timeout(requestTimeoutMs),
     });
 
     const latency = Date.now() - startedAt;
@@ -148,8 +146,6 @@ async function doRequest(kind, path, options = {}) {
     metrics.timeouts += 1;
     recordError(`${error.name}: ${error.message} @ ${path}`);
     return { ok: false, timeout: true, latency, url: path };
-  } finally {
-    clearTimeout(timer);
   }
 }
 

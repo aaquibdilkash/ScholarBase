@@ -9,6 +9,11 @@ function applyTheme(theme: ThemeMode) {
   document.documentElement.classList.toggle("dark", theme === "dark");
   document.documentElement.dataset.theme = theme;
   document.documentElement.style.colorScheme = theme;
+  // The server renders `<meta name="color-scheme">` from the cookie; keep it
+  // truthful after a toggle so UA chrome cannot stay on the old scheme.
+  document
+    .querySelector('meta[name="color-scheme"]')
+    ?.setAttribute("content", theme);
 }
 
 export default function ThemeToggle({ collapsed }: { collapsed: boolean }) {
@@ -39,7 +44,7 @@ export default function ThemeToggle({ collapsed }: { collapsed: boolean }) {
       type="button"
       onClick={toggleTheme}
       disabled={!mounted} // Prevent clicking before it's ready
-      className={`flex items-center rounded-2xl border sb-soft text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-[var(--surface-strong)] hover:text-slate-950 dark:border-slate-700 dark:bg-[#020617] dark:text-slate-100 dark:shadow-black/20 dark:hover:border-slate-600 dark:hover:bg-black dark:hover:text-white ${
+      className={`flex items-center rounded-2xl border sb-soft text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-(--surface-strong) hover:text-slate-950 dark:border-slate-700 dark:bg-[#020617] dark:text-slate-100 dark:shadow-black/20 dark:hover:border-slate-600 dark:hover:bg-black dark:hover:text-white ${
         collapsed ? "justify-center p-3 h-12 w-12" : "justify-between px-4 py-3 w-full"
       }`}
       aria-label={
@@ -65,7 +70,7 @@ export default function ThemeToggle({ collapsed }: { collapsed: boolean }) {
         {!collapsed && (
           <span className="leading-tight text-left">
             <span className="block">Dark mode</span>
-            <span className="block text-xs font-medium text-slate-500 dark:text-slate-300 min-h-[16px]">
+            <span className="block text-xs font-medium text-slate-500 dark:text-slate-300 min-h-4">
               {/* Hydration safe text: non-breaking space until mounted */}
               {!mounted ? "\u00A0" : (theme === "dark" ? "Enabled" : "Disabled")}
             </span>

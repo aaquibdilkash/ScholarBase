@@ -32,14 +32,14 @@ export function ArticleList({
 }) {
   if (articles.length === 0) {
     return (
-      <p className="rounded-xl border border-dashed border-[var(--card-border)] px-4 py-6 text-sm text-slate-500 dark:text-slate-400">
+      <p className="rounded-xl border border-dashed border-(--card-border) px-4 py-6 text-sm text-slate-500 dark:text-slate-400">
         {emptyMessage}
       </p>
     );
   }
 
   return (
-    <ol className="divide-y divide-[var(--card-border)]">
+    <ol className="divide-y divide-(--card-border)">
       {articles.map((article) => {
         const locator = showIssue ? issueLocator(article.volume, article.issue) : null;
         const size = formatFileSize(article.sizeBytes);
@@ -69,7 +69,7 @@ export function ArticleList({
 
             <div className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-xs text-slate-500 dark:text-slate-400">
               {locator ? (
-                <span className="rounded-md border border-[var(--card-border)] px-2 py-0.5 font-medium text-slate-700 dark:text-slate-300">
+                <span className="rounded-md border border-(--card-border) px-2 py-0.5 font-medium text-slate-700 dark:text-slate-300">
                   {locator}
                 </span>
               ) : null}

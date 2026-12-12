@@ -200,7 +200,7 @@ function CreditRolePicker({
   disabled: boolean;
 }) {
   return (
-    <fieldset className="mt-3 rounded-lg border border-[var(--card-border)] p-3">
+    <fieldset className="mt-3 rounded-lg border border-(--card-border) p-3">
       <legend className="px-1 text-xs font-semibold text-slate-600 dark:text-slate-400">
         CRediT contributor roles
       </legend>
@@ -520,7 +520,7 @@ export function ManuscriptSubmissionForm(props: ManuscriptSubmissionProps) {
                   className="flex items-center gap-2 text-left disabled:cursor-default"
                   aria-current={active ? "step" : undefined}
                 >
-                  <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${active || complete ? "bg-blue-700 text-white dark:bg-blue-400 dark:text-slate-950" : "border border-[var(--card-border)] text-slate-500 dark:text-slate-400"}`}>
+                  <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${active || complete ? "bg-blue-700 text-white dark:bg-blue-400 dark:text-slate-950" : "border border-(--card-border) text-slate-500 dark:text-slate-400"}`}>
                     {complete ? "✓" : number}
                   </span>
                   <span className="hidden sm:block">
@@ -528,7 +528,7 @@ export function ManuscriptSubmissionForm(props: ManuscriptSubmissionProps) {
                     <span className="block text-[11px] text-slate-500 dark:text-slate-500">{description}</span>
                   </span>
                 </button>
-                {number < SUBMISSION_STEPS.length ? <span className="h-px flex-1 bg-[var(--card-border)]" aria-hidden="true" /> : null}
+                {number < SUBMISSION_STEPS.length ? <span className="h-px flex-1 bg-(--card-border)" aria-hidden="true" /> : null}
               </li>
             );
           })}
@@ -590,7 +590,7 @@ export function ManuscriptSubmissionForm(props: ManuscriptSubmissionProps) {
           <textarea
             id="manuscript-abstract"
             name="abstract"
-            className="sb-textarea min-h-[180px]"
+            className="sb-textarea min-h-45"
             value={abstractText}
             onChange={(event) => setAbstractText(event.target.value)}
             maxLength={MAX_MANUSCRIPT_ABSTRACT}
@@ -683,7 +683,7 @@ export function ManuscriptSubmissionForm(props: ManuscriptSubmissionProps) {
           </button>
         </header>
 
-        <div className="mt-4 rounded-xl border border-[var(--card-border)] p-3">
+        <div className="mt-4 rounded-xl border border-(--card-border) p-3">
           <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
             Corresponding author · {props.defaultAuthor.name}
           </p>
@@ -710,7 +710,7 @@ export function ManuscriptSubmissionForm(props: ManuscriptSubmissionProps) {
         </div>
 
         {coAuthors.length === 0 ? (
-          <p className="mt-4 rounded-xl border border-dashed border-[var(--card-border)] px-3 py-4 text-xs text-slate-500 dark:text-slate-400">
+          <p className="mt-4 rounded-xl border border-dashed border-(--card-border) px-3 py-4 text-xs text-slate-500 dark:text-slate-400">
             No co-authors added. A single-author paper is fine — add a row only
             for someone whose name belongs in the byline.
           </p>
@@ -719,7 +719,7 @@ export function ManuscriptSubmissionForm(props: ManuscriptSubmissionProps) {
             {coAuthors.map((row, index) => (
               <li
                 key={row.key}
-                className="rounded-xl border border-[var(--card-border)] p-3"
+                className="rounded-xl border border-(--card-border) p-3"
               >
                 <div className="flex items-center justify-between gap-3">
                   <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
@@ -862,7 +862,7 @@ export function ManuscriptSubmissionForm(props: ManuscriptSubmissionProps) {
               ? "border-dashed border-blue-500 bg-blue-50 dark:bg-blue-950/30"
               : file
                 ? "border-solid border-emerald-500/60 bg-emerald-50/60 hover:border-emerald-500 dark:bg-emerald-950/20"
-                : "border-dashed border-[var(--card-border)] hover:border-slate-400 dark:hover:border-slate-500"
+                : "border-dashed border-(--card-border) hover:border-slate-400 dark:hover:border-slate-500"
           } ${busy ? "pointer-events-none opacity-60" : ""}`}
         >
           <input
@@ -907,7 +907,7 @@ export function ManuscriptSubmissionForm(props: ManuscriptSubmissionProps) {
           <h2 className="text-base font-semibold text-slate-950 dark:text-slate-50">Review and submit</h2>
           <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">Check the summary below. You can edit any section before sending it to the editorial team.</p>
         </header>
-        <div className="divide-y divide-[var(--card-border)] rounded-xl border border-[var(--card-border)]">
+        <div className="divide-y divide-(--card-border) rounded-xl border border-(--card-border)">
           {[
             ["Details", title || "Not provided", 1],
             ["Abstract", abstractText ? `${abstractText.slice(0, 180)}${abstractText.length > 180 ? "…" : ""}` : "Not provided", 1],
@@ -916,7 +916,7 @@ export function ManuscriptSubmissionForm(props: ManuscriptSubmissionProps) {
             ["Manuscript file", file ? `${file.name} · ${formatFileSize(file.size)}` : "Not uploaded", 4],
           ].map(([label, value, target]) => (
             <div key={String(label)} className="flex flex-wrap items-center justify-between gap-3 p-4">
-              <div className="min-w-0"><p className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">{label}</p><p className="mt-1 break-words text-sm text-slate-900 dark:text-slate-100">{value}</p></div>
+              <div className="min-w-0"><p className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">{label}</p><p className="mt-1 wrap-break-word text-sm text-slate-900 dark:text-slate-100">{value}</p></div>
               <button type="button" onClick={() => setStep(Number(target))} className="text-sm font-medium text-blue-700 underline-offset-2 hover:underline dark:text-blue-300">Edit</button>
             </div>
           ))}
@@ -934,7 +934,7 @@ export function ManuscriptSubmissionForm(props: ManuscriptSubmissionProps) {
         {error}
       </p>
 
-      <div className="flex flex-wrap items-center justify-between gap-4 border-t border-[var(--card-border)] pt-4">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-t border-(--card-border) pt-4">
         <span className="min-w-0 flex-1 text-xs text-slate-500 dark:text-slate-400">You can return later; your text progress is saved on this device.</span>
         <div className="flex shrink-0 flex-wrap items-center justify-end gap-3">
           <Link href="/workspace/submissions" className="sb-button-soft" aria-disabled={busy}>Cancel</Link>

@@ -30,8 +30,8 @@ export function WorkspaceNav({ isAdmin, hasEditorialAccess }: { isAdmin: boolean
     ...(hasEditorialAccess ? EDITOR_LINKS : []),
     ...(isAdmin ? [{ href: "/workspace/admin", label: "Administration" } as const] : []),
   ];
-  const activeHref = [...links]
-    .sort((a, b) => b.href.length - a.href.length)
+  const activeHref = links
+    .toSorted((a, b) => b.href.length - a.href.length)
     .find((link) => pathname === link.href || pathname.startsWith(`${link.href}/`))?.href;
 
   return (

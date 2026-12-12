@@ -231,7 +231,7 @@ export default async function CourseDetailPage({
         />
       }
     >
-      <h1 className="mb-3 min-w-0 max-w-full break-words text-lg font-bold text-slate-950 dark:text-slate-50 sm:text-xl md:text-2xl [overflow-wrap:anywhere]">
+      <h1 className="mb-3 min-w-0 max-w-full text-lg font-bold text-slate-950 dark:text-slate-50 sm:text-xl md:text-2xl wrap-anywhere">
         {course.title}
       </h1>
       {details.length > 0 && (
@@ -244,7 +244,7 @@ export default async function CourseDetailPage({
               <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
                 {label}
               </dt>
-              <dd className="mt-1 break-words text-sm font-semibold text-slate-800 dark:text-slate-100">
+              <dd className="mt-1 wrap-break-word text-sm font-semibold text-slate-800 dark:text-slate-100">
                 {value}
               </dd>
             </div>

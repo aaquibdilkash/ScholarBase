@@ -151,14 +151,14 @@ export function SupervisorCard({
     >
       <Link href={`/supervisor/${supervisor.id}`} prefetch={false} className="block group">
         <div className="min-w-0 w-full">
-          <h3 className="max-w-full break-words text-lg font-semibold leading-tight text-slate-950 dark:text-slate-50 mb-2 [overflow-wrap:anywhere]">
+          <h3 className="max-w-full text-lg font-semibold leading-tight text-slate-950 dark:text-slate-50 mb-2 wrap-anywhere">
             {supervisor.name}
           </h3>
-          <p className="mb-2 whitespace-normal break-words text-sm font-medium text-slate-600 dark:text-slate-300 [overflow-wrap:anywhere]">
+          <p className="mb-2 whitespace-normal text-sm font-medium text-slate-600 dark:text-slate-300 wrap-anywhere">
             {supervisor.university}
           </p>
           {supervisor.department && (
-            <p className="mb-4 whitespace-normal break-words text-sm text-slate-500 dark:text-slate-400 [overflow-wrap:anywhere]">{supervisor.department}</p>
+            <p className="mb-4 whitespace-normal text-sm text-slate-500 dark:text-slate-400 wrap-anywhere">{supervisor.department}</p>
           )}
 
         {ratingSummary ?? (

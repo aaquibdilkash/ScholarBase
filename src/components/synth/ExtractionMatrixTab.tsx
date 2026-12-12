@@ -390,7 +390,7 @@ export function ExtractionMatrixTab({
             maxLength={MAX_SYNTH_GEMINI_KEY}
             onChange={(e) => saveByok(e.target.value)}
             placeholder="AIza..."
-            className="sb-input !text-xs"
+            className="sb-input text-xs!"
           />
           <p className="mt-1.5 text-[11px] text-slate-600 dark:text-slate-400">
             ScholarBase never saves or logs your BYOK key in Postgres. Using BYOK bypasses the 15/day shared free quota.
@@ -619,7 +619,7 @@ export function ExtractionMatrixTab({
 
           {/* Desktop Matrix Table (>= md) */}
           <div className="hidden overflow-x-auto rounded-3xl border border-slate-200 bg-white md:block dark:border-slate-800 dark:bg-slate-900">
-            <table className="w-full min-w-[920px] border-collapse text-left text-xs">
+            <table className="w-full min-w-230 border-collapse text-left text-xs">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50/90 dark:border-slate-800 dark:bg-slate-950">
                   <th className="w-10 p-3 text-center">Synth</th>
@@ -632,7 +632,7 @@ export function ExtractionMatrixTab({
                   {project.columns.map((col) => (
                     <th
                       key={col.id}
-                      className="min-w-[190px] p-3 font-bold text-slate-800 dark:text-slate-200"
+                      className="min-w-47.5 p-3 font-bold text-slate-800 dark:text-slate-200"
                     >
                       <div className="flex items-center justify-between gap-1">
                         <span>{col.label}</span>

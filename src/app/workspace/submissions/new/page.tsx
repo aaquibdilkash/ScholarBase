@@ -249,7 +249,7 @@ function SubmissionHeader({
 }) {
   return (
     <header className="mb-6">
-      <h1 className="sb-heading text-2xl break-words">{title}</h1>
+      <h1 className="sb-heading text-2xl wrap-break-word">{title}</h1>
       <p className="sb-subtitle mt-2 max-w-2xl text-sm">{description}</p>
     </header>
   );

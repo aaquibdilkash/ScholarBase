@@ -169,12 +169,12 @@ export function PrismaExportsTab({
           ) : (
             <div className="mt-4 flex h-44 items-end gap-2 overflow-x-auto pb-2">
               {yearBuckets.map(([year, count]) => (
-                <div key={year} className="flex min-w-[34px] flex-1 flex-col items-center gap-1">
+                <div key={year} className="flex min-w-8.5 flex-1 flex-col items-center gap-1">
                   <span className="text-[11px] font-bold text-slate-700 dark:text-slate-300">
                     {count}
                   </span>
                   <div
-                    className="w-full max-w-[36px] rounded-t-lg bg-sky-500/80 transition-all"
+                    className="w-full max-w-9 rounded-t-lg bg-sky-500/80 transition-all"
                     style={{ height: `${Math.max(12, Math.round((count / maxYearCount) * 120))}px` }}
                   />
                   <span className="text-[10px] font-medium text-slate-500">{year}</span>

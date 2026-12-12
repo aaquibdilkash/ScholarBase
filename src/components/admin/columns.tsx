@@ -32,7 +32,7 @@ export interface AdminColumnsCtx {
 function renderTitle(item: AdminContentItem): ReactNode {
   const title = getEntityDisplayTitle(item);
   const className =
-    "line-clamp-2 break-words font-medium text-slate-900 transition [overflow-wrap:anywhere] hover:text-blue-700 dark:text-slate-100 dark:hover:text-blue-300";
+    "line-clamp-2 font-medium text-slate-900 transition wrap-anywhere hover:text-blue-700 dark:text-slate-100 dark:hover:text-blue-300";
   return item.detailHref ? (
     <Link
       prefetch={false}
@@ -78,7 +78,7 @@ function renderPerson(
 function renderReports(item: AdminContentItem): ReactNode {
   return (
     <span
-      className={`inline-flex min-w-[32px] items-center justify-center rounded-full px-2 py-0.5 text-xs font-bold ${
+      className={`inline-flex min-w-8 items-center justify-center rounded-full px-2 py-0.5 text-xs font-bold ${
         (item.reportCount ?? 0) > 0
           ? "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300"
           : "bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400"
@@ -95,7 +95,7 @@ function renderAppealed(item: AdminContentItem): ReactNode {
       Yes
     </span>
   ) : (
-    <span className="inline-flex min-w-[40px] items-center justify-center rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-400 dark:bg-slate-800 dark:text-slate-500">
+    <span className="inline-flex min-w-10 items-center justify-center rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-400 dark:bg-slate-800 dark:text-slate-500">
       No
     </span>
   );
@@ -333,7 +333,7 @@ export function buildAppealsColumns(
       header: "Admin Status",
       render: (item) => (
         <span
-          className={`inline-flex min-w-[32px] items-center justify-center rounded-full px-2 py-0.5 text-xs font-bold ${
+          className={`inline-flex min-w-8 items-center justify-center rounded-full px-2 py-0.5 text-xs font-bold ${
             item.status === "ACTIONED"
               ? "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300"
               : item.status === "DISMISSED"
@@ -350,7 +350,7 @@ export function buildAppealsColumns(
       header: "Reason",
       render: (item) => (
         <span
-          className="max-w-[240px] truncate text-sm text-slate-600 dark:text-slate-400"
+          className="max-w-60 truncate text-sm text-slate-600 dark:text-slate-400"
           title={item.appealReason ?? undefined}
         >
           {typeof item.category === "string"

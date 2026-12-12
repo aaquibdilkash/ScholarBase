@@ -180,7 +180,7 @@ export default async function HomePage() {
               </div>
             </div>
 
-            <h1 className="sb-heading !text-2xl sm:!text-3xl md:!text-4xl lg:!text-5xl max-w-3xl font-extrabold tracking-tight">
+            <h1 className="sb-heading text-2xl! sm:text-3xl! md:text-4xl! lg:text-5xl! max-w-3xl font-extrabold tracking-tight">
               One quiet workspace for the noisy academic life
             </h1>
             <h2 className="mt-3 sm:mt-4 max-w-3xl text-lg sm:text-xl md:text-2xl lg:text-3xl font-semibold tracking-tight text-slate-800 dark:text-slate-200">

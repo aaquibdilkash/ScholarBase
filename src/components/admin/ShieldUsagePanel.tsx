@@ -200,7 +200,7 @@ export function ShieldUsagePanel() {
   return (
     <div className="space-y-6">
       {/* Tab switch: Detector vs Rewriter */}
-      <div className="rounded-lg border border-slate-200 bg-slate-50 p-0.5 dark:border-slate-700 dark:bg-slate-800/50 sm:max-w-[360px]">
+      <div className="rounded-lg border border-slate-200 bg-slate-50 p-0.5 dark:border-slate-700 dark:bg-slate-800/50 sm:max-w-90">
         <div className="flex">
           {TOOL_TABS.map(({ id, label, Icon }) => {
             const count =

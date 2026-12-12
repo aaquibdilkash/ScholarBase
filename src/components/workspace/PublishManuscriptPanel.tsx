@@ -222,7 +222,7 @@ export function PublishManuscriptPanel({
         are recorded.
       </p>
 
-      <ul className="mt-4 divide-y divide-[var(--card-border)]">
+      <ul className="mt-4 divide-y divide-(--card-border)">
         {candidates.map((candidate) => (
           <li key={candidate.id} className="py-3 first:pt-0 last:pb-0">
             <details>

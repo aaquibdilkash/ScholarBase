@@ -124,7 +124,7 @@ export function AdminReportsPanel({ module, initialTitle }: ReportsPanelProps) {
         </span>
       </div>
 
-      <div className="space-y-3 max-h-[600px] overflow-y-auto">
+      <div className="space-y-3 max-h-150 overflow-y-auto">
         {groups.map((group) => (
           <div
             key={group.entityId}

@@ -122,7 +122,7 @@ function MessageThread({
 }: MessageListProps) {
   const { toast } = useToast();
   const [messages, setMessages] = useState<SentMessage[]>(() =>
-    [...initialMessages].reverse(),
+    initialMessages.toReversed(),
   );
   const [hasMore, setHasMore] = useState(
     initialMessages.length === MESSAGE_THREAD_PAGE_SIZE,
@@ -235,7 +235,7 @@ function MessageThread({
       if (olderMessages.length < MESSAGE_THREAD_PAGE_SIZE) setHasMore(false);
 
       setMessages((prev) => {
-        const formattedOlder = [...olderMessages].reverse() as SentMessage[];
+        const formattedOlder = olderMessages.toReversed() as SentMessage[];
         const next = prependOlderMessages(prev, formattedOlder);
         if (next === prev) {
           // Everything in the page was already rendered: drop the pending

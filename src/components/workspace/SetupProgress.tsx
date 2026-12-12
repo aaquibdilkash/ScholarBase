@@ -33,7 +33,7 @@ export function SetupProgress({
                 aria-current={active ? "step" : undefined}
                 className={`flex w-full min-w-0 items-center gap-3 rounded-xl px-3 py-2.5 text-left transition ${active ? "bg-slate-950 text-white shadow-sm dark:bg-slate-100 dark:text-slate-950" : "hover:bg-slate-100 dark:hover:bg-slate-900"}`}
               >
-                <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${step.complete ? "bg-emerald-500 text-white" : active ? "bg-slate-900 text-white dark:bg-slate-950" : "border border-[var(--card-border)] bg-[var(--input-bg)] text-slate-700 dark:text-slate-200"}`}>
+                <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${step.complete ? "bg-emerald-500 text-white" : active ? "bg-slate-900 text-white dark:bg-slate-950" : "border border-(--card-border) bg-(--input-bg) text-slate-700 dark:text-slate-200"}`}>
                   {step.complete ? <Check className="h-4 w-4" aria-hidden="true" /> : index + 1}
                 </span>
                 <span className="min-w-0">
@@ -42,7 +42,7 @@ export function SetupProgress({
                 </span>
               </button>
               </li>
-              {index < steps.length - 1 ? <span className="hidden h-px min-w-4 flex-1 bg-[var(--card-border)] sm:block" aria-hidden="true" /> : null}
+              {index < steps.length - 1 ? <span className="hidden h-px min-w-4 flex-1 bg-(--card-border) sm:block" aria-hidden="true" /> : null}
             </Fragment>
           );
         })}

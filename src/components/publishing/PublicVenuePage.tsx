@@ -81,7 +81,7 @@ function BoardList({ venue }: { venue: PublicVenue }) {
             {members.map((member) => (
               <li
                 key={`${member.name}-${member.roleTitle}`}
-                className="rounded-xl border border-[var(--card-border)] p-3"
+                className="rounded-xl border border-(--card-border) p-3"
               >
                 <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                   {member.name}
@@ -157,9 +157,9 @@ function Facts({
     return (
       <dl className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-3">
         {rows.map(([label, value]) => (
-          <div key={label} className="min-w-0 rounded-lg border border-[var(--card-border)] p-2.5">
+          <div key={label} className="min-w-0 rounded-lg border border-(--card-border) p-2.5">
             <dt className="text-[11px] text-slate-500 dark:text-slate-400">{label}</dt>
-            <dd className="mt-0.5 break-words font-medium text-slate-900 dark:text-slate-100">
+            <dd className="mt-0.5 wrap-break-word font-medium text-slate-900 dark:text-slate-100">
               {value}
             </dd>
           </div>
@@ -173,7 +173,7 @@ function Facts({
       {rows.map(([label, value]) => (
         <div key={label} className="flex items-baseline justify-between gap-3">
           <dt className="shrink-0 text-slate-500 dark:text-slate-400">{label}</dt>
-          <dd className="min-w-0 break-words text-right font-medium text-slate-900 dark:text-slate-100">
+          <dd className="min-w-0 wrap-break-word text-right font-medium text-slate-900 dark:text-slate-100">
             {value}
           </dd>
         </div>
@@ -242,7 +242,7 @@ function JournalBody({
             {openSpecialIssues.map((special) => (
               <li
                 key={special.id}
-                className="rounded-xl border border-[var(--card-border)] p-3.5"
+                className="rounded-xl border border-(--card-border) p-3.5"
               >
                 <Link
                   href={`/sbj/${venue.slug}/issues/${special.volume}/${special.number}`}
@@ -361,7 +361,7 @@ function ConferenceBody({
                 ? "Call for papers open"
                 : "Featured conference edition"}
             </span>
-            <span className="rounded-full border border-[var(--card-border)] px-2.5 py-0.5 text-[11px] font-medium text-slate-600 dark:text-slate-300">
+            <span className="rounded-full border border-(--card-border) px-2.5 py-0.5 text-[11px] font-medium text-slate-600 dark:text-slate-300">
               {activeEdition.status.replace(/_/g, " ")}
             </span>
           </div>
@@ -399,7 +399,7 @@ function ConferenceBody({
             ["CFP_OPEN", "REVIEW"].includes(activeEdition.status) ? (
               <Link
                 href={`/workspace/submissions/new?venue=${venue.slug}&edition=${activeEdition.id}`}
-                className="sb-button-primary inline-flex min-h-[40px] items-center gap-1.5 text-xs sm:text-sm"
+                className="sb-button-primary inline-flex min-h-10 items-center gap-1.5 text-xs sm:text-sm"
               >
                 Submit to this edition
                 <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -407,7 +407,7 @@ function ConferenceBody({
             ) : null}
             <Link
               href={`/sbc/${venue.slug}/${activeEdition.slug}`}
-              className="sb-button-soft inline-flex min-h-[40px] items-center text-xs sm:text-sm"
+              className="sb-button-soft inline-flex min-h-10 items-center text-xs sm:text-sm"
             >
               View edition &amp; program
             </Link>
@@ -433,7 +433,7 @@ function ConferenceBody({
             {volumes.map((group) => (
               <li
                 key={`${group.volume}-${group.issue ?? ""}`}
-                className="flex flex-wrap items-baseline justify-between gap-2 rounded-xl border border-[var(--card-border)] p-3"
+                className="flex flex-wrap items-baseline justify-between gap-2 rounded-xl border border-(--card-border) p-3"
               >
                 <Link
                   className="text-sm font-semibold text-blue-700 underline-offset-2 hover:underline dark:text-blue-300"
@@ -631,7 +631,7 @@ export async function PublicVenuePage({
             <div className="mt-4">
               <Facts venue={venue} issues={issues} metrics={metrics} />
             </div>
-            <div className="mt-4 space-y-2 border-t border-[var(--card-border)] pt-4 text-sm">
+            <div className="mt-4 space-y-2 border-t border-(--card-border) pt-4 text-sm">
               <Link
                 className="block font-medium text-blue-700 underline-offset-2 hover:underline dark:text-blue-300"
                 href={`${base}/${venue.slug}/guidelines`}
@@ -650,7 +650,7 @@ export async function PublicVenuePage({
                 Use “{isJournal ? "Submit a manuscript" : "Submit a paper"}” above to start. Drafts save automatically.
               </p>
             ) : (
-              <p className="mt-4 rounded-lg border border-dashed border-[var(--card-border)] px-3 py-2 text-xs text-slate-500 dark:text-slate-400">
+              <p className="mt-4 rounded-lg border border-dashed border-(--card-border) px-3 py-2 text-xs text-slate-500 dark:text-slate-400">
                 This venue is not accepting submissions yet.
               </p>
             )}

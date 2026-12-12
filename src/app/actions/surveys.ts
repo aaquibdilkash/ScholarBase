@@ -730,8 +730,8 @@ export async function updateSurvey(formData: FormData, surveyId: string) {
     const byOrder = <T extends { order: number }>(a: T, b: T) => a.order - b.order;
 
     const submittedQuestionSignatures = new Map(
-      [...questions]
-        .sort(byOrder)
+      questions
+        .toSorted(byOrder)
         .map((q) => [
           q.id ?? `new:${q.order}`,
           stableJson({
@@ -746,15 +746,15 @@ export async function updateSurvey(formData: FormData, surveyId: string) {
             blockId: q.blockId ? (blockIdMap.get(q.blockId) ?? null) : null,
             skipLogic: stableJson(sanitizeSkipLogic(q.skipLogic)),
             columnLabels: stableJson(sanitizeColumnLabels(q.columnLabels)),
-            options: [...(q.options ?? [])]
-              .sort(byOrder)
+            options: (q.options ?? [])
+              .toSorted(byOrder)
               .map((o) => [o.value, o.label, o.order]),
           }),
         ]),
     );
     const existingQuestionSignatures = new Map(
-      [...existingQuestions]
-        .sort(byOrder)
+      existingQuestions
+        .toSorted(byOrder)
         .map((q) => [
           q.id,
           stableJson({

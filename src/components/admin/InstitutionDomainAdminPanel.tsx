@@ -154,21 +154,21 @@ function domainColumns(
       key: "domain",
       header: "Domain",
       render: (item) => (
-        <div className="max-w-[200px] truncate font-medium text-slate-900 dark:text-slate-100">
+        <div className="max-w-50 truncate font-medium text-slate-900 dark:text-slate-100">
           {item.domain}
         </div>
       ),
-      cellClassName: "max-w-[200px]",
+      cellClassName: "max-w-50",
     },
     {
       key: "name",
       header: "Institution",
       render: (item) => (
-        <div className="max-w-[180px] truncate text-slate-900 dark:text-slate-100">
+        <div className="max-w-45 truncate text-slate-900 dark:text-slate-100">
           {item.name}
         </div>
       ),
-      cellClassName: "max-w-[180px]",
+      cellClassName: "max-w-45",
     },
     {
       key: "status",

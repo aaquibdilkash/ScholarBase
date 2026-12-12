@@ -196,11 +196,11 @@ export default async function HelpPostPage({
           {post.category}
         </span>
       </div>
-      <h1 className="min-w-0 max-w-full break-words text-lg sm:text-xl md:text-2xl font-bold mb-1.5 sm:mb-2 [overflow-wrap:anywhere]">
+      <h1 className="min-w-0 max-w-full text-lg sm:text-xl md:text-2xl font-bold mb-1.5 sm:mb-2 wrap-anywhere">
         {post.title}
       </h1>
 
-      <p className="break-words mb-4 text-sm sm:text-base text-slate-600 dark:text-slate-300">
+      <p className="wrap-break-word mb-4 text-sm sm:text-base text-slate-600 dark:text-slate-300">
         <span className="font-semibold text-slate-800 dark:text-slate-100">
           Subject:
         </span>{" "}

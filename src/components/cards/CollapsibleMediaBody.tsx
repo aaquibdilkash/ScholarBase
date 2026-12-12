@@ -211,7 +211,7 @@ export function CollapsibleMediaBody({
               hydration. */}
           <div
             ref={bodyRef}
-            className={`mb-3 whitespace-pre-wrap break-words leading-relaxed text-slate-800 [overflow-wrap:anywhere] transition-colors group-hover:text-slate-600 ${
+            className={`mb-3 whitespace-pre-wrap leading-relaxed text-slate-800 wrap-anywhere transition-colors group-hover:text-slate-600 ${
               isExpanded ? "" : "overflow-hidden"
             } ${textClassName ?? ""}`}
             style={
@@ -233,7 +233,7 @@ export function CollapsibleMediaBody({
             ref={measureRef}
             inert
             aria-hidden="true"
-            className="pointer-events-none absolute left-0 top-0 w-full whitespace-pre-wrap break-words leading-relaxed [overflow-wrap:anywhere]"
+            className="pointer-events-none absolute left-0 top-0 w-full whitespace-pre-wrap leading-relaxed wrap-anywhere"
             style={{ visibility: "hidden" }}
           >
             {text}

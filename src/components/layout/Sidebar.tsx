@@ -400,7 +400,7 @@ export default function Sidebar({ user, defaultCollapsed }: SidebarProps) {
           <Link prefetch={false}
             href="/"
             className={`overflow-hidden whitespace-nowrap text-2xl font-semibold tracking-tight text-slate-950 transition-all duration-300 ease-in-out dark:text-slate-50
-            max-w-[200px] opacity-100 mr-2 pl-4 
+            max-w-50 opacity-100 mr-2 pl-4 
             ${desktopCollapsed ? "lg:w-0 lg:max-w-0 lg:opacity-0 lg:m-0 lg:p-0" : ""}`}
           >
             <BrandMark />
@@ -410,7 +410,7 @@ export default function Sidebar({ user, defaultCollapsed }: SidebarProps) {
             <button
               type="button"
               onClick={() => setMobileOpen(false)}
-              className="lg:hidden shrink-0 rounded-2xl border border-slate-200/70 bg-[var(--input-bg)] text-slate-950 shadow-sm transition hover:border-slate-300 hover:bg-[var(--surface-strong)] hover:text-slate-950 dark:border-slate-800 dark:bg-slate-900/80 dark:text-slate-300 dark:hover:border-slate-700 dark:hover:bg-slate-800 dark:hover:text-white inline-flex items-center justify-center h-10 w-10"
+              className="lg:hidden shrink-0 rounded-2xl border border-slate-200/70 bg-(--input-bg) text-slate-950 shadow-sm transition hover:border-slate-300 hover:bg-(--surface-strong) hover:text-slate-950 dark:border-slate-800 dark:bg-slate-900/80 dark:text-slate-300 dark:hover:border-slate-700 dark:hover:bg-slate-800 dark:hover:text-white inline-flex items-center justify-center h-10 w-10"
               aria-label="Close sidebar"
             >
               <ChevronsLeft className="h-5 w-5" />
@@ -418,7 +418,7 @@ export default function Sidebar({ user, defaultCollapsed }: SidebarProps) {
             <button
               type="button"
               onClick={toggleDesktop}
-              className={`hidden shrink-0 rounded-2xl border border-slate-200/70 bg-[var(--input-bg)] text-slate-950 shadow-sm transition hover:border-slate-300 hover:bg-[var(--surface-strong)] hover:text-slate-950 dark:border-slate-800 dark:bg-slate-900/80 dark:text-slate-300 dark:hover:border-slate-700 dark:hover:bg-slate-800 dark:hover:text-white lg:inline-flex items-center justify-center
+              className={`hidden shrink-0 rounded-2xl border border-slate-200/70 bg-(--input-bg) text-slate-950 shadow-sm transition hover:border-slate-300 hover:bg-(--surface-strong) hover:text-slate-950 dark:border-slate-800 dark:bg-slate-900/80 dark:text-slate-300 dark:hover:border-slate-700 dark:hover:bg-slate-800 dark:hover:text-white lg:inline-flex items-center justify-center
               ${desktopCollapsed ? "lg:h-12 lg:w-12 lg:mx-auto lg:p-0" : "lg:h-11 lg:w-11 lg:p-0"}`}
               aria-label={desktopCollapsed ? "Expand sidebar" : "Collapse sidebar"}
             >
@@ -447,7 +447,7 @@ export default function Sidebar({ user, defaultCollapsed }: SidebarProps) {
                   className={`flex items-center overflow-hidden rounded-2xl font-semibold transition-all duration-300 ease-in-out
                     w-full px-4 py-3 justify-start gap-3
                     ${desktopCollapsed ? "lg:w-12 lg:h-12 lg:mx-auto lg:justify-center lg:p-0 lg:gap-0" : ""}
-                    ${isActive ? "bg-blue-50/90 text-blue-700 shadow-sm dark:bg-blue-500/15 dark:text-blue-300" : "text-slate-950 hover:bg-[var(--surface)] hover:text-slate-950 dark:text-slate-300 dark:hover:bg-slate-900/80 dark:hover:text-white"}
+                    ${isActive ? "bg-blue-50/90 text-blue-700 shadow-sm dark:bg-blue-500/15 dark:text-blue-300" : "text-slate-950 hover:bg-(--surface) hover:text-slate-950 dark:text-slate-300 dark:hover:bg-slate-900/80 dark:hover:text-white"}
                   `}
                 >
                   <div className={`shrink-0 transition-colors ${isActive ? "text-blue-600 dark:text-blue-300" : "text-slate-800 dark:text-slate-500"}`}>
@@ -462,7 +462,7 @@ export default function Sidebar({ user, defaultCollapsed }: SidebarProps) {
                   </div>
                   <span
                     className={`whitespace-nowrap transition-all duration-300 ease-in-out
-                      max-w-[200px] opacity-100
+                      max-w-50 opacity-100
                       ${desktopCollapsed ? "lg:w-0 lg:max-w-0 lg:opacity-0 lg:m-0 lg:p-0" : ""}
                     `}
                   >
@@ -482,7 +482,7 @@ export default function Sidebar({ user, defaultCollapsed }: SidebarProps) {
             aria-label="Scroll navigation down"
             className={`mb-2 flex w-full items-center justify-center rounded-xl py-1 transition-colors ${
               canScrollDown
-                 ? "cursor-pointer text-slate-800 hover:bg-[var(--surface-soft)] hover:text-slate-950 dark:text-slate-500 dark:hover:bg-slate-900/60 dark:hover:text-slate-300"
+                 ? "cursor-pointer text-slate-800 hover:bg-(--surface-soft) hover:text-slate-950 dark:text-slate-500 dark:hover:bg-slate-900/60 dark:hover:text-slate-300"
                 : "cursor-default text-slate-300 dark:text-slate-700"
             }`}
           >
@@ -501,7 +501,7 @@ export default function Sidebar({ user, defaultCollapsed }: SidebarProps) {
                 <Link prefetch={false}
                   href={profileHref}
                   className={`group flex items-center overflow-hidden rounded-2xl transition-all duration-300 ease-in-out
-                    w-full border border-slate-200/70 bg-[var(--input-bg)] px-4 py-3 gap-3 hover:border-blue-200 hover:bg-blue-50/70 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-blue-500/20 dark:hover:bg-slate-800
+                    w-full border border-slate-200/70 bg-(--input-bg) px-4 py-3 gap-3 hover:border-blue-200 hover:bg-blue-50/70 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-blue-500/20 dark:hover:bg-slate-800
                     ${desktopCollapsed ? "lg:w-12 lg:h-12 lg:mx-auto lg:justify-center lg:p-0 lg:border-transparent lg:bg-transparent lg:gap-0" : ""}
                   `}
                   onClick={() => { if (!isDesktop) setMobileOpen(false); }}
@@ -517,7 +517,7 @@ export default function Sidebar({ user, defaultCollapsed }: SidebarProps) {
                   
                   <span
                     className={`flex flex-col whitespace-nowrap transition-all duration-300 ease-in-out
-                      max-w-[160px] opacity-100
+                      max-w-40 opacity-100
                       ${desktopCollapsed ? "lg:w-0 lg:max-w-0 lg:opacity-0 lg:m-0 lg:p-0" : ""}
                     `}
                   >
@@ -558,7 +558,7 @@ export default function Sidebar({ user, defaultCollapsed }: SidebarProps) {
                 href={`/login?callbackUrl=${encodeURIComponent(isOnLoginPage ? "/" : currentUrl)}`}
                 className={`sb-button-primary relative flex items-center justify-center overflow-hidden transition-all duration-300 ease-in-out dark:bg-black dark:hover:bg-black
                   w-full rounded-2xl px-4 py-3
-                  ${desktopCollapsed ? "lg:h-12 lg:w-12 lg:rounded-2xl lg:p-0 lg:mx-auto lg:justify-center lg:bg-[var(--surface-strong)] lg:border lg:border-[var(--card-border)] lg:text-slate-950 lg:dark:border-slate-800 lg:dark:bg-slate-900 lg:dark:text-slate-300" : ""}
+                  ${desktopCollapsed ? "lg:h-12 lg:w-12 lg:rounded-2xl lg:p-0 lg:mx-auto lg:justify-center lg:bg-(--surface-strong) lg:border lg:border-(--card-border) lg:text-slate-950 lg:dark:border-slate-800 lg:dark:bg-slate-900 lg:dark:text-slate-300" : ""}
                 `}
                 onClick={() => { if (!isDesktop) setMobileOpen(false); }}
               >

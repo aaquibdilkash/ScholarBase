@@ -17,6 +17,7 @@ import {
 import { JOURNAL_FILTER_SPEC } from "@/lib/list-filters/journal";
 import type { FilterValues } from "@/lib/list-filters/types";
 import { compileAllDatabaseQueries } from "@/lib/synth/boolean";
+import { isComposing } from "@/lib/keyboard";
 import { FRAMEWORK_ROLES } from "@/lib/synth/constants";
 import {
   appendJournalFiltersToSearchParams,
@@ -452,13 +453,13 @@ export function FreeToolsSuite() {
                       }))
                     }
                     onKeyDown={(e) => {
-                      if (e.key === "Enter") {
+                      if (e.key === "Enter" && !isComposing(e)) {
                         e.preventDefault();
                         addTermToBlock(block.id);
                       }
                     }}
                     placeholder="Add synonym & press Enter..."
-                    className="sb-input !py-1.5 !text-xs"
+                    className="sb-input py-1.5! text-xs!"
                   />
                   <button
                     type="button"
@@ -495,7 +496,7 @@ export function FreeToolsSuite() {
                     {copiedDb === db ? "Copied" : "Copy"}
                   </button>
                 </div>
-                <code className="block break-words text-[11px] text-slate-700 dark:text-slate-300">
+                <code className="block wrap-break-word text-[11px] text-slate-700 dark:text-slate-300">
                   {compiledQueries[db] || "Add terms above to compile syntax."}
                 </code>
               </div>

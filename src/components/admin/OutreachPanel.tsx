@@ -316,17 +316,17 @@ export function OutreachPanel() {
       key: "email",
       header: "Email",
       render: (item: OutreachRow) => (
-        <div className="text-slate-900 dark:text-slate-100 truncate max-w-[200px]">
+        <div className="text-slate-900 dark:text-slate-100 truncate max-w-50">
           {item.email}
         </div>
       ),
-      cellClassName: "max-w-[200px]",
+      cellClassName: "max-w-50",
     },
     {
       key: "institution",
       header: "Institution",
       render: (item: OutreachRow) => (
-        <div className="text-slate-500 dark:text-slate-400 truncate max-w-[150px]">
+        <div className="text-slate-500 dark:text-slate-400 truncate max-w-37.5">
           {item.institution ?? "—"}
         </div>
       ),
@@ -378,7 +378,7 @@ export function OutreachPanel() {
   return (
     <div className="space-y-6">
       {/* Tab switch: Contacts vs Compose */}
-      <div className="rounded-lg border border-slate-200 bg-slate-50 p-0.5 dark:border-slate-700 dark:bg-slate-800/50 sm:max-w-[360px]">
+      <div className="rounded-lg border border-slate-200 bg-slate-50 p-0.5 dark:border-slate-700 dark:bg-slate-800/50 sm:max-w-90">
         <div className="flex">
           <Button
             type="button"
