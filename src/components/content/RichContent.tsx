@@ -28,7 +28,65 @@ type RichContentProps = {
 };
 
 const htmlLikePattern =
-  /<(p|h[1-6]|ul|ol|li|blockquote|pre|code|sup|sub|strong|em|a|img|span|div|br|hr)(\s|>|\/)/i;
+  /<(p|h[1-6]|ul|ol|li|blockquote|pre|code|sup|sub|strong|em|a|img|span|div|br|hr|table|thead|tbody|tr|th|td)(\s|>|\/)/i;
+
+type MarkdownSegment =
+  | { kind: "markdown"; content: string }
+  | { kind: "table"; headers: string[]; rows: string[][] };
+
+function parsePipeRow(line: string): string[] {
+  return line
+    .trim()
+    .replace(/^\|/, "")
+    .replace(/\|$/, "")
+    .split("|")
+    .map((cell) => cell.trim());
+}
+
+function isDividerRow(line: string): boolean {
+  const cells = parsePipeRow(line);
+  return cells.length > 0 && cells.every((c) => /^:?-{3,}:?$/.test(c));
+}
+
+function splitMarkdownTables(input: string): MarkdownSegment[] {
+  const lines = input.split("\n");
+  const segments: MarkdownSegment[] = [];
+  let buffer: string[] = [];
+
+  const flushMarkdown = () => {
+    if (buffer.length > 0) {
+      segments.push({ kind: "markdown", content: buffer.join("\n") });
+      buffer = [];
+    }
+  };
+
+  let i = 0;
+  while (i < lines.length) {
+    const line = lines[i];
+    const next = lines[i + 1];
+    if (
+      line.includes("|") &&
+      next !== undefined &&
+      next.includes("|") &&
+      isDividerRow(next)
+    ) {
+      flushMarkdown();
+      const headers = parsePipeRow(line);
+      const rows: string[][] = [];
+      i += 2;
+      while (i < lines.length && lines[i].trim().startsWith("|") && lines[i].includes("|")) {
+        rows.push(parsePipeRow(lines[i]));
+        i += 1;
+      }
+      segments.push({ kind: "table", headers, rows });
+      continue;
+    }
+    buffer.push(line);
+    i += 1;
+  }
+  flushMarkdown();
+  return segments;
+}
 
 export function RichContent({
   content,
@@ -67,6 +125,11 @@ export function RichContent({
     () =>
       !isHtml ? linkifyMentionsInMarkdown(content ?? "", mentions) : "",
     [isHtml, content, mentions],
+  );
+
+  const segments = useMemo(
+    () => (!isHtml ? splitMarkdownTables(renderedMarkdown) : []),
+    [isHtml, renderedMarkdown],
   );
 
   // Every inline image in the body, in document order — the lightbox pages
@@ -139,7 +202,30 @@ export function RichContent({
 
   return (
     <div className={baseClass}>
-      <ReactMarkdown>{renderedMarkdown}</ReactMarkdown>
+      {segments.map((seg, idx) =>
+        seg.kind === "table" ? (
+          <table key={`tbl-${idx}`}>
+            <thead>
+              <tr>
+                {seg.headers.map((h, hIdx) => (
+                  <th key={hIdx}>{h}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {seg.rows.map((row, rIdx) => (
+                <tr key={rIdx}>
+                  {seg.headers.map((_, cIdx) => (
+                    <td key={cIdx}>{row[cIdx] ?? ""}</td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ) : (
+          <ReactMarkdown key={`md-${idx}`}>{seg.content}</ReactMarkdown>
+        ),
+      )}
     </div>
   );
 }

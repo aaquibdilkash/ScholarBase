@@ -13,10 +13,12 @@ import {
   Sparkles,
   Trash2,
   Users,
+  X,
 } from "lucide-react";
 import {
   createReviewProjectAction,
   deleteReviewProjectAction,
+  importPapersToProjectAction,
 } from "@/app/actions/synth";
 import { useAuthModal } from "@/components/interactions/AuthModal";
 import { ConfirmationModal } from "@/components/ui/ConfirmationModal";
@@ -30,7 +32,8 @@ import {
   MAX_SYNTH_PROJECT_TITLE,
   MAX_SYNTH_RESEARCH_QUESTION,
 } from "@/lib/synth/constants";
-import type { SynthFramework } from "@/lib/synth/types";
+import { toImportCandidatePayload } from "@/lib/synth/paper-seo";
+import type { PaperCandidate, SynthFramework } from "@/lib/synth/types";
 
 export interface DashboardProjectCard {
   id: string;
@@ -51,10 +54,12 @@ export function SynthDashboard({
   projects,
   dailyUsage,
   dailyLimit,
+  initialJournal = null,
 }: {
   projects: DashboardProjectCard[];
   dailyUsage: number;
   dailyLimit: number;
+  initialJournal?: { id: string; title: string } | null;
 }) {
   const router = useRouter();
   const { toast } = useToast();
@@ -62,7 +67,14 @@ export function SynthDashboard({
   const { openAuthModal } = useAuthModal();
   const [showCreate, setShowCreate] = useState(projects.length === 0);
   const [creating, setCreating] = useState(false);
-  const [title, setTitle] = useState("");
+  const [title, setTitle] = useState(
+    initialJournal
+      ? `Literature Review — ${initialJournal.title}`.slice(
+          0,
+          MAX_SYNTH_PROJECT_TITLE,
+        )
+      : "",
+  );
   const [researchQuestion, setResearchQuestion] = useState("");
   const [framework, setFramework] = useState<SynthFramework>("PICO");
   const [presetKey, setPresetKey] = useState("empirical_quant");
@@ -77,9 +89,20 @@ export function SynthDashboard({
     null,
   );
   const [deleting, setDeleting] = useState(false);
+  const [queuedCandidate, setQueuedCandidate] = useState<PaperCandidate | null>(null);
 
   useEffect(() => {
-    const onOpenCreate = () => {
+    const onOpenCreate = (event: Event) => {
+      const candidate = (event as CustomEvent<{ candidate?: PaperCandidate }>)
+        .detail?.candidate;
+      if (candidate) {
+        setQueuedCandidate(candidate);
+        setTitle((prev) =>
+          prev.trim()
+            ? prev
+            : `Review: ${candidate.title}`.slice(0, MAX_SYNTH_PROJECT_TITLE),
+        );
+      }
       setShowCreate(true);
       setTimeout(() => {
         document.getElementById("synth-project-title")?.focus();
@@ -122,7 +145,29 @@ export function SynthDashboard({
         toast(res.error, "error");
         return;
       }
-      toast("Review project created.", "success");
+
+      if (queuedCandidate) {
+        const importRes = await importPapersToProjectAction({
+          projectId: res.data.id,
+          sourceDatabase: "OPENALEX",
+          addedVia: "SEARCH",
+          queryString: queuedCandidate.journalName
+            ? `Journal: ${queuedCandidate.journalName}`
+            : queuedCandidate.title,
+          totalHits: 1,
+          candidates: [toImportCandidatePayload(queuedCandidate)],
+        });
+        toast(
+          importRes.success
+            ? "Review project created with your selected paper queued."
+            : "Review project created.",
+          "success",
+        );
+        setQueuedCandidate(null);
+      } else {
+        toast("Review project created.", "success");
+      }
+
       router.push(`/synth/${res.data.id}`);
     } finally {
       setCreating(false);
@@ -234,6 +279,23 @@ export function SynthDashboard({
               Close
             </button>
           </div>
+
+          {queuedCandidate && (
+            <div className="flex items-center justify-between gap-2 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2.5 text-xs">
+              <span className="font-medium text-emerald-800 dark:text-emerald-200">
+                Paper queued for automatic import:{" "}
+                <strong className="font-bold">{queuedCandidate.title}</strong>
+              </span>
+              <button
+                type="button"
+                onClick={() => setQueuedCandidate(null)}
+                aria-label="Remove queued paper"
+                className="shrink-0 rounded-md p-1 text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-300"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          )}
 
           <div className="grid gap-4 md:grid-cols-2">
             <TextField

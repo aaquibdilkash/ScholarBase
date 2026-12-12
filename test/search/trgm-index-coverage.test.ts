@@ -95,6 +95,13 @@ const MIGRATION = (
       "prisma/migrations/20261210160000_exams_module_and_post_types/migration.sql",
     ),
     "utf8",
+  ) +
+  readFileSync(
+    join(
+      process.cwd(),
+      "prisma/migrations/20261212183000_learning_zone_exam_prep/migration.sql",
+    ),
+    "utf8",
   )
 )
   // Results became ExamsAndResults, and then Exam. Normalise the legacy

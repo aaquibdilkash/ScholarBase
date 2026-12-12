@@ -108,10 +108,16 @@ export default async function HomePage() {
       icon: <GraduationCap className="h-8 w-8" />,
     },
     {
-      title: "Learn",
-      description: "Access educational resources and courses.",
+      title: "Courses",
+      description: "Access educational courses and research study material.",
+      href: "/courses",
+      icon: <BookMarked className="h-8 w-8" />,
+    },
+    {
+      title: "Learning Zone",
+      description: "UGC-NET, SET & BET question bank, CBT mocks, and leaderboards.",
       href: "/learn",
-      icon: <BookMarked className="h-8 w-8" />, // Reusing BookMarked for learn
+      icon: <BookMarked className="h-8 w-8" />,
     },
     {
       title: "Academic Positions",

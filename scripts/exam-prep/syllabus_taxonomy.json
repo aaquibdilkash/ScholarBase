@@ -1,0 +1,431 @@
+{
+  "subjects": [
+    {
+      "examType": "UGC_NET",
+      "paperKind": "PAPER_1",
+      "code": "00",
+      "name": "General Paper on Teaching & Research Aptitude",
+      "slug": "ugc-net-paper-1",
+      "units": [
+        {
+          "unitNumber": 1,
+          "code": "UNIT_1",
+          "title": "Teaching Aptitude",
+          "slug": "unit-1-teaching-aptitude",
+          "topics": [
+            "Teaching Concept, Objectives & Levels (Memory, Understanding, Reflective)",
+            "Characteristics of Adolescent and Adult Learners & Individual Differences",
+            "Factors Affecting Teaching",
+            "Methods of Teaching (Teacher-centred vs Learner-centred, SWAYAM, Swayamprabha, MOOCs)",
+            "Teaching Support System (Traditional, Modern, ICT-based)",
+            "Evaluation Systems, CBCS, Computer Based Testing & Innovations"
+          ]
+        },
+        {
+          "unitNumber": 2,
+          "code": "UNIT_2",
+          "title": "Research Aptitude",
+          "slug": "unit-2-research-aptitude",
+          "topics": [
+            "Meaning, Types, Characteristics, Positivism & Post-positivism",
+            "Methods of Research (Experimental, Descriptive, Historical, Qualitative, Quantitative)",
+            "Steps of Research",
+            "Thesis and Article Writing (Format and Referencing Styles)",
+            "Application of ICT in Research",
+            "Research Ethics"
+          ]
+        },
+        {
+          "unitNumber": 3,
+          "code": "UNIT_3",
+          "title": "Comprehension",
+          "slug": "unit-3-comprehension",
+          "topics": [
+            "Reading Comprehension Passage"
+          ]
+        },
+        {
+          "unitNumber": 4,
+          "code": "UNIT_4",
+          "title": "Communication",
+          "slug": "unit-4-communication",
+          "topics": [
+            "Communication Meaning, Types and Characteristics",
+            "Effective Communication (Verbal, Non-verbal, Inter-cultural, Group, Classroom)",
+            "Barriers to Effective Communication",
+            "Mass-Media and Society"
+          ]
+        },
+        {
+          "unitNumber": 5,
+          "code": "UNIT_5",
+          "title": "Mathematical Reasoning and Aptitude",
+          "slug": "unit-5-mathematical-reasoning",
+          "topics": [
+            "Types of Reasoning",
+            "Number Series, Letter Series, Codes and Relationships",
+            "Mathematical Aptitude (Fraction, Time & Distance, Ratio, Proportion, Percentage, Profit & Loss, Interest & Discounting, Averages)"
+          ]
+        },
+        {
+          "unitNumber": 6,
+          "code": "UNIT_6",
+          "title": "Logical Reasoning",
+          "slug": "unit-6-logical-reasoning",
+          "topics": [
+            "Structure of Arguments, Categorical Propositions, Mood & Figure, Formal & Informal Fallacies, Classical Square of Opposition",
+            "Deductive and Inductive Reasoning & Analogies",
+            "Venn Diagram",
+            "Indian Logic & Pramanas (Pratyaksha, Anumana, Upamana, Shabda, Arthapatti, Anupalabdhi)",
+            "Structure and Kinds of Anumana, Vyapti & Hetvabhasas"
+          ]
+        },
+        {
+          "unitNumber": 7,
+          "code": "UNIT_7",
+          "title": "Data Interpretation",
+          "slug": "unit-7-data-interpretation",
+          "topics": [
+            "Sources, Acquisition and Classification of Data",
+            "Quantitative and Qualitative Data",
+            "Graphical Representation (Bar-chart, Histograms, Pie-chart, Table-chart, Line-chart)",
+            "Data Interpretation",
+            "Data and Governance"
+          ]
+        },
+        {
+          "unitNumber": 8,
+          "code": "UNIT_8",
+          "title": "Information and Communication Technology (ICT)",
+          "slug": "unit-8-ict",
+          "topics": [
+            "ICT General Abbreviations and Terminology",
+            "Basics of Internet, Intranet, E-mail, Audio and Video-conferencing",
+            "Digital Initiatives in Higher Education",
+            "ICT and Governance"
+          ]
+        },
+        {
+          "unitNumber": 9,
+          "code": "UNIT_9",
+          "title": "People, Development and Environment",
+          "slug": "unit-9-people-development-environment",
+          "topics": [
+            "Development and Environment (MDGs and SDGs)",
+            "Human and Environment Interaction & Anthropogenic Activities",
+            "Environmental Issues (Air, Water, Soil, Noise Pollution, Waste, Climate Change)",
+            "Impacts of Pollutants on Human Health",
+            "Natural and Energy Resources (Solar, Wind, Soil, Hydro, Geothermal, Biomass, Nuclear, Forests)",
+            "Natural Hazards and Disasters & Mitigation Strategies",
+            "Environmental Protection Act 1986, NAPCC, Montreal Protocol, Rio Summit, CBD, Kyoto Protocol, Paris Agreement, ISA"
+          ]
+        },
+        {
+          "unitNumber": 10,
+          "code": "UNIT_10",
+          "title": "Higher Education System",
+          "slug": "unit-10-higher-education-system",
+          "topics": [
+            "Institutions of Higher Learning in Ancient India",
+            "Evolution of Higher Learning and Research in Post-Independence India",
+            "Oriental, Conventional and Non-conventional Learning Programmes",
+            "Professional, Technical and Skill Based Education",
+            "Value Education and Environmental Education",
+            "Policies, Governance, and Administration"
+          ]
+        }
+      ]
+    },
+    {
+      "examType": "UGC_NET",
+      "paperKind": "PAPER_2",
+      "code": "08",
+      "name": "Commerce",
+      "slug": "ugc-net-commerce",
+      "units": [
+        {
+          "unitNumber": 1,
+          "code": "UNIT_1",
+          "title": "Business Environment and International Business",
+          "slug": "unit-1-business-environment-international-business",
+          "topics": [
+            "Business Environment (Economic, Monetary/Fiscal Policies, Political, Legal: Consumer Protection Act, FEMA, Socio-cultural, CSR)",
+            "International Business Scope, Globalization & Modes of Entry",
+            "Theories of International Trade, Tariffs, Non-tariff Barriers & India's Foreign Trade Policy",
+            "FDI & FPI, Trends and India's FDI Policy",
+            "Balance of Payments (BOP)",
+            "Regional Economic Integration (EU, ASEAN, SAARC, NAFTA)",
+            "International Institutions (IMF, World Bank, UNCTAD, WTO, GATS, TRIPS, TRIMS)"
+          ]
+        },
+        {
+          "unitNumber": 2,
+          "code": "UNIT_2",
+          "title": "Accounting and Auditing",
+          "slug": "unit-2-accounting-and-auditing",
+          "topics": [
+            "Basic Accounting Principles, Concepts and Postulates",
+            "Partnership Accounts (Admission, Retirement, Death, Dissolution, Insolvency)",
+            "Corporate Accounting (Shares, Forfeiture, Reissue, Liquidation, Acquisition, Merger, Amalgamation, Reconstruction)",
+            "Holding Company Accounts",
+            "Cost and Management Accounting (Marginal Costing, BEP, Standard Costing, Budgetary Control, Process, ABC, Life Cycle, Target, Kaizen, JIT)",
+            "Financial Statement Analysis (Ratio, Funds Flow, Cash Flow)",
+            "Human Resource Accounting, Inflation Accounting, Environmental Accounting, Ind AS & IFRS",
+            "Auditing (Vouching, Verification, Valuation, Cost Audit, Management/Energy/Environment/Systems/Safety Audit)"
+          ]
+        },
+        {
+          "unitNumber": 3,
+          "code": "UNIT_3",
+          "title": "Business Economics",
+          "slug": "unit-3-business-economics",
+          "topics": [
+            "Meaning, Scope & Objectives of Business Firms",
+            "Demand Analysis, Elasticity, AR & MR Relationship",
+            "Consumer Behavior (Utility Analysis, Indifference Curve Analysis)",
+            "Law of Variable Proportions & Returns to Scale",
+            "Theory of Cost (Short-run and Long-run Cost Curves)",
+            "Price Determination (Perfect Competition, Monopolistic Competition, Oligopoly, Monopoly, Price Discrimination)",
+            "Pricing Strategies (Skimming, Penetration, Peak Load Pricing)"
+          ]
+        },
+        {
+          "unitNumber": 4,
+          "code": "UNIT_4",
+          "title": "Business Finance",
+          "slug": "unit-4-business-finance",
+          "topics": [
+            "Scope, Sources of Finance & Lease Financing",
+            "Cost of Capital & Time Value of Money",
+            "Capital Structure",
+            "Capital Budgeting Decisions",
+            "Working Capital Management & Dividend Decisions",
+            "Risk and Return Analysis & Asset Securitization",
+            "International Monetary System, Foreign Exchange Market, Hedging, Euro Currency, GDRs, ADRs, Arbitrage & Multinational Capital Budgeting"
+          ]
+        },
+        {
+          "unitNumber": 5,
+          "code": "UNIT_5",
+          "title": "Business Statistics and Research Methods",
+          "slug": "unit-5-business-statistics-research-methods",
+          "topics": [
+            "Measures of Central Tendency, Dispersion and Skewness",
+            "Correlation and Regression of Two Variables",
+            "Probability & Bayes' Theorem",
+            "Probability Distributions (Binomial, Poisson, Normal)",
+            "Research Concept, Types, Research Designs & Data Collection",
+            "Sampling, Estimation, CLT & Standard Error",
+            "Hypothesis Testing (z, t, ANOVA, Chi-square, Mann-Whitney U, Kruskal-Wallis H, Rank Correlation) & Report Writing"
+          ]
+        },
+        {
+          "unitNumber": 6,
+          "code": "UNIT_6",
+          "title": "Business Management and Human Resource Management",
+          "slug": "unit-6-business-management-and-hrm",
+          "topics": [
+            "Principles and Functions of Management",
+            "Organization Structure, Span of Control, Delegation & Decentralization",
+            "Motivation and Leadership Theories",
+            "Corporate Governance and Business Ethics",
+            "HRM Concept, HRP, Recruitment, Selection, Training, Development, Succession Planning",
+            "Compensation Management, Performance Appraisal & 360-degree Appraisal",
+            "Collective Bargaining & Workers' Participation",
+            "OB (Personality, Perception, Attitudes, Group Dynamics, Power, Conflict, Stress, OD & Change)"
+          ]
+        },
+        {
+          "unitNumber": 7,
+          "code": "UNIT_7",
+          "title": "Banking and Financial Institutions",
+          "slug": "unit-7-banking-and-financial-institutions",
+          "topics": [
+            "Indian Financial System & Types of Banks (Commercial, RRBs, Foreign, Cooperative)",
+            "Reserve Bank of India (Functions & Monetary Policy)",
+            "Banking Sector Reforms (Basel Norms, Risk & NPA Management)",
+            "Financial Markets (Money Market, Capital Market, G-Secs)",
+            "Financial Institutions (DFIs, NBFCs, Mutual Funds, Pension Funds) & Financial Regulators",
+            "Financial Inclusion & Digitisation of Banking",
+            "Insurance (Life, Non-life, Risk, Re-insurance, IRDAI)"
+          ]
+        },
+        {
+          "unitNumber": 8,
+          "code": "UNIT_8",
+          "title": "Marketing Management",
+          "slug": "unit-8-marketing-management",
+          "topics": [
+            "Marketing Concept, Approaches, Mix, STP (Segmentation, Targeting, Positioning)",
+            "Product Decisions (Product Line/Mix, PLC, New Product Development)",
+            "Pricing Decisions, Policies and Strategies",
+            "Promotion Decisions (Advertising, Personal Selling, Publicity, Sales Promotion)",
+            "Distribution Channels & Channel Management",
+            "Consumer Behaviour, Service Marketing & Logistics Management",
+            "Trends in Marketing (Social, Online, Green, Direct, Rural, CRM)"
+          ]
+        },
+        {
+          "unitNumber": 9,
+          "code": "UNIT_9",
+          "title": "Legal Aspects of Business",
+          "slug": "unit-9-legal-aspects-of-business",
+          "topics": [
+            "Indian Contract Act, 1872 & Special Contracts (Indemnity, Guarantee, Bailment, Pledge, Agency)",
+            "Sale of Goods Act, 1930 (Caveat Emptor, Unpaid Seller)",
+            "Negotiable Instruments Act, 1881",
+            "The Companies Act, 2013 & Limited Liability Partnership (LLP)",
+            "The Competition Act, 2002",
+            "Information Technology Act, 2000 & RTI Act, 2005",
+            "Intellectual Property Rights (Patents, Trademarks, Copyrights)",
+            "Goods and Services Tax (GST)"
+          ]
+        },
+        {
+          "unitNumber": 10,
+          "code": "UNIT_10",
+          "title": "Income-tax and Corporate Tax Planning",
+          "slug": "unit-10-income-tax-corporate-tax-planning",
+          "topics": [
+            "Income-tax Basics, Residential Status, Exempted Incomes, Agricultural Income",
+            "Computation of Taxable Income under Various Heads, Deductions & Clubbing of Incomes",
+            "International Taxation (Double Taxation Avoidance & Transfer Pricing)",
+            "Corporate Tax Planning (Avoidance vs Evasion, Make/Buy, Own/Lease, Retain/Replace, Shut Down)",
+            "TDS, TCS, Advance Tax & E-filing"
+          ]
+        }
+      ]
+    },
+    {
+      "examType": "UGC_NET",
+      "paperKind": "PAPER_2",
+      "code": "17",
+      "name": "Management",
+      "slug": "ugc-net-management",
+      "units": [
+        {
+          "unitNumber": 1,
+          "code": "UNIT_1",
+          "title": "Management, Managerial Economics & Business Ethics",
+          "slug": "unit-1-management-economics-ethics",
+          "topics": [
+            "Management Concept, Process, Theories, Roles, Functions & Decision Making",
+            "Communication & Organisation Structure and Design",
+            "Managerial Economics, Demand Analysis, Utility, Indifference Curve, Elasticity & Market Structures",
+            "National Income & Inflation",
+            "Business Ethics, CSR, Ethical Dilemmas, Corporate Governance & Value Based Organisation"
+          ]
+        },
+        {
+          "unitNumber": 2,
+          "code": "UNIT_2",
+          "title": "Organisational Behaviour & Human Resource Management",
+          "slug": "unit-2-ob-and-hrm",
+          "topics": [
+            "OB Significance & Theories, Individual & Group Behaviour, Leadership, Transactional Analysis",
+            "Organizational Culture, Diversity, Stress Management, Justice & Whistle Blowing",
+            "HRM Concept, HRP, Recruitment, Selection, Induction, Training & Development",
+            "Job Analysis, Job Evaluation and Compensation Management"
+          ]
+        },
+        {
+          "unitNumber": 3,
+          "code": "UNIT_3",
+          "title": "Strategic HRM, OD & Industrial Relations",
+          "slug": "unit-3-strategic-hrm-od-ir",
+          "topics": [
+            "Strategic HRM, Competency Mapping & Balanced Scorecard",
+            "Career Planning, Performance Management & Appraisal",
+            "Organization Development, Change & OD Interventions",
+            "Talent Management, Employee Engagement & Work-Life Balance",
+            "Industrial Relations, Disputes, Labour Welfare, Social Security, Trade Unions, IHRM & Green HRM"
+          ]
+        },
+        {
+          "unitNumber": 4,
+          "code": "UNIT_4",
+          "title": "Accounting & Financial Management",
+          "slug": "unit-4-accounting-financial-management",
+          "topics": [
+            "Accounting Principles, Standards & Financial Statements",
+            "Ratio Analysis, Funds Flow, Cash Flow & DuPont Analysis",
+            "Cost Sheet, Marginal Costing, CVP, Standard Costing & Variance Analysis",
+            "Financial Management, Capital Structure, Cost of Capital, Budgeting, ZBB & Leverages"
+          ]
+        },
+        {
+          "unitNumber": 5,
+          "code": "UNIT_5",
+          "title": "Valuation, Capital Budgeting, M&A & Derivatives",
+          "slug": "unit-5-valuation-capital-budgeting-derivatives",
+          "topics": [
+            "Time Value of Money, Valuation of Bonds and Shares, Risk & Returns",
+            "Capital Budgeting & Risk/Uncertainty Analysis",
+            "Dividend Theories and Determination",
+            "Mergers and Acquisitions, Corporate Restructuring, LBOs & Takeovers",
+            "Portfolio Management (CAPM, APT), Derivatives, Working Capital & International Financial Management"
+          ]
+        },
+        {
+          "unitNumber": 6,
+          "code": "UNIT_6",
+          "title": "Strategic Management & Marketing Foundations",
+          "slug": "unit-6-strategic-management-marketing",
+          "topics": [
+            "Strategic Management, PEST, Porter's Five Forces, RBV, Value Chain, SWOT",
+            "Portfolio Analysis (BCG, GE, Ansoff Matrix), Strategy Implementation & McKinsey 7s",
+            "Marketing Concept, Customer Value, STP",
+            "Product, Pricing, Place & Promotion Decisions (PLC, VMS, IMC)"
+          ]
+        },
+        {
+          "unitNumber": 7,
+          "code": "UNIT_7",
+          "title": "Consumer Behaviour, Brand, Supply Chain & Services Marketing",
+          "slug": "unit-7-consumer-brand-scm-services",
+          "topics": [
+            "Consumer and Industrial Buying Behaviour",
+            "Brand Management & Brand Equity Models",
+            "Logistics, Supply Chain Management, Sales Force & Personal Selling",
+            "Service Marketing, CRM, Retail Marketing, e-Marketing, Green Marketing & International Marketing"
+          ]
+        },
+        {
+          "unitNumber": 8,
+          "code": "UNIT_8",
+          "title": "Statistics, Operations Management & Operations Research",
+          "slug": "unit-8-statistics-operations-or",
+          "topics": [
+            "Central Tendency, Dispersion, Probability Distributions (Binomial, Poisson, Normal, Exponential)",
+            "Data Collection, Sampling, Hypothesis Testing (t, Z, F, Chi-square), Correlation & Regression",
+            "Operations Management, Facility Location/Layout, ERP, Scheduling",
+            "Quality Management, SQC, TQM, Kaizen, Six Sigma, ISO 9000",
+            "Operations Research (Transportation, Queuing, Decision Theory, PERT/CPM)"
+          ]
+        },
+        {
+          "unitNumber": 9,
+          "code": "UNIT_9",
+          "title": "International Business & Information Technology",
+          "slug": "unit-9-international-business-it",
+          "topics": [
+            "International Business, Trade Theories, Balance of Payments, FDI & WTO",
+            "EXIM Policies, IMF & World Bank",
+            "IT in Management (MIS, DSS, AI, Big Data, Data Warehousing, Data Mining, Knowledge Management)"
+          ]
+        },
+        {
+          "unitNumber": 10,
+          "code": "UNIT_10",
+          "title": "Entrepreneurship Development & Small Business",
+          "slug": "unit-10-entrepreneurship-ssi",
+          "topics": [
+            "Entrepreneurship Development, Intrapreneurship, Women & Rural Entrepreneurship",
+            "Innovations, Business Plan & Feasibility Analysis",
+            "Micro & Small Scale Industries (SSI), Sickness & Rehabilitation, Institutional Finance & Micro Finance"
+          ]
+        }
+      ]
+    }
+  ]
+}

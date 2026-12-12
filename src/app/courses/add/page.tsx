@@ -4,18 +4,18 @@ import CreateOrEditPageShell from "@/components/layout/CreateOrEditPageShell";
 import { SEO_CREATE_PAGES, CREATE_PAGE_TEXT } from "@/constants/seo";
 
 export const metadata: Metadata = {
-  title: SEO_CREATE_PAGES.learn.title,
-  description: SEO_CREATE_PAGES.learn.description,
+  title: SEO_CREATE_PAGES.courses.title,
+  description: SEO_CREATE_PAGES.courses.description,
   robots: { index: true, follow: true },
 };
 
 export default function NewCoursePage() {
   return (
     <CreateOrEditPageShell
-      title={CREATE_PAGE_TEXT.learn.title}
-      description={CREATE_PAGE_TEXT.learn.description}
-      backHref="/learn"
-      backLabel="Back to Learning Zone"
+      title={CREATE_PAGE_TEXT.courses.title}
+      description={CREATE_PAGE_TEXT.courses.description}
+      backHref="/courses"
+      backLabel="Back to Courses"
     >
       <CourseForm mode="create" />
     </CreateOrEditPageShell>

@@ -1,0 +1,46 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum DeletedByType {
+  AUTHOR
+  PARENT_COMMENT_AUTHOR
+  POST_AUTHOR
+  ADMIN
+}
+
+enum VoteType {
+  UPVOTE
+  DOWNVOTE
+}
+
+/// Entity kinds covered by the async pgvector outbox. Keep in sync with
+/// `src/lib/semantic/text.ts` and the EmbeddingJob trigger migration.
+enum EmbeddingEntityType {
+  SCHOLAR
+  SOCIAL_POST
+  PUBLICATION
+  ARTICLE
+  HELP_POST
+  CONTRIBUTION
+  RESEARCH_TOOL
+  RESEARCH_GRANT
+  COURSE
+  JOURNAL
+  EXAM
+  RESEARCH_SURVEY
+  CALL_FOR_PAPER
+  ADMISSION
+  ACADEMIC_POSITION
+  SUPERVISOR
+}
+
+enum DigestPreference {
+  DAILY
+  WEEKLY
+  NEVER
+}

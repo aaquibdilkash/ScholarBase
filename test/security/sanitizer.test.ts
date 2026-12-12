@@ -116,4 +116,15 @@ describe("sanitizeRichHtml — legitimate content survives", () => {
   it("does not mangle plain prose", () => {
     expect(sanitizeRichHtml("just some text")).toBe("just some text");
   });
+
+  it("keeps structural tables while stripping class and style attributes", () => {
+    const out = sanitizeRichHtml(
+      '<table class="fixed" style="color:red"><thead><tr><th>LIST-I</th></tr></thead><tbody><tr><td>Item A</td></tr></tbody></table>',
+    );
+    expect(out).toContain("<table>");
+    expect(out).toContain("<th>LIST-I</th>");
+    expect(out).toContain("<td>Item A</td>");
+    expect(out).not.toMatch(/class=/i);
+    expect(out).not.toMatch(/style=/i);
+  });
 });

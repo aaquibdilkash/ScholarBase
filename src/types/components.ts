@@ -13,6 +13,7 @@ export type ResearchToolType = NonNullable<SectionData>["researchTools"][number]
 export type RecommendationType = NonNullable<SectionData>["recommendations"][number];
 export type SupervisorType = NonNullable<SectionData>["supervisors"][number];
 export type ExamType = NonNullable<SectionData>["exams"][number];
+export type ExamQuestionType = NonNullable<SectionData>["examQuestions"][number];
 export type ContributionType = NonNullable<SectionData>["contributionPosts"][number];
 export type SurveyType = NonNullable<SectionData>["surveys"][number];
 export type ResearchGrantType = NonNullable<SectionData>["researchGrants"][number];

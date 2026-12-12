@@ -13,8 +13,11 @@ import { ResearchToolCard } from "@/components/research-tools/ResearchToolCard";
 import { HelpPostCard } from "@/components/help/HelpPostCard";
 import { ContributionCard } from "@/components/contributions/ContributionCard";
 import { ExamCard } from "@/components/exams/ExamCard";
+import { ExamQuestionCard, type ExamQuestionCardData } from "@/components/exam-prep/ExamQuestionCard";
+import { CourseCard } from "@/components/courses/CourseCard";
+import { ResearchGrantCard } from "@/components/grants/ResearchGrantCard";
 import { SurveyCard } from "@/components/surveys/SurveyCard";
-import type { SocialPostWithAuthor } from "@/types/cards";
+import type { CourseWithAuthor, ResearchGrantWithAuthor, SocialPostWithAuthor } from "@/types/cards";
 
 export function TrendingList({
   items,
@@ -134,6 +137,30 @@ export function TrendingList({
                 <ExamCard
                   key={item.id}
                   exam={item}
+                  currentUserId={currentUserId}
+                />
+              );
+            case "examQuestion":
+              return (
+                <ExamQuestionCard
+                  key={item.id}
+                  question={item as unknown as ExamQuestionCardData}
+                  currentUserId={currentUserId}
+                />
+              );
+            case "course":
+              return (
+                <CourseCard
+                  key={item.id}
+                  course={item as unknown as CourseWithAuthor}
+                  currentUserId={currentUserId}
+                />
+              );
+            case "grant":
+              return (
+                <ResearchGrantCard
+                  key={item.id}
+                  grant={item as unknown as ResearchGrantWithAuthor}
                   currentUserId={currentUserId}
                 />
               );

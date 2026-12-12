@@ -570,7 +570,10 @@ export default function SurveyForm({
       </div>
 
       {activeTab === "build" ? (
-        <form onSubmit={handleFormSubmit} className="space-y-8">
+        <form
+          onSubmit={handleFormSubmit}
+          className="sb-surface-strong flex flex-col gap-6 p-4 sm:p-6 md:p-10"
+        >
       <CautionNote />
       {/* Survey Details Section */}
       <div className="space-y-5">

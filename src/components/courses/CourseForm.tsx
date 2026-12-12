@@ -120,7 +120,7 @@ export default function CourseForm({
           data,
           mode,
         );
-        router.push(`/learn/${data.id}`);
+        router.push(`/courses/${data.id}`);
       },
     },
   );

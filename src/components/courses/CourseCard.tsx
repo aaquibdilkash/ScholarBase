@@ -52,7 +52,7 @@ export function CourseCard({
 
   return (
     <ListPageCardShell
-      // The list card must surface the same moderation state as /learn/[id].
+      // The list card must surface the same moderation state as /courses/[id].
       isFrozen={course.isFrozen ?? false}
       frozenEntityId={course.id}
       frozenModule="COURSE"
@@ -66,13 +66,13 @@ export function CourseCard({
       currentUserId={currentUserId}
       authorHandle={course.author?.handle || undefined}
       authorAvatarUrl={course.author?.avatarUrl || undefined} authorVerified={!!(course.author?.institutionVerifiedAt)}
-      detailPageHref={`/learn/${course.id}`}
+      detailPageHref={`/courses/${course.id}`}
       shareTitle={shareTitle}
       shareText={shareText}
       managementControls={
         isOwner && (
           <OwnerActionsDropdown
-            editHref={`/learn/${course.id}/edit`}
+            editHref={`/courses/${course.id}/edit`}
             onDelete={async () => {
               try {
                 const response = await deleteCourse(course.id);
@@ -121,7 +121,7 @@ export function CourseCard({
           initialIsBookmarked={Array.isArray(course.bookmarks) && course.bookmarks.length > 0}
         />
       }
-      footerCommentsHref={`/learn/${course.id}`}
+      footerCommentsHref={`/courses/${course.id}`}
       footerCommentsCount={course.totalComments}
       footerReportMenu={
         <ReportMenu
@@ -144,7 +144,7 @@ export function CourseCard({
         </SafeExternalLink>
       }
     >
-      <Link href={`/learn/${course.id}`} prefetch={false} className="block group">
+      <Link href={`/courses/${course.id}`} prefetch={false} className="block group">
         <h2 className="mb-2 wrap-anywhere text-lg font-semibold leading-tight text-slate-950 dark:text-slate-50">
           {course.title}
         </h2>

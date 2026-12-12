@@ -1,0 +1,277 @@
+enum PublicationType {
+  RESEARCH_PAPER
+  CONFERENCE_PROCEEDING
+  PREPRINT
+  BOOK
+  BOOK_CHAPTER
+  THESIS
+  TECHNICAL_REPORT
+  OTHER
+}
+
+model Article {
+  id              String    @id @default(cuid())
+  title           String
+  slug            String    @unique
+  excerpt         String?
+  content         String
+  imageUrl        String?
+  published       Boolean   @default(false)
+  isFrozen        Boolean   @default(false)
+  hasActiveAppeal Boolean   @default(false)
+  authorId        String
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  editedAt        DateTime?
+
+  // ZERO-COMPUTE FIELDS
+  totalVotes     Int                         @default(0)
+  totalBookmarks Int                         @default(0)
+  totalComments  Int                         @default(0)
+  trendingScore  Float                       @default(0)
+  isDeleted      Boolean                     @default(false)
+  deletedByType  DeletedByType?
+  deletedById    String?
+  reportCount    Int                         @default(0)
+  /// pgvector MiniLM embedding (384d), written only by the background
+  /// embedding worker. Unsupported in Prisma Client; see
+  /// docs/semantic-embeddings.md.
+  embedding      Unsupported("vector(384)")?
+
+  author    User              @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  comments  ArticleComment[]
+  votes     ArticleVote[]
+  bookmarks ArticleBookmark[]
+
+  @@index([createdAt(sort: Desc)])
+  @@index([authorId, createdAt(sort: Desc)])
+  @@index([trendingScore(sort: Desc)])
+}
+
+model SocialPost {
+  id              String                      @id @default(cuid())
+  content         String
+  /// pgvector MiniLM embedding (384d), written only by the background
+  /// embedding worker. Unsupported in Prisma Client; see
+  /// docs/semantic-embeddings.md.
+  embedding       Unsupported("vector(384)")?
+  imageUrl        String?
+  imageUrls       String[]
+  authorId        String
+  createdAt       DateTime                    @default(now())
+  updatedAt       DateTime                    @updatedAt
+  editedAt        DateTime?
+  isFrozen        Boolean                     @default(false)
+  hasActiveAppeal Boolean                     @default(false)
+
+  // ZERO-COMPUTE FIELDS
+  totalVotes     Int            @default(0)
+  totalBookmarks Int            @default(0)
+  totalComments  Int            @default(0)
+  trendingScore  Float          @default(0)
+  isDeleted      Boolean        @default(false)
+  deletedByType  DeletedByType?
+  deletedById    String?
+  reportCount    Int            @default(0)
+
+  mentions Json?
+
+  comments  SocialComment[]
+  votes     SocialVote[]
+  bookmarks SocialPostBookmark[]
+  author    User                 @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@index([createdAt(sort: Desc)])
+  @@index([authorId, createdAt(sort: Desc)])
+  @@index([trendingScore(sort: Desc)])
+}
+
+model ArticleComment {
+  id        String    @id @default(cuid())
+  content   String
+  articleId String
+  parentId  String?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  editedAt  DateTime?
+
+  // TOMBSTONING & COUNTERS
+  authorId        String
+  totalVotes      Int            @default(0)
+  totalReplies    Int            @default(0)
+  reportCount     Int            @default(0)
+  isDeleted       Boolean        @default(false)
+  deletedByType   DeletedByType?
+  deletedById     String?
+  isFrozen        Boolean        @default(false)
+  hasActiveAppeal Boolean        @default(false)
+
+  article  Article              @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  author   User                 @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  parent   ArticleComment?      @relation("ArticleReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies  ArticleComment[]     @relation("ArticleReplies")
+  votes    ArticleCommentVote[]
+  mentions Json?
+
+  @@index([articleId, createdAt(sort: Desc)])
+}
+
+model ArticleVote {
+  id        String   @id @default(cuid())
+  articleId String
+  userId    String
+  voteType  VoteType
+  createdAt DateTime @default(now())
+  article   Article  @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([articleId, userId])
+}
+
+model SocialComment {
+  id           String    @id @default(cuid())
+  content      String
+  socialPostId String
+  parentId     String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  editedAt     DateTime?
+
+  // TOMBSTONING & COUNTERS
+  authorId        String
+  totalVotes      Int            @default(0)
+  totalReplies    Int            @default(0)
+  reportCount     Int            @default(0)
+  isDeleted       Boolean        @default(false)
+  deletedByType   DeletedByType?
+  deletedById     String?
+  isFrozen        Boolean        @default(false)
+  hasActiveAppeal Boolean        @default(false)
+
+  author     User                @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  parent     SocialComment?      @relation("SocialReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies    SocialComment[]     @relation("SocialReplies")
+  socialPost SocialPost          @relation(fields: [socialPostId], references: [id], onDelete: Cascade)
+  votes      SocialCommentVote[]
+  mentions   Json?
+
+  @@index([socialPostId, createdAt(sort: Desc)])
+}
+
+model ArticleCommentVote {
+  id        String         @id @default(cuid())
+  commentId String
+  userId    String
+  voteType  VoteType
+  createdAt DateTime       @default(now())
+  comment   ArticleComment @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([commentId, userId])
+}
+
+model SocialCommentVote {
+  id        String        @id @default(cuid())
+  commentId String
+  userId    String
+  voteType  VoteType
+  createdAt DateTime      @default(now())
+  comment   SocialComment @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([commentId, userId])
+}
+
+model SocialVote {
+  id           String     @id @default(cuid())
+  socialPostId String
+  userId       String
+  voteType     VoteType
+  createdAt    DateTime   @default(now())
+  socialPost   SocialPost @relation(fields: [socialPostId], references: [id], onDelete: Cascade)
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([socialPostId, userId])
+}
+
+model ArticleBookmark {
+  id        String   @id @default(cuid())
+  articleId String
+  userId    String
+  createdAt DateTime @default(now())
+
+  article Article @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([articleId, userId])
+  @@index([userId, createdAt(sort: Desc)])
+}
+
+model SocialPostBookmark {
+  id           String   @id @default(cuid())
+  socialPostId String
+  userId       String
+  createdAt    DateTime @default(now())
+
+  socialPost SocialPost @relation(fields: [socialPostId], references: [id], onDelete: Cascade)
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([socialPostId, userId])
+  @@index([userId, createdAt(sort: Desc)])
+}
+
+model Publication {
+  id                  String                      @id @default(cuid())
+  title               String
+  authors             String
+  publicationType     PublicationType
+  journalOrConference String?
+  publisher           String?
+  year                Int?
+  volume              String?
+  issue               String?
+  pages               String?
+  doi                 String?
+  isbn                String?
+  url                 String?
+  keywords            String?
+  domain              String?
+  abstract            String?
+  /// pgvector MiniLM embedding (384d), written only by the background
+  /// embedding worker. Unsupported in Prisma Client; see
+  /// docs/semantic-embeddings.md.
+  embedding           Unsupported("vector(384)")?
+  authorId            String
+  createdAt           DateTime                    @default(now())
+  updatedAt           DateTime                    @updatedAt
+  editedAt            DateTime?
+
+  // Soft delete only — publications are personal showcase entries, so they
+  // carry no social counters, trending score, or moderation freeze state.
+  isDeleted      Boolean        @default(false)
+  deletedByType  DeletedByType?
+  deletedById    String?
+
+  author             User                  @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  journalId          String?
+  journal            Journal?              @relation(fields: [journalId], references: [id], onDelete: SetNull)
+  publicationAuthors PublicationAuthor[]
+
+  @@index([createdAt(sort: Desc)])
+  @@index([authorId, createdAt(sort: Desc)])
+  @@index([authorId, year(sort: Desc), createdAt(sort: Desc)])
+  @@index([journalId])
+}
+
+model PublicationAuthor {
+  id            String      @id @default(cuid())
+  publicationId String
+  userId        String
+  authorOrder   Int
+  createdAt     DateTime    @default(now())
+  publication   Publication @relation(fields: [publicationId], references: [id], onDelete: Cascade)
+  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([publicationId, userId])
+  @@index([userId, authorOrder])
+}

@@ -1,0 +1,299 @@
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { BookOpen, CheckCircle2, ChevronDown, ChevronUp, XCircle } from "lucide-react";
+import type { VoteType } from "@prisma/client";
+import ListPageCardShell from "@/components/cards/ListPageCardShell";
+import OwnerActionsDropdown from "@/components/cards/OwnerActionsDropdown";
+import { ReportMenu } from "@/components/cards/ReportMenu";
+import { VoteButton } from "@/components/interactions/VoteButton";
+import { BookmarkButton } from "@/components/interactions/BookmarkButton";
+import { RichContent } from "@/components/content/RichContent";
+import { useToast } from "@/components/ui/Toast";
+import { deleteExamQuestion } from "@/app/actions/exam-prep";
+import { normalizeQuestionOptions } from "@/lib/exam-prep/validation";
+import { EXAM_TYPE_LABELS } from "@/lib/exam-prep/syllabus";
+
+export interface ExamQuestionCardData {
+  id: string;
+  slug: string;
+  examType: keyof typeof EXAM_TYPE_LABELS;
+  paperKind: string;
+  questionNumber?: number | null;
+  topic?: string | null;
+  stem: string;
+  imageUrl?: string | null;
+  options: unknown;
+  correctOptionIds: string[];
+  answerStatus: "SINGLE" | "MULTIPLE" | "DROPPED";
+  explanation?: string | null;
+  attemptCount: number;
+  correctCount: number;
+  totalVotes: number;
+  totalBookmarks: number;
+  totalComments: number;
+  isFrozen?: boolean;
+  hasActiveAppeal?: boolean;
+  authorId: string;
+  createdAt: Date | string;
+  editedAt?: Date | string | null;
+  author?: {
+    id: string;
+    name: string | null;
+    handle: string | null;
+    avatarUrl: string | null;
+    institutionVerifiedAt?: Date | string | null;
+    followers?: { followerId: string }[];
+  } | null;
+  subject?: { name: string; slug: string; code: string } | null;
+  unit?: { unitNumber: number; title: string; slug: string } | null;
+  paper?: { title: string; slug: string; year: number | null; session: string | null } | null;
+  questionGroup?: { id: string; title: string | null } | null;
+  votes?: { voteType: VoteType }[];
+  bookmarks?: { id: string }[];
+}
+
+export function ExamQuestionCard({
+  question,
+  currentUserId,
+}: {
+  question: ExamQuestionCardData;
+  currentUserId?: string;
+}) {
+  const router = useRouter();
+  const { toast } = useToast();
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [revealed, setRevealed] = useState(false);
+
+  const options = normalizeQuestionOptions(question.options);
+  const isOwner = currentUserId === question.authorId;
+  const isFollowing = (question.author?.followers?.length ?? 0) > 0;
+  const userVote = (question.votes ?? [])[0]?.voteType ?? null;
+  const detailHref = `/learn/questions/${question.slug}`;
+  const solveRate =
+    question.attemptCount > 0
+      ? Math.round((question.correctCount / question.attemptCount) * 100)
+      : null;
+
+  return (
+    <ListPageCardShell
+      isFrozen={question.isFrozen ?? false}
+      frozenEntityId={question.id}
+      frozenModule="EXAM_QUESTION"
+      frozenEntityType="POST"
+      frozenOwnerId={question.author?.id ?? question.authorId}
+      frozenHasActiveAppeal={question.hasActiveAppeal ?? false}
+      authorHref={`/scholars/${question.author?.id ?? question.authorId}`}
+      authorName={question.author?.name || "Scholar"}
+      authorId={question.authorId}
+      isFollowing={isFollowing}
+      currentUserId={currentUserId}
+      authorHandle={question.author?.handle || undefined}
+      authorAvatarUrl={question.author?.avatarUrl || undefined}
+      authorVerified={Boolean(question.author?.institutionVerifiedAt)}
+      detailPageHref={detailHref}
+      shareTitle={`${EXAM_TYPE_LABELS[question.examType]} ${question.subject?.name ?? "Practice Question"}`}
+      shareText={question.stem.slice(0, 140)}
+      createdDate={question.createdAt}
+      editedDate={
+        question.editedAt && question.editedAt > question.createdAt
+          ? question.editedAt
+          : undefined
+      }
+      noBodyLink={true}
+      constrainBody={false}
+      managementControls={
+        isOwner ? (
+          <OwnerActionsDropdown
+            onDelete={async () => {
+              const res = await deleteExamQuestion(question.id);
+              if (!res.success) {
+                toast(res.error || "Failed to delete question.", "error");
+                return { refresh: false };
+              }
+              toast("Question deleted.", "success");
+              router.refresh();
+              return { refresh: true };
+            }}
+            isOwner={true}
+            deleteLabel="Delete"
+          />
+        ) : undefined
+      }
+      footerVoteButton={
+        <VoteButton
+          frozen={question.isFrozen === true}
+          targetId={question.id}
+          module="EXAM_QUESTION"
+          initialTotalVotes={question.totalVotes}
+          initialUserVote={userVote}
+          isOwnContent={isOwner}
+        />
+      }
+      footerBookmarkButton={
+        <BookmarkButton
+          frozen={question.isFrozen === true}
+          targetId={question.id}
+          module="EXAM_QUESTION"
+          initialTotalBookmarks={question.totalBookmarks ?? 0}
+          initialIsBookmarked={
+            Array.isArray(question.bookmarks) && question.bookmarks.length > 0
+          }
+        />
+      }
+      footerCommentsHref={detailHref}
+      footerCommentsCount={question.totalComments}
+      footerReportMenu={
+        <ReportMenu
+          entityId={question.id}
+          entityType="POST"
+          module="EXAM_QUESTION"
+          ownerId={question.author?.id ?? question.authorId}
+          currentUserId={currentUserId ?? null}
+          isFrozen={question.isFrozen ?? false}
+          hasActiveAppeal={question.hasActiveAppeal ?? false}
+        />
+      }
+    >
+      <div className="mb-3 flex flex-wrap items-center gap-1.5 text-xs">
+        <span className="rounded-full bg-slate-900 px-2.5 py-0.5 font-semibold text-white dark:bg-slate-100 dark:text-slate-950">
+          {EXAM_TYPE_LABELS[question.examType]}
+        </span>
+        {question.subject ? (
+          <Link
+            href={`/learn/subjects/${question.subject.slug}`}
+            className="rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 font-medium text-slate-700 hover:border-slate-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+          >
+            {question.subject.name}
+          </Link>
+        ) : null}
+        {question.unit ? (
+          <Link
+            href={`/learn?tab=questions&subject=${question.subject?.slug ?? ""}&unit=${question.unit.slug}`}
+            className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 font-medium text-emerald-800 hover:border-emerald-300 dark:border-emerald-800/60 dark:bg-emerald-950/40 dark:text-emerald-300"
+          >
+            Unit {question.unit.unitNumber}: {question.unit.title}
+          </Link>
+        ) : null}
+        {question.paper ? (
+          <Link
+            href={`/learn/papers/${question.paper.slug}`}
+            className="rounded-full border border-slate-200 px-2.5 py-0.5 text-slate-600 hover:text-slate-900 dark:border-slate-700 dark:text-slate-300"
+          >
+            {question.paper.session ?? question.paper.year ?? question.paper.title}
+            {question.questionNumber ? ` · Q${question.questionNumber}` : ""}
+          </Link>
+        ) : null}
+        {question.questionGroup ? (
+          <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 font-medium text-amber-800 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-300">
+            <BookOpen className="h-3 w-3" />
+            Includes Passage / DI
+          </span>
+        ) : null}
+        {solveRate !== null ? (
+          <span className="ml-auto text-slate-500 dark:text-slate-400">
+            {solveRate}% solved ({question.attemptCount})
+          </span>
+        ) : null}
+      </div>
+
+      <Link href={detailHref} prefetch={false} className="block group">
+        <RichContent
+          content={question.stem}
+          compact={true}
+          className="text-sm font-medium leading-relaxed text-slate-900 group-hover:text-slate-700 dark:text-slate-100 dark:group-hover:text-slate-200"
+        />
+      </Link>
+
+      {options.length > 0 ? (
+        <div className="mt-3 grid gap-2 sm:grid-cols-2">
+          {options.map((opt) => {
+            const isSelected = selectedId === opt.id;
+            const isCorrect = question.correctOptionIds.includes(opt.id);
+            let tone =
+              "border-slate-200 bg-white text-slate-800 hover:border-slate-300 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200";
+            if (revealed) {
+              if (isCorrect) {
+                tone =
+                  "border-emerald-500 bg-emerald-50 text-emerald-950 dark:border-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-100";
+              } else if (isSelected && !isCorrect) {
+                tone =
+                  "border-rose-400 bg-rose-50 text-rose-950 dark:border-rose-600 dark:bg-rose-950/40 dark:text-rose-100";
+              }
+            } else if (isSelected) {
+              tone =
+                "border-slate-900 bg-slate-100 text-slate-950 dark:border-slate-200 dark:bg-slate-800 dark:text-white";
+            }
+
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => {
+                  setSelectedId(opt.id);
+                  setRevealed(true);
+                }}
+                className={`flex items-start gap-2 rounded-xl border px-3 py-2 text-left text-xs transition-colors ${tone}`}
+              >
+                <span className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-current/25 font-semibold">
+                  {opt.label}
+                </span>
+                <span className="min-w-0 flex-1 wrap-anywhere">{opt.text}</span>
+                {revealed && isCorrect ? (
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                ) : null}
+                {revealed && isSelected && !isCorrect ? (
+                  <XCircle className="h-4 w-4 shrink-0 text-rose-600" />
+                ) : null}
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
+
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+        <button
+          type="button"
+          onClick={() => setRevealed((prev) => !prev)}
+          className="inline-flex items-center gap-1 text-xs font-semibold text-slate-700 hover:text-slate-950 dark:text-slate-300 dark:hover:text-white"
+        >
+          {revealed ? (
+            <>
+              Hide Answer & Explanation <ChevronUp className="h-3.5 w-3.5" />
+            </>
+          ) : (
+            <>
+              Reveal Answer & Explanation <ChevronDown className="h-3.5 w-3.5" />
+            </>
+          )}
+        </button>
+        <Link
+          href={detailHref}
+          prefetch={false}
+          className="text-xs font-semibold text-slate-600 underline-offset-4 hover:underline dark:text-slate-300"
+        >
+          Full discussion &amp; solution →
+        </Link>
+      </div>
+
+      {revealed ? (
+        <div className="mt-3 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs leading-relaxed text-slate-700 dark:border-slate-700 dark:bg-slate-900/70 dark:text-slate-200">
+          <p className="mb-1 font-semibold text-slate-900 dark:text-white">
+            {question.answerStatus === "DROPPED"
+              ? "Official Status: Dropped Question (full marks awarded)"
+              : `Official Answer: Option (${question.correctOptionIds.join(", ") || "Pending"})`}
+          </p>
+          {question.explanation ? (
+            <RichContent content={question.explanation} compact={true} />
+          ) : (
+            <p className="text-slate-500">
+              No detailed explanation yet. Join the discussion or suggest an explanation on the question page.
+            </p>
+          )}
+        </div>
+      ) : null}
+    </ListPageCardShell>
+  );
+}

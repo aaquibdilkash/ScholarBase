@@ -1,9 +1,5 @@
 import type { Metadata } from "next";
 import { buildNoindexMetadata } from "@/lib/seo";
-
-export const metadata: Metadata = buildNoindexMetadata(
-  "Edit Course - ScholarBase",
-);
 import prisma from "@/lib/db";
 import { notFound } from "next/navigation";
 import { requireCurrentUser } from "@/lib/auth";
@@ -11,6 +7,10 @@ import CourseForm from "@/components/courses/CourseForm";
 import CreateOrEditPageShell from "@/components/layout/CreateOrEditPageShell";
 import { EDIT_PAGE_TEXT } from "@/constants/seo";
 import { DEFAULT_COURSE_CURRENCY } from "@/lib/course-currency";
+
+export const metadata: Metadata = buildNoindexMetadata(
+  "Edit Course - ScholarBase",
+);
 
 export default async function EditCoursePage({
   params,
@@ -49,9 +49,9 @@ export default async function EditCoursePage({
 
   return (
     <CreateOrEditPageShell
-      title={EDIT_PAGE_TEXT.learn.title}
-      description={EDIT_PAGE_TEXT.learn.description}
-      backHref={`/learn/${course.id}`}
+      title={EDIT_PAGE_TEXT.courses.title}
+      description={EDIT_PAGE_TEXT.courses.description}
+      backHref={`/courses/${course.id}`}
       backLabel="Cancel and Back to Course"
     >
       <CourseForm

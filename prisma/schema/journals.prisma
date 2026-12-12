@@ -1,0 +1,392 @@
+enum Quartile {
+  NONE
+  Q1
+  Q2
+  Q3
+  Q4
+}
+
+enum WosIndex {
+  NONE
+  SCIE
+  SSCI
+  AHCI
+  ESCI
+}
+
+enum AbdcTier {
+  NONE
+  A_STAR @map("A*")
+  A
+  B
+  C
+}
+
+enum OpenAccessStatus {
+  CLOSED
+  HYBRID
+  GOLD
+  DIAMOND
+  UNKNOWN
+}
+
+enum JournalDataSource {
+  USER
+  OPENALEX
+}
+
+enum JournalIndexStatus {
+  UNKNOWN
+  VERIFIED
+  NOT_FOUND
+  UNAVAILABLE
+  STALE
+}
+
+/// Outcome a scholar experienced with a journal's submission process. Drives the
+/// review card/detail badges and mirrors `Recommendation`'s domain-specific fields.
+enum JournalOutcome {
+  ACCEPTED
+  MINOR_REVISION
+  MAJOR_REVISION
+  REJECTED
+  WITHDRAWN
+}
+
+model JournalBookmark {
+  id        String   @id @default(cuid())
+  journalId String
+  userId    String
+  createdAt DateTime @default(now())
+
+  journal Journal @relation(fields: [journalId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([journalId, userId])
+  @@index([userId, createdAt(sort: Desc)])
+}
+
+model JournalReviewBookmark {
+  id              String   @id @default(cuid())
+  journalReviewId String
+  userId          String
+  createdAt       DateTime @default(now())
+
+  journalReview JournalReview @relation(fields: [journalReviewId], references: [id], onDelete: Cascade)
+  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([journalReviewId, userId])
+  @@index([userId, createdAt(sort: Desc)])
+}
+
+model Journal {
+  // Search trigram/full-text/prefix indexes are maintained in the search migration
+  // because PostgreSQL expression indexes are not fully modeled by Prisma.
+  // See docs/search-indexes.md.
+  id              String    @id @default(cuid())
+  title           String
+  issn            String?
+  printIssn       String?
+  electronicIssn  String?
+  impactFactor    Float?
+  jcrImpactFactor Float?
+  jcrYear         Int?
+  jcrQuartile     Quartile  @default(NONE)
+  jcrDisciplines  String[]  @default([])
+  jcrCategoryQuartiles String[] @default([])
+  jcrTotalCitations Int?
+  jcrSourceUrl    String?
+  scopusQuartile  Quartile  @default(NONE)
+  abdcRanking     AbdcTier  @default(NONE)
+  wosIndex        WosIndex  @default(NONE)
+  wosQuartile     Quartile  @default(NONE)
+  sjrQuartile     Quartile  @default(NONE)
+  sjrScore        Float?
+  citeScore       Float?
+  publisher       String?
+  website         String?
+  authorId        String
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  editedAt        DateTime?
+  isFrozen        Boolean   @default(false)
+  hasActiveAppeal Boolean   @default(false)
+  /// When true, the author's identity is hidden on cards and detail pages and
+  /// the row does not count toward the author's `journalCount` or activity
+  /// log. Mirrors `JournalReview.isAnonymous`.
+  isAnonymous     Boolean   @default(false)
+
+  subjectArea String?
+  frequency   String?
+  openAccess  OpenAccessStatus @default(UNKNOWN)
+
+  /// Provenance for catalog imports. Imported rows are attributed to the
+  /// configured ScholarBase catalog user and remain visible as normal posts.
+  dataSource                    JournalDataSource  @default(USER)
+  openAlexId                    String?            @unique
+  openAlexUpdatedAt             DateTime?
+  openAlexFirstPublicationYear  Int?
+  openAlexLastPublicationYear   Int?
+  openAlexWorksCount            Int?
+  openAlexCitedByCount          Int?
+  openAlexHIndex                Int?
+  openAlexTwoYearMeanCitedness  Float?
+  openAlexIsCore                Boolean?
+  openAlexDoajListed            Boolean?
+  openAlexTopics                Json?
+  openAlexListedIn              Json?
+  sourceDataCheckedAt           DateTime?
+  doajDataVersion               String?
+  doajJournalUrl                String?
+  doajSubjects                  String?
+  doajKeywords                  String?
+  doajAcceptedLanguages         String?
+  doajLicense                   String?
+  doajLicenseTermsUrl           String?
+  doajReviewProcess             String?
+  doajReviewProcessUrl          String?
+  doajHasPlagiarismScreening    Boolean?
+  doajEditorialBoardUrl         String?
+  doajAuthorInstructionsUrl     String?
+  doajAverageWeeksToPublication Int?
+  doajHasApc                    Boolean?
+  doajApcAmount                 String?
+  doajApcInformationUrl         String?
+  doajHasWaiverPolicy           Boolean?
+  doajWaiverPolicyUrl           String?
+  doajHasOtherFees              Boolean?
+  doajOtherFeesInformationUrl   String?
+  doajPreservationServices      String?
+  aboutSourceUrl                String?
+  aboutFetchedAt                DateTime?
+  aboutGeneratedAt              DateTime?
+  aboutGenerationModel          String?
+  /// Rejected About responses are deferred instead of re-selected forever.
+  /// `aboutAttempts` drives the exponential backoff; `aboutRetryAt` keeps a
+  /// failing journal out of the pending window until that backoff ends.
+  aboutAttempts                 Int                   @default(0)
+  aboutRetryAt                  DateTime?
+  scopusIndexStatus             JournalIndexStatus @default(UNKNOWN)
+  scopusCheckedAt               DateTime?
+  scopusSourceUrl               String?
+  scopusDataVersion             String?
+  scopusCoverage                String?
+  scopusDiscontinuedTitles      String?
+  scopusLanguages               String?
+  scopusOpenAccessStatus        String?
+  scopusSubjectCodes            String[]           @default([])
+  scopusSubjectAreas            String[]           @default([])
+  abdcIndexStatus               JournalIndexStatus @default(UNKNOWN)
+  abdcCheckedAt                 DateTime?
+  abdcSourceUrl                 String?
+  abdcYear                      Int?
+  abdcJournalStartYear          Int?
+  abdcFieldOfResearch           String?
+  sjrYear                       Int?
+  sjrSourceUrl                  String?
+  scimagoHIndex                 Int?
+  scimagoOpenAccess             Boolean?
+  scimagoOpenAccessDiamond      Boolean?
+  scimagoCategories             String[]           @default([])
+  scimagoAreas                  String[]           @default([])
+  wosIndexStatus                JournalIndexStatus @default(UNKNOWN)
+  wosCheckedAt                  DateTime?
+  wosSourceUrl                  String?
+  wosIndexes                    WosIndex[]         @default([])
+  wosCategories                 String[]           @default([])
+  wosDataVersion                String?
+
+  // ZERO-COMPUTE FIELDS
+  totalVotes     Int                         @default(0)
+  totalBookmarks Int                         @default(0)
+  totalComments  Int                         @default(0)
+  trendingScore  Float                       @default(0)
+  isDeleted      Boolean                     @default(false)
+  deletedByType  DeletedByType?
+  deletedById    String?
+  reportCount    Int                         @default(0)
+  /// pgvector MiniLM embedding (384d), written only by the background
+  /// embedding worker. Unsupported in Prisma Client; see
+  /// docs/semantic-embeddings.md.
+  embedding      Unsupported("vector(384)")?
+
+  // ZERO-COMPUTE REVIEW AGGREGATES (Rule 2/3): the review rating average is
+  // derived as ratingSum / reviewCount instead of averaging rows on read.
+  reviewCount Int @default(0)
+  ratingSum   Int @default(0)
+
+  author        User              @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  comments      JournalComment[]
+  votes         JournalVote[]
+  bookmarks     JournalBookmark[]
+  reviews       JournalReview[]
+  publications    Publication[]
+  callForPapers   CallForPaper[]
+  literatureWorks LiteratureWork[]
+  about           String?
+
+  @@index([createdAt(sort: Desc)])
+  @@index([authorId, createdAt(sort: Desc)])
+  @@index([trendingScore(sort: Desc)])
+  @@index([dataSource, isDeleted, sourceDataCheckedAt, createdAt(sort: Asc)])
+  // Partial index for the bounded Gemini worker; SQL is in its migration.
+}
+
+model JournalVote {
+  id        String   @id @default(cuid())
+  journalId String
+  userId    String
+  voteType  VoteType
+  createdAt DateTime @default(now())
+  journal   Journal  @relation(fields: [journalId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([journalId, userId])
+}
+
+model JournalComment {
+  id        String    @id @default(cuid())
+  content   String
+  journalId String
+  parentId  String?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  editedAt  DateTime?
+
+  // TOMBSTONING & COUNTERS
+  authorId        String
+  totalVotes      Int            @default(0)
+  totalReplies    Int            @default(0)
+  reportCount     Int            @default(0)
+  isDeleted       Boolean        @default(false)
+  deletedByType   DeletedByType?
+  deletedById     String?
+  isFrozen        Boolean        @default(false)
+  hasActiveAppeal Boolean        @default(false)
+
+  journal  Journal              @relation(fields: [journalId], references: [id], onDelete: Cascade)
+  author   User                 @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  parent   JournalComment?      @relation("JournalReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies  JournalComment[]     @relation("JournalReplies")
+  votes    JournalCommentVote[]
+  mentions Json?
+
+  @@index([journalId, createdAt(sort: Desc)])
+}
+
+model JournalCommentVote {
+  id        String         @id @default(cuid())
+  commentId String
+  userId    String
+  voteType  VoteType
+  createdAt DateTime       @default(now())
+  comment   JournalComment @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([commentId, userId])
+}
+
+model JournalReview {
+  id                    String         @id @default(cuid())
+  rating                Int
+  feedback              String
+  outcome               JournalOutcome
+  turnaroundTimeDays    Int
+  editorialQualityScore Int
+  peerReviewRigorScore  Int
+  isAnonymous           Boolean        @default(false)
+  journalId             String
+  authorId              String
+  createdAt             DateTime       @default(now())
+  updatedAt             DateTime       @updatedAt
+  editedAt              DateTime?
+  isFrozen              Boolean        @default(false)
+  hasActiveAppeal       Boolean        @default(false)
+
+  // ZERO-COMPUTE FIELDS
+  totalVotes     Int                         @default(0)
+  totalBookmarks Int                         @default(0)
+  totalComments  Int                         @default(0)
+  trendingScore  Float                       @default(0)
+  isDeleted      Boolean                     @default(false)
+  deletedByType  DeletedByType?
+  deletedById    String?
+  reportCount    Int                         @default(0)
+  /// pgvector MiniLM embedding (384d), written only by the background
+  /// embedding worker. Unsupported in Prisma Client; see
+  /// docs/semantic-embeddings.md.
+  embedding      Unsupported("vector(384)")?
+
+  journal   Journal                 @relation(fields: [journalId], references: [id], onDelete: Cascade)
+  author    User                    @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  votes     JournalReviewVote[]
+  bookmarks JournalReviewBookmark[]
+  comments  JournalReviewComment[]
+
+  // NOTE: uniqueness of one ACTIVE review per (author, journal) is enforced by a
+  // PARTIAL unique index in SQL:
+  //   CREATE UNIQUE INDEX ... ON "JournalReview"("authorId","journalId") WHERE "isDeleted" = false;
+  // A full @@unique here would count soft-deleted tombstones and crash
+  // re-submission after a delete.
+  @@index([journalId, isDeleted, createdAt(sort: Desc)])
+  // INDEX: duplicate-review guard (journalReviews.ts findFirst on
+  // journalId + authorId + isDeleted). isDeleted is a cheap residual filter.
+  @@index([journalId, authorId])
+  @@index([createdAt(sort: Desc)])
+  @@index([authorId, createdAt(sort: Desc)])
+  @@index([trendingScore(sort: Desc)])
+}
+
+model JournalReviewVote {
+  id              String        @id @default(cuid())
+  journalReviewId String
+  userId          String
+  voteType        VoteType
+  createdAt       DateTime      @default(now())
+  journalReview   JournalReview @relation(fields: [journalReviewId], references: [id], onDelete: Cascade)
+  user            User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([journalReviewId, userId])
+}
+
+model JournalReviewComment {
+  id              String    @id @default(cuid())
+  content         String
+  journalReviewId String
+  parentId        String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  editedAt        DateTime?
+
+  // TOMBSTONING & COUNTERS
+  authorId        String
+  totalVotes      Int            @default(0)
+  totalReplies    Int            @default(0)
+  reportCount     Int            @default(0)
+  isDeleted       Boolean        @default(false)
+  deletedByType   DeletedByType?
+  deletedById     String?
+  isFrozen        Boolean        @default(false)
+  hasActiveAppeal Boolean        @default(false)
+
+  journalReview JournalReview              @relation(fields: [journalReviewId], references: [id], onDelete: Cascade)
+  author        User                       @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  parent        JournalReviewComment?      @relation("JournalReviewReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies       JournalReviewComment[]     @relation("JournalReviewReplies")
+  votes         JournalReviewCommentVote[]
+  mentions      Json?
+
+  @@index([journalReviewId, createdAt(sort: Desc)])
+}
+
+model JournalReviewCommentVote {
+  id        String               @id @default(cuid())
+  commentId String
+  userId    String
+  voteType  VoteType
+  createdAt DateTime             @default(now())
+  comment   JournalReviewComment @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  user      User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([commentId, userId])
+}

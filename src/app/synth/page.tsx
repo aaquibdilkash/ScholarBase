@@ -68,11 +68,29 @@ const PILLARS = [
   },
 ];
 
-export default async function SynthPage() {
+export default async function SynthPage({
+  searchParams,
+}: {
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const params = searchParams ? await searchParams : {};
+  const rawJournalId = typeof params.journalId === "string" ? params.journalId.trim() : "";
+
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const [
+    {
+      data: { user },
+    },
+    initialJournal,
+  ] = await Promise.all([
+    supabase.auth.getUser(),
+    rawJournalId
+      ? prisma.journal.findFirst({
+          where: { id: rawJournalId, isDeleted: false },
+          select: { id: true, title: true },
+        })
+      : Promise.resolve(null),
+  ]);
 
   let cards: DashboardProjectCard[] = [];
   let dailyUsage = 0;
@@ -120,11 +138,17 @@ export default async function SynthPage() {
           projects={cards}
           dailyUsage={dailyUsage}
           dailyLimit={DAILY_FREE_EXTRACTION_LIMIT}
+          initialJournal={initialJournal}
         />
       </div>
 
       <div id="free-tools" className="scroll-mt-20">
-        <FreeToolsSuite />
+        <FreeToolsSuite
+          initialJournal={initialJournal}
+          projects={cards
+            .filter((c) => c.role !== "VIEWER")
+            .map((c) => ({ id: c.id, title: c.title }))}
+        />
       </div>
 
       <section className="flex flex-col justify-between gap-4 rounded-3xl border border-sky-500/25 bg-sky-500/5 p-5 sm:flex-row sm:items-center sm:p-6">

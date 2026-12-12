@@ -25,9 +25,13 @@ import { describe, expect, it } from "vitest";
  */
 
 const MIGRATIONS_DIR = join("prisma", "migrations");
-const SCHEMA_PATH = join("prisma", "schema.prisma");
+const SCHEMA_DIR = join("prisma", "schema");
 
-const schema = readFileSync(SCHEMA_PATH, "utf8");
+const schema = readdirSync(SCHEMA_DIR)
+  .filter((entry) => entry.endsWith(".prisma"))
+  .sort()
+  .map((entry) => readFileSync(join(SCHEMA_DIR, entry), "utf8"))
+  .join("\n");
 
 /** Every `model X { ... }` or `enum X { ... }` body in the schema. */
 function blocks(kind: "model" | "enum"): { name: string; body: string }[] {

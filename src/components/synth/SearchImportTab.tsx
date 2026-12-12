@@ -24,6 +24,7 @@ import {
   appendJournalFiltersToSearchParams,
   toggleSynthJournalFilter,
 } from "@/lib/synth/filters";
+import { toImportCandidatePayload } from "@/lib/synth/paper-seo";
 import { deduplicateRecords, parseBibliographicFile } from "@/lib/synth/parsers";
 import type {
   ConceptBlock,
@@ -154,30 +155,7 @@ export function SearchImportTab({
           openAccessOnly,
         },
         totalHits,
-        candidates: picked.map((p) => ({
-          openAlexId: p.openAlexId,
-          doi: p.doi,
-          title: p.title,
-          authors: p.authors,
-          publicationYear: p.publicationYear,
-          abstract: p.abstract,
-          journalName: p.journalName,
-          journalIssn: p.journalIssn,
-          oaPdfUrl: p.oaPdfUrl,
-          landingUrl: p.landingUrl,
-          citationCount: p.citationCount,
-          referencedCount: p.referencedCount,
-          referencedWorks: p.referencedWorks,
-          journalTier: p.journalTier
-            ? {
-                journalId: p.journalTier.journalId,
-                abdcRanking: p.journalTier.abdcRanking,
-                scopusQuartile: p.journalTier.scopusQuartile,
-                wosIndex: p.journalTier.wosIndex,
-                jcrImpactFactor: p.journalTier.jcrImpactFactor,
-              }
-            : null,
-        })),
+        candidates: picked.map(toImportCandidatePayload),
       });
 
       if (!res.success) {
@@ -324,7 +302,7 @@ export function SearchImportTab({
                   className={`rounded-lg px-2 py-1 text-[11px] font-semibold ${
                     activeDbView === db
                       ? "bg-slate-900 text-white dark:bg-sky-600"
-                      : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"
+                      : "bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 dark:hover:text-white"
                   }`}
                 >
                   {db}
@@ -386,7 +364,7 @@ export function SearchImportTab({
                 <button
                   type="button"
                   onClick={() => addTerm(block.id)}
-                  className="rounded-xl bg-slate-900 px-2.5 text-white dark:bg-sky-600"
+                  className="rounded-xl bg-slate-900 px-2.5 text-white hover:bg-slate-800 dark:bg-sky-600 dark:hover:bg-sky-500"
                 >
                   <Plus className="h-4 w-4" />
                 </button>
@@ -425,7 +403,7 @@ export function SearchImportTab({
               type="button"
               onClick={runSearch}
               disabled={searching}
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-60 dark:bg-sky-600"
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-60 dark:bg-sky-600 dark:hover:bg-sky-500"
             >
               {searching ? (
                 <Loader2 className="h-4 w-4 animate-spin" />

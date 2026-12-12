@@ -4,16 +4,23 @@ import { PAPER_SITEMAP_SHARDS, paperSitemapUrls, SITEMAP_MAX_URLS } from "@/lib/
 import {
   formatApaCitation,
   formatSummaryFieldLabel,
+  getCandidateExternalUrl,
   hasRankedJournalQuality,
   mergeStructuredSummaries,
   parseStructuredSummary,
+  toImportCandidatePayload,
 } from "@/lib/synth/paper-seo";
-import { buildIndexablePapersWhere } from "@/lib/synth/papers";
+import {
+  buildIndexablePapersWhere,
+  getJournalOpenAlexFallbackPapers,
+  type JournalHubContext,
+} from "@/lib/synth/papers";
 import { shouldPromoteWorkIndexable } from "@/lib/synth/seo-enrichment";
 import type { ExtractedCellPayload, PaperCandidate } from "@/lib/synth/types";
 
 const mocks = vi.hoisted(() => ({
   findMany: vi.fn(),
+  searchOpenAlexPapers: vi.fn(),
 }));
 
 vi.mock("@/lib/db", () => ({
@@ -24,10 +31,15 @@ vi.mock("@/lib/db", () => ({
   },
 }));
 
+vi.mock("@/lib/synth/openalex", () => ({
+  searchOpenAlexPapers: (...args: unknown[]) => mocks.searchOpenAlexPapers(...args),
+}));
+
 vi.mock("next/cache", () => ({
   unstable_cache: (fn: unknown) => fn,
 }));
 
+import { generateMetadata } from "@/app/synth/papers/page";
 import sitemap, { generateSitemaps } from "@/app/synth/papers/sitemap";
 
 describe("Paper SEO Helpers (/data tier alignment & summary merging)", () => {
@@ -153,6 +165,34 @@ describe("Paper SEO Helpers (/data tier alignment & summary merging)", () => {
     expect(apa).toBe(
       "A. Smith, B. Lee, C. Patel, et al. (2025). ESG Disclosure and Debt Costs. Journal of Corporate Finance. https://doi.org/10.1016/j.jcorpfin.2025.01",
     );
+
+    expect(
+      getCandidateExternalUrl({
+        landingUrl: null,
+        doi: "https://doi.org/10.1016/j.jcorpfin.2025.01",
+      }),
+    ).toBe("https://doi.org/10.1016/j.jcorpfin.2025.01");
+
+    const payload = toImportCandidatePayload({
+      tempId: "W9",
+      openAlexId: "W9",
+      doi: "10.1000/xyz",
+      title: "Battery Degradation",
+      authors: ["A"],
+      publicationYear: 2024,
+      abstract: "Abstract",
+      journalName: "JPS",
+      journalIssn: "03787753",
+      openAlexSourceId: "S1",
+      oaPdfUrl: null,
+      landingUrl: "https://example.org",
+      citationCount: 10,
+      referencedCount: 5,
+      referencedWorks: [],
+      journalTier: null,
+    });
+    expect(payload.title).toBe("Battery Degradation");
+    expect(payload.journalTier).toBeNull();
   });
 });
 
@@ -216,5 +256,56 @@ describe("Analyzed Papers Query Builder & Sitemap Shards", () => {
         take: SITEMAP_MAX_URLS,
       }),
     );
+  });
+
+  it("loads live OpenAlex journal fallback without duplicating analyzed works and keeps filtered metadata noindex", async () => {
+    mocks.searchOpenAlexPapers.mockReset();
+
+    const journalWithoutOa: JournalHubContext = {
+      id: "j-no-oa",
+      title: "Local Journal",
+      issn: null,
+      publisher: null,
+      openAlexId: null,
+      abdcRanking: "A",
+      scopusQuartile: "NONE",
+      scopusIndexStatus: "UNKNOWN",
+      sjrQuartile: "NONE",
+      wosIndex: "NONE",
+      jcrImpactFactor: null,
+      jcrQuartile: "NONE",
+      openAccess: "UNKNOWN",
+      openAlexDoajListed: null,
+    };
+    await expect(
+      getJournalOpenAlexFallbackPapers({ journal: journalWithoutOa }),
+    ).resolves.toEqual([]);
+    expect(mocks.searchOpenAlexPapers).not.toHaveBeenCalled();
+
+    const journalWithOa: JournalHubContext = {
+      ...journalWithoutOa,
+      id: "j-oa",
+      title: "Journal of Power Sources",
+      openAlexId: "S123456",
+      sjrQuartile: "Q1",
+    };
+    mocks.searchOpenAlexPapers.mockResolvedValue({
+      results: [
+        { tempId: "W1", openAlexId: "W1", title: "Already Analyzed" },
+        { tempId: "W2", openAlexId: "W2", title: "Fresh Live Paper" },
+      ],
+      totalOpenAlexHits: 2,
+    });
+
+    const fallback = await getJournalOpenAlexFallbackPapers({
+      journal: journalWithOa,
+      excludeOpenAlexIds: ["W1"],
+    });
+    expect(fallback.map((p) => p.title)).toEqual(["Fresh Live Paper"]);
+
+    const meta = await generateMetadata({
+      searchParams: Promise.resolve({ journalId: "j-oa" }),
+    });
+    expect(meta.robots).toMatchObject({ index: false, follow: false });
   });
 });

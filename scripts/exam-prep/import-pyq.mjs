@@ -1,0 +1,301 @@
+#!/usr/bin/env node
+/**
+ * Seeds the canonical UGC-NET Paper 1, Commerce (08), and Management (17)
+ * syllabus units into PostgreSQL, and optionally imports an `extracted.json`
+ * payload produced by `scripts/exam-prep/extract_pyq.py`.
+ *
+ * Automatically uploads cropped `.webp` visuals referenced by `imageRelPath`
+ * to Supabase Storage (`content-images` bucket) when `SUPABASE_SERVICE_ROLE_KEY`
+ * and `NEXT_PUBLIC_SUPABASE_URL` / `SUPABASE_URL` are present (disable with `--no-upload`).
+ *
+ * Usage:
+ *   node scripts/exam-prep/import-pyq.mjs --seed-syllabus
+ *   node scripts/exam-prep/import-pyq.mjs --file out/paper/extracted.json --author-id <userId> [--publish]
+ */
+
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import "dotenv/config";
+import pg from "pg";
+import { PrismaPg } from "@prisma/adapter-pg";
+import { PrismaClient } from "@prisma/client";
+import { createClient as createSupabaseClient } from "@supabase/supabase-js";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const TAXONOMY_PATH = path.join(__dirname, "syllabus_taxonomy.json");
+const CONTENT_IMAGE_BUCKET = "content-images";
+
+function createPrisma() {
+  const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
+  const adapter = new PrismaPg(pool);
+  return { prisma: new PrismaClient({ adapter }), pool };
+}
+
+function createStorageClient() {
+  const url = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !key) return null;
+  return createSupabaseClient(url, key, { auth: { persistSession: false } });
+}
+
+function isIndexableQuestion(q, unitId) {
+  if (!unitId) return false;
+  if (!q.stem || q.stem.trim().length < 20) return false;
+  if (!Array.isArray(q.options) || q.options.length < 2) return false;
+  if (q.answerStatus !== "DROPPED" && (!q.correctOptionIds || q.correctOptionIds.length === 0)) {
+    return false;
+  }
+  return Boolean(q.explanation && q.explanation.trim().length >= 80);
+}
+
+async function resolveVisualUrl(storage, baseDir, paperSlug, authorId, item) {
+  if (item.imageUrl) return item.imageUrl;
+  if (!item.imageRelPath) return null;
+
+  const localPath = path.resolve(baseDir, item.imageRelPath);
+  if (!fs.existsSync(localPath)) {
+    console.warn(`Visual file missing on disk: ${localPath}`);
+    return null;
+  }
+  if (!storage) {
+    console.warn(`Skipping upload for ${item.imageRelPath} (SUPABASE_SERVICE_ROLE_KEY not configured).`);
+    return null;
+  }
+
+  const fileName = path.basename(localPath);
+  const storagePath = `users/${authorId}/published/exam-question-cover/${paperSlug}/${fileName}`;
+  const buffer = fs.readFileSync(localPath);
+
+  const { error } = await storage.storage
+    .from(CONTENT_IMAGE_BUCKET)
+    .upload(storagePath, buffer, { contentType: "image/webp", upsert: true });
+
+  if (error) {
+    throw new Error(`Failed uploading visual ${item.imageRelPath}: ${error.message}`);
+  }
+
+  const { data } = storage.storage.from(CONTENT_IMAGE_BUCKET).getPublicUrl(storagePath);
+  return data.publicUrl;
+}
+
+async function seedSyllabus(prisma) {
+  const taxonomy = JSON.parse(fs.readFileSync(TAXONOMY_PATH, "utf8"));
+  for (const subj of taxonomy.subjects) {
+    const subjectRow = await prisma.examSubject.upsert({
+      where: { slug: subj.slug },
+      update: {
+        name: subj.name,
+        code: subj.code,
+        examType: subj.examType,
+        paperKind: subj.paperKind,
+      },
+      create: {
+        examType: subj.examType,
+        paperKind: subj.paperKind,
+        code: subj.code,
+        name: subj.name,
+        slug: subj.slug,
+      },
+    });
+
+    for (const unit of subj.units) {
+      await prisma.examSyllabusUnit.upsert({
+        where: {
+          subjectId_unitNumber: {
+            subjectId: subjectRow.id,
+            unitNumber: unit.unitNumber,
+          },
+        },
+        update: {
+          code: unit.code,
+          title: unit.title,
+          slug: unit.slug,
+          topics: unit.topics,
+        },
+        create: {
+          subjectId: subjectRow.id,
+          unitNumber: unit.unitNumber,
+          code: unit.code,
+          title: unit.title,
+          slug: unit.slug,
+          topics: unit.topics,
+        },
+      });
+    }
+    console.log(`Seeded ${subj.slug} (${subj.units.length} units)`);
+  }
+}
+
+async function importExtractedJson(prisma, filePath, authorId, publish, uploadAssets) {
+  const baseDir = path.dirname(filePath);
+  const payload = JSON.parse(fs.readFileSync(filePath, "utf8"));
+  const paperMeta = payload.paper;
+  const subject = await prisma.examSubject.findUnique({
+    where: { slug: paperMeta.subjectSlug },
+    include: { units: true },
+  });
+  if (!subject) {
+    throw new Error(`Subject not seeded: ${paperMeta.subjectSlug}. Run with --seed-syllabus first.`);
+  }
+  const unitByCode = new Map(subject.units.map((u) => [u.code, u.id]));
+  const storage = uploadAssets ? createStorageClient() : null;
+
+  const paper = await prisma.examPaper.upsert({
+    where: { slug: paperMeta.slug },
+    update: {
+      title: paperMeta.title,
+      year: paperMeta.year ?? null,
+      session: paperMeta.session ?? null,
+      shift: paperMeta.shift ?? null,
+      totalMarks: (payload.questions ?? []).length * 2,
+      isPublished: publish,
+    },
+    create: {
+      slug: paperMeta.slug,
+      title: paperMeta.title,
+      examType: paperMeta.examType,
+      paperKind: paperMeta.paperKind,
+      subjectId: subject.id,
+      year: paperMeta.year ?? null,
+      session: paperMeta.session ?? null,
+      shift: paperMeta.shift ?? null,
+      durationMinutes: paperMeta.paperKind === "PAPER_1" ? 60 : 120,
+      totalMarks: (payload.questions ?? []).length * 2,
+      isPublished: publish,
+    },
+  });
+
+  // Upsert groups idempotently per paper to avoid duplicates on re-runs
+  const existingGroups = await prisma.questionGroup.findMany({
+    where: { paperId: paper.id },
+    select: { id: true, title: true, stimulusText: true },
+  });
+  const groupIdByKey = new Map();
+  for (const grp of payload.groups ?? []) {
+    const grpImageUrl = await resolveVisualUrl(storage, baseDir, paper.slug, authorId, grp);
+    const match = existingGroups.find(
+      (eg) =>
+        (grp.title && eg.title === grp.title) ||
+        eg.stimulusText.slice(0, 120) === (grp.stimulusText ?? "").slice(0, 120),
+    );
+    if (match) {
+      await prisma.questionGroup.update({
+        where: { id: match.id },
+        data: {
+          title: grp.title ?? null,
+          stimulusText: grp.stimulusText,
+          imageUrl: grpImageUrl,
+          imageAlt: grp.visual?.alt ?? null,
+        },
+      });
+      groupIdByKey.set(grp.groupKey, match.id);
+    } else {
+      const createdGroup = await prisma.questionGroup.create({
+        data: {
+          paperId: paper.id,
+          title: grp.title ?? null,
+          stimulusText: grp.stimulusText,
+          imageUrl: grpImageUrl,
+          imageAlt: grp.visual?.alt ?? null,
+        },
+      });
+      groupIdByKey.set(grp.groupKey, createdGroup.id);
+    }
+  }
+
+  let imported = 0;
+  for (const q of payload.questions ?? []) {
+    const unitId = q.unitCode ? unitByCode.get(q.unitCode) ?? null : null;
+    const options = (q.options ?? []).map((opt, idx) => ({
+      id: String(opt.label ?? idx + 1),
+      label: String(opt.label ?? idx + 1),
+      text: opt.text,
+      externalOptionId: opt.externalOptionId ?? null,
+    }));
+    const indexable = publish && isIndexableQuestion(q, unitId);
+    const qImageUrl = await resolveVisualUrl(storage, baseDir, paper.slug, authorId, q);
+    const questionGroupId = q.groupKey ? groupIdByKey.get(q.groupKey) ?? null : null;
+
+    await prisma.examQuestion.upsert({
+      where: { slug: q.slug },
+      update: {
+        stem: q.stem,
+        imageUrl: qImageUrl,
+        imageAlt: q.visual?.alt ?? null,
+        questionGroupId,
+        options,
+        correctOptionIds: q.correctOptionIds ?? [],
+        answerStatus: q.answerStatus ?? "SINGLE",
+        explanation: q.explanation ?? null,
+        reviewStatus: q.explanation ? "VERIFIED" : "AUTO_EXTRACTED",
+        unitId,
+        topic: q.topic ?? null,
+        isIndexable: indexable,
+      },
+      create: {
+        slug: q.slug,
+        isIndexable: indexable,
+        reviewStatus: q.explanation ? "VERIFIED" : "AUTO_EXTRACTED",
+        examType: paperMeta.examType,
+        paperKind: paperMeta.paperKind,
+        subjectId: subject.id,
+        unitId,
+        paperId: paper.id,
+        questionGroupId,
+        questionNumber: q.questionNumber ?? null,
+        externalQuestionId: q.externalQuestionId ?? null,
+        topic: q.topic ?? null,
+        questionType: q.questionType ?? "SINGLE_CHOICE",
+        stem: q.stem,
+        imageUrl: qImageUrl,
+        imageAlt: q.visual?.alt ?? null,
+        options,
+        correctOptionIds: q.correctOptionIds ?? [],
+        answerStatus: q.answerStatus ?? "SINGLE",
+        explanation: q.explanation ?? null,
+        authorId,
+      },
+    });
+    imported += 1;
+  }
+
+  console.log(`Imported ${imported} questions into paper "${paper.title}" (published=${publish}).`);
+}
+
+async function main() {
+  const args = process.argv.slice(2);
+  const seedFlag = args.includes("--seed-syllabus");
+  const publishFlag = args.includes("--publish");
+  const noUploadFlag = args.includes("--no-upload");
+  const fileIdx = args.indexOf("--file");
+  const authorIdx = args.indexOf("--author-id");
+  const filePath = fileIdx >= 0 ? args[fileIdx + 1] : null;
+  const authorId = authorIdx >= 0 ? args[authorIdx + 1] : null;
+
+  if (!seedFlag && !filePath) {
+    console.error("Specify --seed-syllabus and/or --file <extracted.json> --author-id <userId>");
+    process.exit(1);
+  }
+
+  const { prisma, pool } = createPrisma();
+  try {
+    if (seedFlag) {
+      await seedSyllabus(prisma);
+    }
+    if (filePath) {
+      if (!authorId) {
+        throw new Error("--author-id is required when importing questions.");
+      }
+      await importExtractedJson(prisma, path.resolve(filePath), authorId, publishFlag, !noUploadFlag);
+    }
+  } finally {
+    await prisma.$disconnect();
+    await pool.end();
+  }
+}
+
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

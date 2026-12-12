@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   MODEL_MAP,
@@ -39,10 +39,12 @@ const KNOWN_CONTENT_TYPES = new Set([
 
 /** Field names declared on a Prisma model, keyed case-insensitively. */
 function schemaFields(model: string): Set<string> {
-  const schema = readFileSync(
-    join(process.cwd(), "prisma", "schema.prisma"),
-    "utf8",
-  );
+  const schemaDir = join(process.cwd(), "prisma", "schema");
+  const schema = readdirSync(schemaDir)
+    .filter((file) => file.endsWith(".prisma"))
+    .sort()
+    .map((file) => readFileSync(join(schemaDir, file), "utf8"))
+    .join("\n");
   const match = new RegExp(`^model\\s+${model}\\s*\\{`, "im").exec(schema);
   if (!match) return new Set();
   const body = schema.slice(

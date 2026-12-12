@@ -98,6 +98,11 @@ const loaders = {
     tag: "courses",
     type: "course",
   }),
+  examQuestions: createContentTrending({
+    module: "EXAM_QUESTION",
+    tag: "examQuestions",
+    type: "examQuestion",
+  }),
   supervisors: createContentTrending({
     module: "SUPERVISOR",
     tag: "supervisors",
@@ -121,6 +126,7 @@ export const getTrendingContributions = () => loaders.contributions.fetch();
 export const getTrendingSurveys = () => loaders.surveys.fetch();
 export const getTrendingGrants = () => loaders.grants.fetch();
 export const getTrendingCourses = () => loaders.courses.fetch();
+export const getTrendingExamQuestions = () => loaders.examQuestions.fetch();
 export const getTrendingSupervisors = () => loaders.supervisors.fetch();
 export const getTrendingScholars = () => loaders.scholars.fetch();
 

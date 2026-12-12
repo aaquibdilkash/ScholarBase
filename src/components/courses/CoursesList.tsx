@@ -20,7 +20,7 @@ export function CoursesList({
   initialQuery?: string;
 }) {
   const { query, setQuery, appliedQuery, isDebouncing, handleSearch, handleClear } = useListSearch(
-    "/learn",
+    "/courses",
     initialQuery,
   );
   // Client-side search: the key tracks the applied term, so a new term fetches

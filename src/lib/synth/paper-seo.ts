@@ -4,6 +4,7 @@ import type {
   Quartile,
   WosIndex,
 } from "@prisma/client";
+import type { PaperCandidate } from "./types";
 
 export type StructuredSummaryEntry = {
   value: string;
@@ -134,4 +135,40 @@ export function formatApaCitation(paper: {
   const doiPart = doiClean ? ` https://doi.org/${doiClean}` : "";
 
   return `${authorsPart} ${yearPart} ${cleanTitle}.${journalPart}${doiPart}`.trim();
+}
+
+export function getCandidateExternalUrl(candidate: {
+  landingUrl?: string | null;
+  doi?: string | null;
+}): string | null {
+  if (candidate.landingUrl?.trim()) return candidate.landingUrl.trim();
+  const cleanDoi = candidate.doi?.replace(/^https?:\/\/(dx\.)?doi\.org\//i, "").trim();
+  return cleanDoi ? `https://doi.org/${cleanDoi}` : null;
+}
+
+export function toImportCandidatePayload(p: PaperCandidate) {
+  return {
+    openAlexId: p.openAlexId,
+    doi: p.doi,
+    title: p.title,
+    authors: p.authors,
+    publicationYear: p.publicationYear,
+    abstract: p.abstract,
+    journalName: p.journalName,
+    journalIssn: p.journalIssn,
+    oaPdfUrl: p.oaPdfUrl,
+    landingUrl: p.landingUrl,
+    citationCount: p.citationCount,
+    referencedCount: p.referencedCount,
+    referencedWorks: p.referencedWorks,
+    journalTier: p.journalTier
+      ? {
+          journalId: p.journalTier.journalId,
+          abdcRanking: p.journalTier.abdcRanking,
+          scopusQuartile: p.journalTier.scopusQuartile,
+          wosIndex: p.journalTier.wosIndex,
+          jcrImpactFactor: p.journalTier.jcrImpactFactor,
+        }
+      : null,
+  };
 }

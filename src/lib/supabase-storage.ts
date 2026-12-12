@@ -39,6 +39,8 @@ export type ContentImageKind =
   | "venue-cover"
   | "conference-cover"
   | "help-cover"
+  | "exam-question-cover"
+  | "exam-question-inline"
   | "avatar"
   | "social"
   | "contribution";

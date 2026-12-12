@@ -1,0 +1,1037 @@
+"use server";
+
+import { cache } from "react";
+import { revalidateTag } from "next/cache";
+import { Prisma } from "@prisma/client";
+import prisma from "@/lib/db";
+import { getActiveUser, getCurrentUser, isUserAdmin, requireCurrentUser } from "@/lib/auth";
+import { checkRateLimit, RATE_LIMIT_DEGRADED_ERROR, RATE_LIMIT_ERROR } from "@/lib/rate-limit";
+import { resolvePostDeletePermission } from "@/lib/deletion";
+import { hideContentActivity } from "@/lib/activity";
+import { deleteAllNotificationsForContent, notifyFollowersOfActivity } from "@/lib/notifications";
+import { COMMENT_PAGE_SIZE, MAX_QUESTION_EXPLANATION, MAX_QUESTION_STEM } from "@/lib/constants";
+import { assertRichTextWithinLimit } from "@/lib/form";
+import { stripHtmlTags } from "@/lib/html";
+import { promoteContentImages } from "@/lib/content-images";
+import { VISIBLE_PARENT_COMMENT_WHERE } from "@/lib/comment-visibility";
+import {
+  revalidateBookmarkersForDeletedContent,
+  revalidateProfileContent,
+} from "@/lib/tri-split/modules/profile-tab";
+import { revalidateContent } from "@/lib/tri-split/modules/registry";
+import {
+  buildQuestionSlug,
+  createExamQuestionSchema,
+  gradeMockAttempt,
+  isQuestionIndexable,
+  normalizeQuestionOptions,
+  startMockAttemptSchema,
+  submitCorrectionSchema,
+  submitMockAttemptSchema,
+} from "@/lib/exam-prep/validation";
+import { INITIAL_SYLLABUS_SUBJECTS } from "@/lib/exam-prep/syllabus";
+
+const AUTHOR_SELECT = {
+  id: true,
+  name: true,
+  handle: true,
+  avatarUrl: true,
+  institutionVerifiedAt: true,
+} as const;
+
+async function ensureSyllabusSeeded() {
+  for (const subj of INITIAL_SYLLABUS_SUBJECTS) {
+    const subjectRow = await prisma.examSubject.upsert({
+      where: { slug: subj.slug },
+      update: {},
+      create: {
+        examType: subj.examType,
+        paperKind: subj.paperKind,
+        code: subj.code,
+        name: subj.name,
+        slug: subj.slug,
+      },
+    });
+    for (const unit of subj.units) {
+      await prisma.examSyllabusUnit.upsert({
+        where: {
+          subjectId_unitNumber: {
+            subjectId: subjectRow.id,
+            unitNumber: unit.unitNumber,
+          },
+        },
+        update: {},
+        create: {
+          subjectId: subjectRow.id,
+          unitNumber: unit.unitNumber,
+          code: unit.code,
+          title: unit.title,
+          slug: unit.slug,
+          topics: [...unit.topics],
+        },
+      });
+    }
+  }
+}
+
+export const getExamSubjectsWithUnits = cache(async () => {
+  const querySubjects = () =>
+    prisma.examSubject.findMany({
+      where: { isActive: true },
+      orderBy: [{ paperKind: "asc" }, { code: "asc" }],
+      include: {
+        units: {
+          orderBy: { unitNumber: "asc" },
+        },
+        _count: {
+          select: {
+            questions: { where: { isDeleted: false } },
+            papers: { where: { isPublished: true } },
+          },
+        },
+      },
+    });
+
+  let subjects = await querySubjects();
+  if (subjects.length === 0) {
+    try {
+      await ensureSyllabusSeeded();
+      subjects = await querySubjects();
+    } catch (err) {
+      console.error("[ensureSyllabusSeeded] failed:", err);
+    }
+  }
+  return subjects;
+});
+
+export async function getPublishedExamPapers(filters?: {
+  subjectSlug?: string;
+  examType?: string;
+}) {
+  return prisma.examPaper.findMany({
+    where: {
+      isPublished: true,
+      ...(filters?.subjectSlug ? { subject: { slug: filters.subjectSlug } } : {}),
+      ...(filters?.examType ? { examType: filters.examType as never } : {}),
+    },
+    orderBy: [{ year: "desc" }, { createdAt: "desc" }],
+    include: {
+      subject: { select: { id: true, name: true, slug: true, code: true, paperKind: true } },
+      _count: {
+        select: {
+          questions: { where: { isDeleted: false } },
+        },
+      },
+    },
+    take: 50,
+  });
+}
+
+export async function getExamQuestions(params: {
+  q?: string;
+  subjectSlug?: string;
+  unitSlug?: string;
+  paperSlug?: string;
+  examType?: string;
+  limit?: number;
+  cursor?: string;
+}) {
+  const viewer = await getCurrentUser();
+  const viewerId = viewer?.id ?? null;
+  const take = Math.min(Math.max(params.limit ?? 12, 1), 50);
+  const query = params.q?.trim();
+
+  const where: Prisma.ExamQuestionWhereInput = {
+    isDeleted: false,
+    ...(params.subjectSlug ? { subject: { slug: params.subjectSlug } } : {}),
+    ...(params.unitSlug ? { unit: { slug: params.unitSlug } } : {}),
+    ...(params.paperSlug ? { paper: { slug: params.paperSlug } } : {}),
+    ...(params.examType ? { examType: params.examType as never } : {}),
+    ...(query && query.length >= 2
+      ? {
+          OR: [
+            { stem: { contains: query, mode: "insensitive" } },
+            { topic: { contains: query, mode: "insensitive" } },
+          ],
+        }
+      : {}),
+  };
+
+  const rows = await prisma.examQuestion.findMany({
+    where,
+    take,
+    ...(params.cursor ? { skip: 1, cursor: { id: params.cursor } } : {}),
+    orderBy: params.paperSlug
+      ? [{ questionNumber: "asc" }, { createdAt: "desc" }]
+      : [{ createdAt: "desc" }],
+    include: {
+      author: {
+        select: {
+          ...AUTHOR_SELECT,
+          ...(viewerId
+            ? {
+                followers: {
+                  where: { followerId: viewerId },
+                  select: { followerId: true },
+                },
+              }
+            : {}),
+        },
+      },
+      subject: { select: { id: true, name: true, slug: true, code: true, paperKind: true } },
+      unit: { select: { id: true, unitNumber: true, code: true, title: true, slug: true } },
+      paper: { select: { id: true, title: true, slug: true, year: true, session: true, shift: true } },
+      questionGroup: {
+        select: { id: true, title: true, stimulusText: true, imageUrl: true, imageAlt: true },
+      },
+      ...(viewerId
+        ? {
+            votes: { where: { userId: viewerId }, select: { voteType: true } },
+            bookmarks: { where: { userId: viewerId }, select: { id: true } },
+          }
+        : {}),
+    },
+  });
+
+  return rows;
+}
+
+export const getExamQuestionBySlugOrId = cache(
+  async (slugOrId: string, viewerId?: string | null) => {
+    const question = await prisma.examQuestion.findFirst({
+      where: {
+        isDeleted: false,
+        OR: [{ slug: slugOrId }, { id: slugOrId }],
+      },
+      include: {
+        author: {
+          select: {
+            ...AUTHOR_SELECT,
+            ...(viewerId
+              ? {
+                  followers: {
+                    where: { followerId: viewerId },
+                    select: { followerId: true },
+                  },
+                }
+              : {}),
+          },
+        },
+        subject: { select: { id: true, name: true, slug: true, code: true, paperKind: true } },
+        unit: { select: { id: true, unitNumber: true, code: true, title: true, slug: true } },
+        paper: { select: { id: true, title: true, slug: true, year: true, session: true, shift: true } },
+        questionGroup: {
+          select: { id: true, title: true, stimulusText: true, imageUrl: true, imageAlt: true },
+        },
+        ...(viewerId
+          ? {
+              votes: { where: { userId: viewerId }, select: { voteType: true } },
+              bookmarks: { where: { userId: viewerId }, select: { id: true } },
+            }
+          : {}),
+        comments: {
+          where: VISIBLE_PARENT_COMMENT_WHERE,
+          orderBy: [{ totalVotes: "desc" }, { createdAt: "desc" }],
+          take: COMMENT_PAGE_SIZE,
+          include: {
+            author: { select: AUTHOR_SELECT },
+            ...(viewerId
+              ? { votes: { where: { userId: viewerId }, select: { voteType: true } } }
+              : {}),
+          },
+        },
+      },
+    });
+
+    if (!question) return null;
+
+    const [siblings, pendingCorrections] = await Promise.all([
+      question.paperId && question.questionNumber
+        ? prisma.examQuestion.findMany({
+            where: {
+              paperId: question.paperId,
+              isDeleted: false,
+              questionNumber: {
+                in: [question.questionNumber - 1, question.questionNumber + 1],
+              },
+            },
+            select: { slug: true, questionNumber: true },
+            orderBy: { questionNumber: "asc" },
+          })
+        : Promise.resolve([]),
+      prisma.questionCorrection.count({
+        where: { questionId: question.id, status: "PENDING" },
+      }),
+    ]);
+
+    const prevQuestion = siblings.find(
+      (s) => s.questionNumber === (question.questionNumber ?? 0) - 1,
+    );
+    const nextQuestion = siblings.find(
+      (s) => s.questionNumber === (question.questionNumber ?? 0) + 1,
+    );
+
+    return {
+      ...question,
+      prevSlug: prevQuestion?.slug ?? null,
+      nextSlug: nextQuestion?.slug ?? null,
+      pendingCorrections,
+    };
+  },
+);
+
+export async function createExamQuestion(rawInput: unknown) {
+  const auth = await getActiveUser("You must be signed in to post a question.");
+  if (auth.frozen) {
+    return {
+      success: false as const,
+      error: "Your account is frozen and cannot publish questions.",
+    };
+  }
+  const user = auth.user;
+
+  const rateLimit = await checkRateLimit({
+    namespace: "exam-question:create",
+    key: user.id,
+    limit: 20,
+    window: "10 m",
+    onDegraded: "closed",
+  });
+  if (!rateLimit.allowed) {
+    return {
+      success: false as const,
+      error: rateLimit.degraded ? RATE_LIMIT_DEGRADED_ERROR : RATE_LIMIT_ERROR,
+    };
+  }
+
+  const parsed = createExamQuestionSchema.safeParse(rawInput);
+  if (!parsed.success) {
+    return {
+      success: false as const,
+      error: parsed.error.issues[0]?.message ?? "Invalid question payload.",
+    };
+  }
+  const input = parsed.data;
+
+  const subject = await prisma.examSubject.findUnique({
+    where: { id: input.subjectId },
+    select: { id: true, slug: true },
+  });
+  if (!subject) {
+    return { success: false as const, error: "Selected exam subject does not exist." };
+  }
+
+  if (input.unitId) {
+    const unit = await prisma.examSyllabusUnit.findFirst({
+      where: { id: input.unitId, subjectId: subject.id },
+      select: { id: true },
+    });
+    if (!unit) {
+      return { success: false as const, error: "Selected syllabus unit does not belong to this subject." };
+    }
+  }
+
+  const normalizedOpts = normalizeQuestionOptions(input.options);
+  if (normalizedOpts.length < 2) {
+    return { success: false as const, error: "Provide at least 2 valid answer options." };
+  }
+
+  try {
+    assertRichTextWithinLimit(input.stem, MAX_QUESTION_STEM, "Question Stem");
+    if (input.explanation) {
+      assertRichTextWithinLimit(input.explanation, MAX_QUESTION_EXPLANATION, "Explanation");
+    }
+  } catch (err) {
+    return {
+      success: false as const,
+      error: err instanceof Error ? err.message : "Content exceeds maximum length.",
+    };
+  }
+
+  if (stripHtmlTags(input.stem).trim().length < 10) {
+    return { success: false as const, error: "Question stem must be at least 10 characters." };
+  }
+
+  const promotedStem = await promoteContentImages({
+    coverKind: "exam-question-cover",
+    inlineKind: "exam-question-inline",
+    imageUrl: input.imageUrl ?? null,
+    html: input.stem,
+    userId: user.id,
+  });
+  if (!promotedStem.ok) {
+    return { success: false as const, error: promotedStem.error };
+  }
+
+  let publishedExplanation = input.explanation ?? null;
+  if (publishedExplanation) {
+    const promotedExp = await promoteContentImages({
+      coverKind: "exam-question-cover",
+      inlineKind: "exam-question-inline",
+      html: publishedExplanation,
+      userId: user.id,
+    });
+    if (!promotedExp.ok) {
+      return { success: false as const, error: promotedExp.error };
+    }
+    publishedExplanation = promotedExp.publishedHtml;
+  }
+
+  const uniqueSuffix = Date.now().toString(36).slice(-5);
+  const slug = buildQuestionSlug(
+    subject.slug,
+    stripHtmlTags(promotedStem.publishedHtml),
+    input.questionNumber ? `q${input.questionNumber}-${uniqueSuffix}` : uniqueSuffix,
+  );
+
+  const indexable = isQuestionIndexable({
+    stem: promotedStem.publishedHtml,
+    options: normalizedOpts,
+    correctOptionIds: input.correctOptionIds,
+    answerStatus: input.answerStatus,
+    explanation: publishedExplanation,
+    unitId: input.unitId,
+  });
+
+  const created = await prisma.$transaction(async (tx) => {
+    const question = await tx.examQuestion.create({
+      data: {
+        slug,
+        isIndexable: indexable,
+        reviewStatus: "VERIFIED",
+        examType: input.examType,
+        paperKind: input.paperKind,
+        subjectId: subject.id,
+        unitId: input.unitId ?? null,
+        paperId: input.paperId ?? null,
+        questionGroupId: input.questionGroupId ?? null,
+        questionNumber: input.questionNumber ?? null,
+        externalQuestionId: input.externalQuestionId ?? null,
+        topic: input.topic ?? null,
+        questionType: input.questionType,
+        marks: input.marks,
+        negativeMarks: input.negativeMarks,
+        stem: promotedStem.publishedHtml,
+        imageUrl: promotedStem.coverUrl ?? null,
+        imageAlt: input.imageAlt ?? null,
+        options: normalizedOpts as unknown as Prisma.InputJsonValue,
+        correctOptionIds: input.correctOptionIds,
+        answerStatus: input.answerStatus,
+        explanation: publishedExplanation,
+        sourceNotes: input.sourceNotes ?? null,
+        authorId: user.id,
+      },
+    });
+
+    await tx.user.update({
+      where: { id: user.id },
+      data: { examQuestionCount: { increment: 1 } },
+    });
+
+    await tx.userActivity.create({
+      data: {
+        userId: user.id,
+        action: "PUBLISHED",
+        moduleType: "EXAM_QUESTION",
+        entityId: question.id,
+        entityTitle: question.stem.slice(0, 120),
+        contentId: question.id,
+      },
+    });
+
+    return question;
+  });
+
+  revalidateContent("EXAM_QUESTION", user.id);
+  revalidateTag("sitemap-content", { expire: 0 });
+  void notifyFollowersOfActivity({
+    actorId: user.id,
+    type: "examQuestion",
+    targetType: "examQuestion",
+    targetId: created.id,
+    title: "New practice question on Learning Zone",
+    body: `posted a practice question: "${created.stem.slice(0, 72)}"`,
+  });
+
+  return { success: true as const, data: created };
+}
+
+export async function deleteExamQuestion(questionId: string) {
+  const auth = await getActiveUser("You must be signed in to delete a question.");
+  if (auth.frozen) {
+    return { success: false as const, error: "Frozen accounts cannot delete content." };
+  }
+  const user = auth.user;
+
+  const rateLimit = await checkRateLimit({
+    namespace: "exam-question:delete",
+    key: user.id,
+    limit: 30,
+    window: "10 m",
+    onDegraded: "closed",
+  });
+  if (!rateLimit.allowed) {
+    return {
+      success: false as const,
+      error: rateLimit.degraded ? RATE_LIMIT_DEGRADED_ERROR : RATE_LIMIT_ERROR,
+    };
+  }
+
+  const existing = await prisma.examQuestion.findUnique({
+    where: { id: questionId },
+    select: { id: true, authorId: true, totalVotes: true, isDeleted: true },
+  });
+  if (!existing || existing.isDeleted) {
+    return { success: false as const, error: "Question not found." };
+  }
+
+  let deletedByType;
+  try {
+    deletedByType = await resolvePostDeletePermission(user.id, existing.authorId);
+  } catch {
+    return { success: false as const, error: "You do not have permission to delete this question." };
+  }
+
+  await prisma.$transaction(async (tx) => {
+    await tx.examQuestion.update({
+      where: { id: questionId },
+      data: {
+        isDeleted: true,
+        isIndexable: false,
+        deletedByType,
+        deletedById: user.id,
+      },
+    });
+
+    await tx.user.update({
+      where: { id: existing.authorId },
+      data: {
+        examQuestionCount: { decrement: 1 },
+        ...(existing.totalVotes !== 0
+          ? { reputation: { decrement: existing.totalVotes } }
+          : {}),
+      },
+    });
+
+    await hideContentActivity(tx, "EXAM_QUESTION", existing.id);
+    await deleteAllNotificationsForContent(tx, "EXAM_QUESTION", existing.id);
+  });
+
+  await revalidateBookmarkersForDeletedContent("EXAM_QUESTION", existing.id);
+  revalidateContent("EXAM_QUESTION", existing.authorId);
+  revalidateProfileContent(existing.authorId);
+  revalidateTag("sitemap-content", { expire: 0 });
+
+  return { success: true as const, data: { id: existing.id } };
+}
+
+export async function submitQuestionCorrection(rawInput: unknown) {
+  const auth = await getActiveUser("You must be signed in to suggest a correction.");
+  if (auth.frozen) {
+    return {
+      success: false as const,
+      error: "Your account is frozen and cannot submit corrections.",
+    };
+  }
+  const user = auth.user;
+
+  const rateLimit = await checkRateLimit({
+    namespace: "exam-question:correction",
+    key: user.id,
+    limit: 20,
+    window: "10 m",
+    onDegraded: "closed",
+  });
+  if (!rateLimit.allowed) {
+    return {
+      success: false as const,
+      error: rateLimit.degraded ? RATE_LIMIT_DEGRADED_ERROR : RATE_LIMIT_ERROR,
+    };
+  }
+
+  const parsed = submitCorrectionSchema.safeParse(rawInput);
+  if (!parsed.success) {
+    return {
+      success: false as const,
+      error: parsed.error.issues[0]?.message ?? "Invalid correction details.",
+    };
+  }
+  const input = parsed.data;
+
+  const question = await prisma.examQuestion.findUnique({
+    where: { id: input.questionId },
+    select: { id: true, isDeleted: true, isFrozen: true },
+  });
+  if (!question || question.isDeleted || question.isFrozen) {
+    return { success: false as const, error: "This question cannot accept corrections." };
+  }
+
+  const correction = await prisma.questionCorrection.create({
+    data: {
+      questionId: input.questionId,
+      userId: user.id,
+      field: input.field,
+      suggestedAnswerIds: input.suggestedAnswerIds,
+      suggestedText: input.suggestedText ?? null,
+      reason: input.reason,
+      status: "PENDING",
+    },
+  });
+
+  return { success: true as const, data: correction };
+}
+
+export async function reviewQuestionCorrection(
+  correctionId: string,
+  decision: "APPROVED" | "REJECTED",
+  reviewNote?: string,
+) {
+  const user = await requireCurrentUser();
+  if (!(await isUserAdmin(user.id))) {
+    return { success: false as const, error: "Admin access required." };
+  }
+
+  const rateLimit = await checkRateLimit({
+    namespace: "exam-question:review-correction",
+    key: user.id,
+    limit: 60,
+    window: "1 m",
+    onDegraded: "closed",
+  });
+  if (!rateLimit.allowed) {
+    return {
+      success: false as const,
+      error: rateLimit.degraded ? RATE_LIMIT_DEGRADED_ERROR : RATE_LIMIT_ERROR,
+    };
+  }
+
+  const existing = await prisma.questionCorrection.findUnique({
+    where: { id: correctionId },
+    include: { question: true },
+  });
+  if (!existing || existing.status !== "PENDING") {
+    return { success: false as const, error: "Pending correction not found." };
+  }
+
+  await prisma.$transaction(async (tx) => {
+    await tx.questionCorrection.update({
+      where: { id: correctionId },
+      data: {
+        status: decision,
+        reviewedById: user.id,
+        reviewedAt: new Date(),
+        reviewNote: reviewNote?.trim() || null,
+      },
+    });
+
+    if (decision === "APPROVED") {
+      const updates: Prisma.ExamQuestionUpdateInput = {
+        editedAt: new Date(),
+        reviewStatus: "VERIFIED",
+      };
+      if (existing.field === "ANSWER_KEY" && existing.suggestedAnswerIds.length > 0) {
+        updates.correctOptionIds = existing.suggestedAnswerIds;
+        updates.answerStatus =
+          existing.suggestedAnswerIds.length > 1 ? "MULTIPLE" : "SINGLE";
+      } else if (existing.field === "EXPLANATION" && existing.suggestedText) {
+        updates.explanation = existing.suggestedText;
+      } else if (existing.field === "STEM" && existing.suggestedText) {
+        updates.stem = existing.suggestedText;
+      }
+      await tx.examQuestion.update({
+        where: { id: existing.questionId },
+        data: updates,
+      });
+    }
+  });
+
+  revalidateContent("EXAM_QUESTION", existing.question.authorId);
+  return { success: true as const };
+}
+
+export async function startMockAttempt(rawInput: unknown) {
+  const auth = await getActiveUser("You must be signed in to start a timed CBT mock.");
+  if (auth.frozen) {
+    return { success: false as const, error: "Frozen accounts cannot start mocks." };
+  }
+  const user = auth.user;
+
+  const rateLimit = await checkRateLimit({
+    namespace: "exam-mock:start",
+    key: user.id,
+    limit: 20,
+    window: "10 m",
+    onDegraded: "closed",
+  });
+  if (!rateLimit.allowed) {
+    return {
+      success: false as const,
+      error: rateLimit.degraded ? RATE_LIMIT_DEGRADED_ERROR : RATE_LIMIT_ERROR,
+    };
+  }
+
+  const parsed = startMockAttemptSchema.safeParse(rawInput);
+  if (!parsed.success) {
+    return {
+      success: false as const,
+      error: parsed.error.issues[0]?.message ?? "Invalid mock parameters.",
+    };
+  }
+  const input = parsed.data;
+
+  // Fetch sanitized question payload — NEVER include correctOptionIds or
+  // explanation during an active timed attempt.
+  const paper = input.paperId
+    ? await prisma.examPaper.findFirst({
+        where: { id: input.paperId, isPublished: true },
+        select: { id: true, title: true, durationMinutes: true, subjectId: true, examType: true },
+      })
+    : null;
+
+  const take = input.paperId ? 150 : Math.min(input.questionCount ?? 25, 100);
+  const questions = await prisma.examQuestion.findMany({
+    where: {
+      isDeleted: false,
+      ...(input.paperId ? { paperId: input.paperId } : {}),
+      ...(input.subjectId ? { subjectId: input.subjectId } : {}),
+      ...(input.unitId ? { unitId: input.unitId } : {}),
+      ...(!input.paperId ? { examType: input.examType } : {}),
+    },
+    orderBy: input.paperId
+      ? [{ questionNumber: "asc" }, { createdAt: "asc" }]
+      : [{ createdAt: "desc" }],
+    take,
+    select: {
+      id: true,
+      slug: true,
+      questionNumber: true,
+      paperKind: true,
+      questionType: true,
+      marks: true,
+      negativeMarks: true,
+      stem: true,
+      imageUrl: true,
+      imageAlt: true,
+      options: true,
+      unit: { select: { id: true, unitNumber: true, title: true } },
+      questionGroup: {
+        select: { id: true, title: true, stimulusText: true, imageUrl: true, imageAlt: true },
+      },
+    },
+  });
+
+  if (questions.length === 0) {
+    return {
+      success: false as const,
+      error: "No questions available yet for this selection.",
+    };
+  }
+
+  const durationLimitSeconds = paper
+    ? paper.durationMinutes * 60
+    : Math.max(questions.length * 72, 600);
+  const maxScore = questions.reduce((sum, q) => sum + q.marks, 0);
+
+  const attempt = await prisma.mockAttempt.create({
+    data: {
+      userId: user.id,
+      paperId: paper?.id ?? null,
+      examType: paper?.examType ?? input.examType,
+      subjectId: paper?.subjectId ?? input.subjectId ?? null,
+      unitId: input.unitId ?? null,
+      mode: input.mode,
+      status: "IN_PROGRESS",
+      totalQuestions: questions.length,
+      maxScore,
+      durationLimitSeconds,
+    },
+  });
+
+  return {
+    success: true as const,
+    data: {
+      attemptId: attempt.id,
+      title: paper?.title ?? "Custom Practice Test",
+      durationLimitSeconds,
+      questions: questions.map((q) => ({
+        ...q,
+        options: normalizeQuestionOptions(q.options).map((opt) => ({
+          id: opt.id,
+          label: opt.label,
+          text: opt.text,
+          imageUrl: opt.imageUrl ?? null,
+        })),
+      })),
+    },
+  };
+}
+
+export async function submitMockAttempt(rawInput: unknown) {
+  const auth = await getActiveUser("You must be signed in to submit a test.");
+  if (auth.frozen) {
+    return { success: false as const, error: "Frozen accounts cannot submit attempts." };
+  }
+  const user = auth.user;
+
+  const rateLimit = await checkRateLimit({
+    namespace: "exam-mock:submit",
+    key: user.id,
+    limit: 20,
+    window: "10 m",
+    onDegraded: "closed",
+  });
+  if (!rateLimit.allowed) {
+    return {
+      success: false as const,
+      error: rateLimit.degraded ? RATE_LIMIT_DEGRADED_ERROR : RATE_LIMIT_ERROR,
+    };
+  }
+
+  const parsed = submitMockAttemptSchema.safeParse(rawInput);
+  if (!parsed.success) {
+    return {
+      success: false as const,
+      error: parsed.error.issues[0]?.message ?? "Invalid submission payload.",
+    };
+  }
+  const input = parsed.data;
+
+  const attempt = await prisma.mockAttempt.findUnique({
+    where: { id: input.attemptId },
+    select: {
+      id: true,
+      userId: true,
+      paperId: true,
+      subjectId: true,
+      unitId: true,
+      status: true,
+      durationLimitSeconds: true,
+    },
+  });
+  if (!attempt || attempt.userId !== user.id) {
+    return { success: false as const, error: "Mock attempt not found." };
+  }
+  if (attempt.status !== "IN_PROGRESS") {
+    return { success: true as const, data: { attemptId: attempt.id } };
+  }
+
+  const questionIds = [...new Set(input.responses.map((r) => r.questionId))];
+  const questions = attempt.paperId
+    ? await prisma.examQuestion.findMany({
+        where: { paperId: attempt.paperId, isDeleted: false },
+        select: {
+          id: true,
+          correctOptionIds: true,
+          answerStatus: true,
+          marks: true,
+          negativeMarks: true,
+        },
+      })
+    : await prisma.examQuestion.findMany({
+        where: { id: { in: questionIds }, isDeleted: false },
+        select: {
+          id: true,
+          correctOptionIds: true,
+          answerStatus: true,
+          marks: true,
+          negativeMarks: true,
+        },
+      });
+
+  const responseByQ = new Map(
+    input.responses.map((r) => [r.questionId, r] as const),
+  );
+  const selectedMap = new Map(
+    input.responses.map((r) => [r.questionId, r.selectedOptionIds] as const),
+  );
+
+  const summary = gradeMockAttempt(questions, selectedMap);
+  const clampedTime = Math.min(
+    Math.max(0, input.timeTakenSeconds),
+    attempt.durationLimitSeconds + 60,
+  );
+  const outcomeByQ = new Map(summary.outcomes.map((o) => [o.questionId, o]));
+
+  await prisma.$transaction(async (tx) => {
+    await tx.mockAttempt.update({
+      where: { id: attempt.id },
+      data: {
+        status: "SUBMITTED",
+        totalQuestions: summary.totalQuestions,
+        attemptedCount: summary.attemptedCount,
+        correctCount: summary.correctCount,
+        incorrectCount: summary.incorrectCount,
+        score: summary.score,
+        maxScore: summary.maxScore,
+        accuracy: summary.accuracy,
+        timeTakenSeconds: clampedTime,
+        submittedAt: new Date(),
+      },
+    });
+
+    if (questions.length > 0) {
+      await tx.mockResponse.createMany({
+        data: questions.map((q) => {
+          const submitted = responseByQ.get(q.id);
+          const outcome = outcomeByQ.get(q.id);
+          return {
+            attemptId: attempt.id,
+            questionId: q.id,
+            selectedOptionIds: submitted?.selectedOptionIds ?? [],
+            isCorrect: outcome?.attempted ? outcome.isCorrect : null,
+            isMarkedForReview: submitted?.isMarkedForReview ?? false,
+            timeSpentSeconds: submitted?.timeSpentSeconds ?? 0,
+          };
+        }),
+        skipDuplicates: true,
+      });
+
+      for (const q of questions) {
+        const outcome = outcomeByQ.get(q.id);
+        if (!outcome?.attempted) continue;
+        await tx.examQuestion.update({
+          where: { id: q.id },
+          data: {
+            attemptCount: { increment: 1 },
+            ...(outcome.isCorrect ? { correctCount: { increment: 1 } } : {}),
+          },
+        });
+      }
+    }
+
+    if (attempt.paperId) {
+      await tx.examPaper.update({
+        where: { id: attempt.paperId },
+        data: { attemptCount: { increment: 1 } },
+      });
+    }
+  });
+
+  return {
+    success: true as const,
+    data: {
+      attemptId: attempt.id,
+      score: summary.score,
+      maxScore: summary.maxScore,
+      accuracy: summary.accuracy,
+    },
+  };
+}
+
+export async function getMockAttemptResultAndLeaderboard(attemptId: string) {
+  const viewer = await requireCurrentUser("Sign in to view your mock result.");
+
+  const attempt = await prisma.mockAttempt.findUnique({
+    where: { id: attemptId },
+    include: {
+      paper: { select: { id: true, title: true, slug: true } },
+      subject: { select: { id: true, name: true, slug: true } },
+      unit: { select: { id: true, unitNumber: true, title: true } },
+      responses: {
+        include: {
+          question: {
+            select: {
+              id: true,
+              slug: true,
+              questionNumber: true,
+              stem: true,
+              options: true,
+              correctOptionIds: true,
+              answerStatus: true,
+              explanation: true,
+              marks: true,
+              unit: { select: { unitNumber: true, title: true } },
+            },
+          },
+        },
+        orderBy: { question: { questionNumber: "asc" } },
+      },
+    },
+  });
+
+  const viewerIsAdmin = attempt && attempt.userId !== viewer.id ? await isUserAdmin(viewer.id) : false;
+  if (!attempt || (attempt.userId !== viewer.id && !viewerIsAdmin)) {
+    return null;
+  }
+
+  let rankSummary: { rank: number; totalParticipants: number; percentile: number } | null =
+    null;
+  let leaderboard: Array<{
+    attemptId: string;
+    userId: string;
+    name: string | null;
+    handle: string | null;
+    avatarUrl: string | null;
+    score: number;
+    maxScore: number;
+    accuracy: number;
+    timeTakenSeconds: number;
+    rank: number;
+  }> = [];
+
+  if (attempt.paperId && attempt.status === "SUBMITTED") {
+    const ranked = await prisma.$queryRaw<
+      Array<{
+        attemptId: string;
+        userId: string;
+        name: string | null;
+        handle: string | null;
+        avatarUrl: string | null;
+        score: number;
+        maxScore: number;
+        accuracy: number;
+        timeTakenSeconds: number;
+        rank: bigint;
+        totalParticipants: bigint;
+      }>
+    >`
+      WITH ranked AS (
+        SELECT
+          m."id" AS "attemptId",
+          m."userId",
+          u."name",
+          u."handle",
+          u."avatarUrl",
+          m."score",
+          m."maxScore",
+          m."accuracy",
+          m."timeTakenSeconds",
+          RANK() OVER (ORDER BY m."score" DESC, m."timeTakenSeconds" ASC) AS rank,
+          COUNT(*) OVER () AS "totalParticipants"
+        FROM "MockAttempt" m
+        JOIN "User" u ON u."id" = m."userId"
+        WHERE m."paperId" = ${attempt.paperId}
+          AND m."status" = 'SUBMITTED'
+      )
+      SELECT * FROM ranked
+      WHERE rank <= 10 OR "attemptId" = ${attempt.id}
+      ORDER BY rank ASC, "timeTakenSeconds" ASC
+    `;
+
+    const mine = ranked.find((r) => r.attemptId === attempt.id);
+    if (mine) {
+      const rank = Number(mine.rank);
+      const total = Number(mine.totalParticipants);
+      const percentile =
+        total <= 1 ? 100 : Math.round(((total - rank) / (total - 1)) * 1000) / 10;
+      rankSummary = { rank, totalParticipants: total, percentile };
+    }
+
+    leaderboard = ranked
+      .filter((r) => Number(r.rank) <= 10)
+      .map((r) => ({
+        attemptId: r.attemptId,
+        userId: r.userId,
+        name: r.name,
+        handle: r.handle,
+        avatarUrl: r.avatarUrl,
+        score: r.score,
+        maxScore: r.maxScore,
+        accuracy: r.accuracy,
+        timeTakenSeconds: r.timeTakenSeconds,
+        rank: Number(r.rank),
+      }));
+  }
+
+  return { attempt, rankSummary, leaderboard };
+}

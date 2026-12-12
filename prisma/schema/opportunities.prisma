@@ -1,0 +1,519 @@
+enum CallForPaperCategory {
+  CONFERENCE
+  BOOK_CHAPTER
+  JOURNAL
+  WORKSHOP
+  SYMPOSIUM
+}
+
+/// Degree level of an admission notice. Admissions are research-only: PhD, an
+/// MS/MSc by Research (IIT/IISc "MSR"), or another research degree. The
+/// migration remaps legacy taught-degree rows into these values.
+enum AdmissionLevel {
+  PHD
+  MS_BY_RESEARCH
+  OTHER
+}
+
+/// Kind of academic position. `POSTDOC` is listed first because it is the
+/// primary use case; `OTHER` is the DB default so pre-existing rows stay valid.
+enum PositionType {
+  POSTDOC
+  RESEARCH_ASSISTANT
+  RESEARCH_ASSOCIATE
+  RESEARCH_FELLOW
+  FACULTY
+  PHD_RESEARCHER
+  OTHER
+}
+
+enum EmploymentType {
+  PERMANENT
+  CONTRACTUAL
+  ADHOC
+  VISITING
+  GUEST
+  OTHER
+}
+
+model ResearchGrantBookmark {
+  id              String   @id @default(cuid())
+  researchGrantId String
+  userId          String
+  createdAt       DateTime @default(now())
+
+  researchGrant ResearchGrant @relation(fields: [researchGrantId], references: [id], onDelete: Cascade)
+  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([researchGrantId, userId])
+  @@index([userId, createdAt(sort: Desc)])
+}
+
+model CallForPaperBookmark {
+  id             String   @id @default(cuid())
+  callForPaperId String
+  userId         String
+  createdAt      DateTime @default(now())
+
+  callForPaper CallForPaper @relation(fields: [callForPaperId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([callForPaperId, userId])
+  @@index([userId, createdAt(sort: Desc)])
+}
+
+model AdmissionBookmark {
+  id          String   @id @default(cuid())
+  admissionId String
+  userId      String
+  createdAt   DateTime @default(now())
+
+  admission Admission @relation(fields: [admissionId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([admissionId, userId])
+  @@index([userId, createdAt(sort: Desc)])
+}
+
+model AcademicPositionBookmark {
+  id                 String   @id @default(cuid())
+  academicPositionId String
+  userId             String
+  createdAt          DateTime @default(now())
+
+  academicPosition AcademicPosition @relation(fields: [academicPositionId], references: [id], onDelete: Cascade)
+  user             User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([academicPositionId, userId])
+  @@index([userId, createdAt(sort: Desc)])
+}
+
+model ResearchGrant {
+  id              String    @id @default(cuid())
+  title           String
+  amount          String?
+  description     String
+  applyLink       String?
+  infoLink        String?
+  /// Last date to apply. Orderable; `deadlineLabel` overrides its display.
+  deadline        DateTime?
+  /// Free-text override for vague deadlines ("Rolling", "Open until filled").
+  deadlineLabel   String?
+  /// Who can apply, in plain text.
+  eligibility     String?
+  authorId        String
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  editedAt        DateTime?
+  isFrozen        Boolean   @default(false)
+  hasActiveAppeal Boolean   @default(false)
+
+  // ZERO-COMPUTE FIELDS
+  totalVotes     Int                         @default(0)
+  totalBookmarks Int                         @default(0)
+  totalComments  Int                         @default(0)
+  trendingScore  Float                       @default(0)
+  isDeleted      Boolean                     @default(false)
+  deletedByType  DeletedByType?
+  deletedById    String?
+  reportCount    Int                         @default(0)
+  /// pgvector MiniLM embedding (384d), written only by the background
+  /// embedding worker. Unsupported in Prisma Client; see
+  /// docs/semantic-embeddings.md.
+  embedding      Unsupported("vector(384)")?
+
+  author    User                    @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  comments  ResearchGrantComment[]
+  votes     ResearchGrantVote[]
+  bookmarks ResearchGrantBookmark[]
+
+  @@index([createdAt(sort: Desc)])
+  @@index([authorId, createdAt(sort: Desc)])
+  @@index([trendingScore(sort: Desc)])
+  // Deadline ordering for the list controls.
+  @@index([isDeleted, deadline])
+}
+
+model ResearchGrantVote {
+  id              String        @id @default(cuid())
+  researchGrantId String
+  userId          String
+  voteType        VoteType
+  createdAt       DateTime      @default(now())
+  researchGrant   ResearchGrant @relation(fields: [researchGrantId], references: [id], onDelete: Cascade)
+  user            User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([researchGrantId, userId])
+}
+
+model ResearchGrantComment {
+  id              String    @id @default(cuid())
+  content         String
+  researchGrantId String
+  parentId        String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  editedAt        DateTime?
+
+  // TOMBSTONING & COUNTERS
+  authorId        String
+  totalVotes      Int            @default(0)
+  totalReplies    Int            @default(0)
+  reportCount     Int            @default(0)
+  isDeleted       Boolean        @default(false)
+  deletedByType   DeletedByType?
+  deletedById     String?
+  isFrozen        Boolean        @default(false)
+  hasActiveAppeal Boolean        @default(false)
+
+  researchGrant ResearchGrant              @relation(fields: [researchGrantId], references: [id], onDelete: Cascade)
+  author        User                       @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  parent        ResearchGrantComment?      @relation("ResearchGrantReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies       ResearchGrantComment[]     @relation("ResearchGrantReplies")
+  votes         ResearchGrantCommentVote[]
+  mentions      Json?
+
+  @@index([researchGrantId, createdAt(sort: Desc)])
+}
+
+model ResearchGrantCommentVote {
+  id        String               @id @default(cuid())
+  commentId String
+  userId    String
+  voteType  VoteType
+  createdAt DateTime             @default(now())
+  comment   ResearchGrantComment @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  user      User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([commentId, userId])
+}
+
+model CallForPaper {
+  id               String               @id @default(cuid())
+  title            String
+  category         CallForPaperCategory @default(CONFERENCE)
+  eventDate        DateTime?
+  location         String?
+  description      String
+  imageUrl         String?
+  deadline         DateTime?
+  notificationLink String?
+  applyLink        String?
+  publisher        String?
+  journalId        String?
+  createdAt        DateTime             @default(now())
+  updatedAt        DateTime             @updatedAt
+  editedAt         DateTime?
+  authorId         String
+  isFrozen         Boolean              @default(false)
+  hasActiveAppeal  Boolean              @default(false)
+
+  // ZERO-COMPUTE FIELDS
+  totalVotes     Int                         @default(0)
+  totalBookmarks Int                         @default(0)
+  totalComments  Int                         @default(0)
+  trendingScore  Float                       @default(0)
+  isDeleted      Boolean                     @default(false)
+  deletedByType  DeletedByType?
+  deletedById    String?
+  reportCount    Int                         @default(0)
+  /// pgvector MiniLM embedding (384d), written only by the background
+  /// embedding worker. Unsupported in Prisma Client; see
+  /// docs/semantic-embeddings.md.
+  embedding      Unsupported("vector(384)")?
+
+  author  User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  journal Journal? @relation(fields: [journalId], references: [id], onDelete: SetNull)
+
+  votes     CallForPaperVote[]
+  bookmarks CallForPaperBookmark[]
+  comments  CallForPaperComment[]
+
+  @@index([createdAt(sort: Desc)])
+  @@index([authorId, createdAt(sort: Desc)])
+  @@index([trendingScore(sort: Desc)])
+  // Filter + deadline/event-date paths for the list controls.
+  @@index([isDeleted, deadline])
+  @@index([isDeleted, eventDate])
+  @@index([isDeleted, category])
+}
+
+model CallForPaperVote {
+  id             String       @id @default(cuid())
+  callForPaperId String
+  userId         String
+  voteType       VoteType
+  createdAt      DateTime     @default(now())
+  callForPaper   CallForPaper @relation(fields: [callForPaperId], references: [id], onDelete: Cascade)
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([callForPaperId, userId])
+}
+
+model CallForPaperComment {
+  id             String    @id @default(cuid())
+  content        String
+  callForPaperId String
+  parentId       String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  editedAt       DateTime?
+
+  // TOMBSTONING & COUNTERS
+  authorId        String
+  totalVotes      Int            @default(0)
+  totalReplies    Int            @default(0)
+  reportCount     Int            @default(0)
+  isDeleted       Boolean        @default(false)
+  deletedByType   DeletedByType?
+  deletedById     String?
+  isFrozen        Boolean        @default(false)
+  hasActiveAppeal Boolean        @default(false)
+
+  callForPaper CallForPaper @relation(fields: [callForPaperId], references: [id], onDelete: Cascade)
+  author       User         @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  parent  CallForPaperComment?  @relation("CallForPaperReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies CallForPaperComment[] @relation("CallForPaperReplies")
+
+  votes    CallForPaperCommentVote[]
+  mentions Json?
+
+  @@index([callForPaperId, createdAt(sort: Desc)])
+}
+
+model CallForPaperCommentVote {
+  id        String              @id @default(cuid())
+  commentId String
+  userId    String
+  voteType  VoteType
+  createdAt DateTime            @default(now())
+  comment   CallForPaperComment @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  user      User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([commentId, userId])
+}
+
+model Admission {
+  id               String         @id @default(cuid())
+  university       String
+  /// Optional: an admission can apply to the whole institution rather than one
+  /// department, and one notice may cover multiple departments.
+  department       String?
+  /// City/state/country of the institution. Search is served by
+  /// `Admission_location_trgm_idx`, maintained in the search migration because
+  /// Prisma cannot model a pg_trgm operator-class index.
+  location         String?
+  level            AdmissionLevel @default(PHD)
+  /// Null for rolling admissions, where the institution does not publish a fixed closing date.
+  deadline         DateTime?
+  isRolling        Boolean        @default(false)
+  description      String
+  imageUrl         String?
+  notificationLink String?
+  applyLink        String?
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+  editedAt         DateTime?
+  authorId         String
+  isFrozen         Boolean        @default(false)
+  hasActiveAppeal  Boolean        @default(false)
+
+  // ZERO-COMPUTE FIELDS
+  totalVotes     Int                         @default(0)
+  totalBookmarks Int                         @default(0)
+  totalComments  Int                         @default(0)
+  trendingScore  Float                       @default(0)
+  isDeleted      Boolean                     @default(false)
+  deletedByType  DeletedByType?
+  deletedById    String?
+  reportCount    Int                         @default(0)
+  /// pgvector MiniLM embedding (384d), written only by the background
+  /// embedding worker. Unsupported in Prisma Client; see
+  /// docs/semantic-embeddings.md.
+  embedding      Unsupported("vector(384)")?
+
+  author User @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  votes     AdmissionVote[]
+  bookmarks AdmissionBookmark[]
+  comments  AdmissionComment[]
+
+  @@index([createdAt(sort: Desc)])
+  @@index([authorId, createdAt(sort: Desc)])
+  @@index([trendingScore(sort: Desc)])
+  // Filter + deadline paths for the list controls.
+  @@index([isDeleted, deadline])
+  @@index([isDeleted, level])
+}
+
+model AdmissionVote {
+  id          String    @id @default(cuid())
+  admissionId String
+  userId      String
+  voteType    VoteType
+  createdAt   DateTime  @default(now())
+  admission   Admission @relation(fields: [admissionId], references: [id], onDelete: Cascade)
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([admissionId, userId])
+}
+
+model AdmissionComment {
+  id          String    @id @default(cuid())
+  content     String
+  admissionId String
+  parentId    String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  editedAt    DateTime?
+
+  // TOMBSTONING & COUNTERS
+  authorId        String
+  totalVotes      Int            @default(0)
+  totalReplies    Int            @default(0)
+  reportCount     Int            @default(0)
+  isDeleted       Boolean        @default(false)
+  deletedByType   DeletedByType?
+  deletedById     String?
+  isFrozen        Boolean        @default(false)
+  hasActiveAppeal Boolean        @default(false)
+
+  admission Admission @relation(fields: [admissionId], references: [id], onDelete: Cascade)
+  author    User      @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  parent  AdmissionComment?  @relation("AdmissionReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies AdmissionComment[] @relation("AdmissionReplies")
+
+  votes    AdmissionCommentVote[]
+  mentions Json?
+
+  @@index([admissionId, createdAt(sort: Desc)])
+}
+
+model AdmissionCommentVote {
+  id        String           @id @default(cuid())
+  commentId String
+  userId    String
+  voteType  VoteType
+  createdAt DateTime         @default(now())
+  comment   AdmissionComment @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([commentId, userId])
+}
+
+model AcademicPosition {
+  id               String         @id @default(cuid())
+  title            String
+  institution      String
+  department       String?
+  subject          String?
+  positionType     PositionType   @default(OTHER)
+  employmentType   EmploymentType @default(OTHER)
+  salaryOrStipend  String?
+  contractDuration String?
+  durationValue    Float?
+  durationUnit     String?
+  startDate        DateTime?
+  location         String?
+  isRemote         Boolean        @default(false)
+  /// Null for rolling applications, where the institution does not publish a fixed closing date.
+  deadline         DateTime?
+  isRolling        Boolean        @default(false)
+  description      String
+  imageUrl         String?
+  notificationLink String?
+  applyLink        String?
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+  editedAt         DateTime?
+  authorId         String
+  isFrozen         Boolean        @default(false)
+  hasActiveAppeal  Boolean        @default(false)
+
+  // ZERO-COMPUTE FIELDS
+  totalVotes     Int                         @default(0)
+  totalBookmarks Int                         @default(0)
+  totalComments  Int                         @default(0)
+  trendingScore  Float                       @default(0)
+  isDeleted      Boolean                     @default(false)
+  deletedByType  DeletedByType?
+  deletedById    String?
+  reportCount    Int                         @default(0)
+  /// pgvector MiniLM embedding (384d), written only by the background
+  /// embedding worker. Unsupported in Prisma Client; see
+  /// docs/semantic-embeddings.md.
+  embedding      Unsupported("vector(384)")?
+
+  author User @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  votes     AcademicPositionVote[]
+  bookmarks AcademicPositionBookmark[]
+  comments  AcademicPositionComment[]
+
+  @@index([createdAt(sort: Desc)])
+  @@index([authorId, createdAt(sort: Desc)])
+  @@index([trendingScore(sort: Desc)])
+  // Filter + deadline/start-date paths for the list controls.
+  @@index([isDeleted, deadline])
+  @@index([isDeleted, startDate])
+  @@index([isDeleted, positionType])
+  @@index([isDeleted, employmentType])
+}
+
+model AcademicPositionVote {
+  id                 String           @id @default(cuid())
+  academicPositionId String
+  userId             String
+  voteType           VoteType
+  createdAt          DateTime         @default(now())
+  academicPosition   AcademicPosition @relation(fields: [academicPositionId], references: [id], onDelete: Cascade)
+  user               User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([academicPositionId, userId])
+}
+
+model AcademicPositionComment {
+  id                 String    @id @default(cuid())
+  content            String
+  academicPositionId String
+  parentId           String?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+  editedAt           DateTime?
+
+  // TOMBSTONING & COUNTERS
+  authorId        String
+  totalVotes      Int            @default(0)
+  totalReplies    Int            @default(0)
+  reportCount     Int            @default(0)
+  isDeleted       Boolean        @default(false)
+  deletedByType   DeletedByType?
+  deletedById     String?
+  isFrozen        Boolean        @default(false)
+  hasActiveAppeal Boolean        @default(false)
+
+  academicPosition AcademicPosition @relation(fields: [academicPositionId], references: [id], onDelete: Cascade)
+  author           User             @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  parent  AcademicPositionComment?  @relation("AcademicPositionReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies AcademicPositionComment[] @relation("AcademicPositionReplies")
+
+  votes    AcademicPositionCommentVote[]
+  mentions Json?
+
+  @@index([academicPositionId, createdAt(sort: Desc)])
+}
+
+model AcademicPositionCommentVote {
+  id        String                  @id @default(cuid())
+  commentId String
+  userId    String
+  voteType  VoteType
+  createdAt DateTime                @default(now())
+  comment   AcademicPositionComment @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  user      User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([commentId, userId])
+}

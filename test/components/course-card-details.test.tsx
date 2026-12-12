@@ -17,7 +17,7 @@ import type { CourseWithAuthor } from "@/types/cards";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
-  usePathname: () => "/learn",
+  usePathname: () => "/courses",
 }));
 
 vi.mock("next/link", () => ({

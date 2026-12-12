@@ -230,7 +230,7 @@ export function ArticleComposer({
       </div>
 
       {activeTab === "build" ? (
-        <>
+        <div className="sb-surface-strong flex flex-col gap-5 p-4 sm:p-6 md:p-10">
           <CautionNote />
           <div className="space-y-6">
           <div className="grid gap-6 md:grid-cols-2">
@@ -297,7 +297,24 @@ export function ArticleComposer({
             </div>
           </div>
           </div>
-        </>
+
+          <div className="flex justify-end gap-3 border-t border-slate-100 pt-4 dark:border-slate-800">
+            <FormCancelButton />
+            <SubmitBtnWithAuth
+              disabled={isPending || isFormOverLimit}
+              loadingText={mode === "edit" ? "Saving..." : "Publishing..."}
+              className="sb-button-accent"
+            >
+              {isPending
+                ? mode === "edit"
+                  ? "Saving..."
+                  : "Publishing..."
+                : mode === "edit"
+                  ? "Save Changes"
+                  : "Publish Blog"}
+            </SubmitBtnWithAuth>
+          </div>
+        </div>
       ) : (
         <section className="sb-surface-strong flex min-h-180 min-w-0 flex-col overflow-hidden border border-slate-200/70">
           <div className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-100 px-6 py-4 dark:border-slate-800">
@@ -325,25 +342,6 @@ export function ArticleComposer({
             </div>
           </div>
         </section>
-      )}
-
-      {activeTab === "build" && (
-        <div className="flex justify-end gap-3 border-t border-slate-100 pt-4">
-        <FormCancelButton />
-        <SubmitBtnWithAuth
-          disabled={isPending || isFormOverLimit}
-          loadingText={mode === "edit" ? "Saving..." : "Publishing..."}
-          className="sb-button-accent"
-        >
-          {isPending
-            ? mode === "edit"
-              ? "Saving..."
-              : "Publishing..."
-            : mode === "edit"
-              ? "Save Changes"
-              : "Publish Blog"}
-        </SubmitBtnWithAuth>
-        </div>
       )}
     </form>
   );

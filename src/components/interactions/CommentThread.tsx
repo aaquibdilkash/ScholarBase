@@ -63,6 +63,7 @@ const COMMENT_REPORT_MODULE: Record<CommentEntityType, ReportModule> = {
   researchGrant: "RESEARCH_GRANT_COMMENT",
   course: "COURSE_COMMENT",
   exam: "EXAM_COMMENT",
+  examQuestion: "EXAM_QUESTION_COMMENT",
   contribution: "CONTRIBUTION_COMMENT",
   
   survey: "SURVEY_COMMENT",

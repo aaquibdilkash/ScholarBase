@@ -1,0 +1,285 @@
+enum SurveyQuestionType {
+  SHORT_TEXT
+  LONG_TEXT
+  MULTIPLE_CHOICE
+  CHECKBOXES
+  DROPDOWN
+  RATING
+  LINEAR_SCALE
+  DATE
+  LIKERT_SCALE
+  MATRIX_LIKERT
+}
+
+enum SurveyMatrixMode {
+  SINGLE
+  MULTIPLE
+}
+
+enum SurveyPrivacy {
+  ANONYMOUS
+  NON_ANONYMOUS
+  HYBRID
+}
+
+enum SurveyStatus {
+  OPEN
+  CLOSED
+}
+
+model SurveyBookmark {
+  id        String   @id @default(cuid())
+  surveyId  String
+  userId    String
+  createdAt DateTime @default(now())
+
+  researchSurvey ResearchSurvey @relation(fields: [surveyId], references: [id], onDelete: Cascade)
+  user           User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([surveyId, userId])
+  @@index([userId, createdAt(sort: Desc)])
+}
+
+model ResearchSurvey {
+  id              String        @id @default(cuid())
+  title           String
+  description     String?
+  privacy         SurveyPrivacy @default(HYBRID)
+  status          SurveyStatus  @default(OPEN)
+  shareData       Boolean       @default(false)
+
+  // PUBLIC RESPONSES: when false, a respondent does not need a ScholarBase
+  // account. Guest responses are always stored with respondentId = null and
+  // isAnonymous = true; signed-in respondents keep the one-response-per-survey
+  // upsert rule. Defaults to true so every pre-existing survey is unchanged.
+  loginRequired   Boolean       @default(true)
+  authorId        String
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  editedAt        DateTime?
+  isFrozen        Boolean       @default(false)
+  hasActiveAppeal Boolean       @default(false)
+
+  // ZERO-COMPUTE FIELDS
+  totalVotes     Int                         @default(0)
+  totalBookmarks Int                         @default(0)
+  totalComments  Int                         @default(0)
+  totalResponses Int                         @default(0)
+  totalQuestions Int                         @default(0)
+  totalBlocks    Int                         @default(0)
+  trendingScore  Float                       @default(0)
+  isDeleted      Boolean                     @default(false)
+  deletedByType  DeletedByType?
+  deletedById    String?
+  reportCount    Int                         @default(0)
+  /// pgvector MiniLM embedding (384d), written only by the background
+  /// embedding worker. Unsupported in Prisma Client; see
+  /// docs/semantic-embeddings.md.
+  embedding      Unsupported("vector(384)")?
+
+  // IRB CONSENT GATE: when required, respondents must accept the terms
+  // before the first question is shown. The accepted timestamp is stored on
+  // SurveyResponse.consentedAt as the auditable record.
+  consentRequired Boolean @default(false)
+  consentText     String?
+
+  author User @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  blocks    SurveyBlock[]
+  questions SurveyQuestion[]
+  responses SurveyResponse[]
+  votes     SurveyVote[]
+  bookmarks SurveyBookmark[]
+  comments  SurveyComment[]
+
+  @@index([createdAt(sort: Desc)])
+  @@index([authorId, createdAt(sort: Desc)])
+  @@index([trendingScore(sort: Desc)])
+}
+
+model SurveyBlock {
+  id             String   @id @default(cuid())
+  surveyId       String
+  title          String
+  order          Int
+  // Randomize question order within this block per respondent.
+  randomizeOrder Boolean  @default(false)
+  createdAt      DateTime @default(now())
+
+  survey    ResearchSurvey   @relation(fields: [surveyId], references: [id], onDelete: Cascade)
+  questions SurveyQuestion[]
+
+  // IDEMPOTENCY: client-generated key for a section created in the builder that
+  // has not been persisted yet. A retried submit updates the same row instead of
+  // creating a duplicate section. NULL for all pre-existing rows.
+  clientKey String?
+
+  @@unique([surveyId, clientKey])
+  @@index([surveyId, order(sort: Asc)])
+}
+
+model SurveyQuestion {
+  id         String             @id @default(cuid())
+  surveyId   String
+  type       SurveyQuestionType
+  title      String
+  required   Boolean            @default(false)
+  order      Int
+  minValue   Int?
+  maxValue   Int?
+  archivedAt DateTime?
+  createdAt  DateTime           @default(now())
+  updatedAt  DateTime           @updatedAt
+  editedAt   DateTime?
+
+  // ORDER-BIAS CONTROL: shuffle choice options per respondent (seed stored
+  // on SurveyResponse.randomizationSeed so the displayed order is
+  // reconstructible at analysis time).
+  shuffleOptions Boolean @default(false)
+
+  // SKIP LOGIC: evaluated client-side for rendering and re-validated
+  // server-side on submit. Array of { operator, value, skipToOrder } where
+  // operator is "equals" | "not_equals" | "includes" and skipToOrder is the
+  // order of the first question to show when the rule matches. Questions
+  // between this question and skipToOrder (exclusive) are skipped.
+  skipLogic Json?
+
+  // MATRIX_LIKERT: column labels (array of strings); rows are the question
+  // options. Answers are stored as { [rowOptionValue]: columnIndex } for
+  // SINGLE, or { [rowOptionValue]: columnIndex[] } for MULTIPLE.
+  columnLabels Json?
+  matrixMode   SurveyMatrixMode @default(SINGLE)
+
+  blockId String?
+  block   SurveyBlock?           @relation(fields: [blockId], references: [id], onDelete: SetNull)
+  survey  ResearchSurvey         @relation(fields: [surveyId], references: [id], onDelete: Cascade)
+  options SurveyQuestionOption[]
+  answers SurveyAnswer[]
+
+  // ZERO-COMPUTE FIELDS
+  totalAnswers Int @default(0)
+
+  // IDEMPOTENCY: client-generated key for a question created in the builder
+  // (ids are prefixed NEW_QUESTION_ID_PREFIX) that has not been persisted yet.
+  // A retried submit updates the same row instead of creating a duplicate.
+  // NULL for all pre-existing rows, which Postgres permits in a unique index.
+  clientKey String?
+
+  @@unique([surveyId, clientKey])
+  @@index([surveyId, order(sort: Asc)])
+}
+
+model SurveyQuestionOption {
+  id         String         @id @default(cuid())
+  questionId String
+  value      String
+  label      String
+  order      Int
+  archivedAt DateTime?
+  createdAt  DateTime       @default(now())
+  updatedAt  DateTime       @updatedAt
+  editedAt   DateTime?
+  question   SurveyQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@index([questionId, order(sort: Asc)])
+}
+
+model SurveyResponse {
+  id           String    @id @default(cuid())
+  surveyId     String
+  respondentId String?
+  isAnonymous  Boolean   @default(false)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  editedAt     DateTime?
+
+  // IRB AUDIT TRAIL: when the survey has a consent gate, the moment the
+  // respondent accepted the terms.
+  consentedAt DateTime?
+
+  // RESPONSE QUALITY METADATA: startedAt defaults to creation; completedAt
+  // is stamped on submit so completion duration is derivable for screening
+  // careless responses.
+  startedAt   DateTime  @default(now())
+  completedAt DateTime?
+
+  // Seed used for option/block shuffling so the exact order a respondent
+  // saw is reconstructible at analysis time.
+  randomizationSeed Int?
+  survey            ResearchSurvey @relation(fields: [surveyId], references: [id], onDelete: Cascade)
+  respondent        User?          @relation(fields: [respondentId], references: [id], onDelete: Cascade)
+  answers           SurveyAnswer[]
+
+  // INDEX: hasUserResponded + submitSurveyResponse duplicate guard
+  @@index([surveyId, respondentId])
+  @@index([surveyId, createdAt(sort: Desc)])
+}
+
+model SurveyAnswer {
+  id         String @id @default(cuid())
+  responseId String
+  questionId String
+  value      Json // JSON string for multiple values
+
+  response SurveyResponse @relation(fields: [responseId], references: [id], onDelete: Cascade)
+  question SurveyQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@index([responseId])
+  @@index([questionId])
+}
+
+model SurveyVote {
+  id        String         @id @default(cuid())
+  surveyId  String
+  userId    String
+  voteType  VoteType
+  createdAt DateTime       @default(now())
+  survey    ResearchSurvey @relation(fields: [surveyId], references: [id], onDelete: Cascade)
+  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([surveyId, userId])
+}
+
+model SurveyComment {
+  id        String    @id @default(cuid())
+  content   String
+  surveyId  String
+  parentId  String?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  editedAt  DateTime?
+
+  // TOMBSTONING & COUNTERS
+  authorId        String
+  totalVotes      Int            @default(0)
+  totalReplies    Int            @default(0)
+  reportCount     Int            @default(0)
+  isDeleted       Boolean        @default(false)
+  deletedByType   DeletedByType?
+  deletedById     String?
+  isFrozen        Boolean        @default(false)
+  hasActiveAppeal Boolean        @default(false)
+
+  survey ResearchSurvey @relation(fields: [surveyId], references: [id], onDelete: Cascade)
+  author User           @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  parent  SurveyComment?  @relation("SurveyReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies SurveyComment[] @relation("SurveyReplies")
+
+  votes    SurveyCommentVote[]
+  mentions Json?
+
+  @@index([surveyId, createdAt(sort: Desc)])
+}
+
+model SurveyCommentVote {
+  id        String        @id @default(cuid())
+  commentId String
+  userId    String
+  voteType  VoteType
+  createdAt DateTime      @default(now())
+  comment   SurveyComment @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([commentId, userId])
+}

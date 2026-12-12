@@ -1,0 +1,376 @@
+enum ExamType {
+  UGC_NET
+  CSIR_NET
+  SET
+  BET
+  OTHER
+}
+
+enum ExamPaperKind {
+  PAPER_1
+  PAPER_2
+  COMBINED
+}
+
+enum ExamQuestionType {
+  SINGLE_CHOICE
+  MULTI_STATEMENT
+  ASSERTION_REASON
+  MATCH_THE_FOLLOWING
+  SEQUENCE_ORDER
+  PASSAGE_BASED
+  DATA_INTERPRETATION
+}
+
+enum QuestionAnswerStatus {
+  SINGLE
+  MULTIPLE
+  DROPPED
+}
+
+enum QuestionReviewStatus {
+  DRAFT
+  AUTO_EXTRACTED
+  VERIFIED
+  NEEDS_REVIEW
+}
+
+enum CorrectionField {
+  ANSWER_KEY
+  STEM
+  OPTIONS
+  EXPLANATION
+  UNIT_TAG
+  OTHER
+}
+
+enum CorrectionStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum MockAttemptMode {
+  FULL_MOCK
+  PYQ_PAPER
+  UNIT_PRACTICE
+}
+
+enum MockAttemptStatus {
+  IN_PROGRESS
+  SUBMITTED
+  TIMED_OUT
+}
+
+model ExamSubject {
+  id          String        @id @default(cuid())
+  examType    ExamType      @default(UGC_NET)
+  paperKind   ExamPaperKind @default(PAPER_2)
+  code        String
+  name        String
+  slug        String        @unique
+  description String?
+  isActive    Boolean       @default(true)
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  units        ExamSyllabusUnit[]
+  papers       ExamPaper[]
+  questions    ExamQuestion[]
+  mockAttempts MockAttempt[]
+
+  @@unique([examType, paperKind, code])
+  @@index([examType, isActive])
+}
+
+model ExamSyllabusUnit {
+  id          String   @id @default(cuid())
+  subjectId   String
+  unitNumber  Int
+  code        String
+  title       String
+  slug        String
+  topics      String[]
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  subject      ExamSubject    @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  questions    ExamQuestion[]
+  mockAttempts MockAttempt[]
+
+  @@unique([subjectId, unitNumber])
+  @@unique([subjectId, slug])
+  @@index([subjectId, unitNumber])
+}
+
+model ExamPaper {
+  id              String        @id @default(cuid())
+  slug            String        @unique
+  title           String
+  examType        ExamType      @default(UGC_NET)
+  paperKind       ExamPaperKind @default(PAPER_2)
+  subjectId       String
+  year            Int?
+  session         String?
+  shift           String?
+  examDate        DateTime?
+  conductingBody  String?
+  isMockOnly      Boolean       @default(false)
+  durationMinutes Int           @default(120)
+  totalMarks      Int           @default(200)
+  isPublished     Boolean       @default(false)
+  attemptCount    Int           @default(0)
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  subject        ExamSubject     @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  questionGroups QuestionGroup[]
+  questions      ExamQuestion[]
+  mockAttempts   MockAttempt[]
+
+  @@index([examType, subjectId, year(sort: Desc)])
+  @@index([isPublished, createdAt(sort: Desc)])
+}
+
+/// Shared stimulus (Reading Comprehension passage, Data Interpretation chart/table)
+/// linked to 1..N consecutive ExamQuestion rows so standalone SEO pages render full context.
+model QuestionGroup {
+  id           String   @id @default(cuid())
+  paperId      String?
+  title        String?
+  stimulusText String   @db.Text
+  stimulusHtml String?  @db.Text
+  imageUrl     String?
+  imageAlt     String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  paper     ExamPaper?     @relation(fields: [paperId], references: [id], onDelete: SetNull)
+  questions ExamQuestion[]
+
+  @@index([paperId])
+}
+
+model ExamQuestion {
+  id                  String               @id @default(cuid())
+  slug                String               @unique
+  /// Strict SEO gate: keep false (noindex + excluded from sitemap) until
+  /// stem, options, verified answer, explanation, and syllabus tags exist.
+  isIndexable         Boolean              @default(false)
+  reviewStatus        QuestionReviewStatus @default(AUTO_EXTRACTED)
+  canonicalQuestionId String?
+
+  examType           ExamType             @default(UGC_NET)
+  paperKind          ExamPaperKind        @default(PAPER_2)
+  subjectId          String
+  unitId             String?
+  paperId            String?
+  questionGroupId    String?
+  questionNumber     Int?
+  /// 10-digit NTA Question ID for deterministic Final Answer Key matching.
+  externalQuestionId String?
+  topic              String?
+  questionType       ExamQuestionType     @default(SINGLE_CHOICE)
+  difficulty         String?
+  marks              Int                  @default(2)
+  negativeMarks      Float                @default(0)
+
+  stem             String               @db.Text
+  stemHtml         String?              @db.Text
+  imageUrl         String?
+  imageAlt         String?
+  /// Ordered JSON array of `{ id, label, text, html?, imageUrl?, externalOptionId? }`.
+  options          Json
+  correctOptionIds String[]
+  answerStatus     QuestionAnswerStatus @default(SINGLE)
+  explanation      String?              @db.Text
+  explanationHtml  String?              @db.Text
+  sourceNotes      String?
+
+  // COMMUNITY & MODERATION
+  authorId        String
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+  editedAt        DateTime?
+  isFrozen        Boolean        @default(false)
+  hasActiveAppeal Boolean        @default(false)
+  isDeleted       Boolean        @default(false)
+  deletedByType   DeletedByType?
+  deletedById     String?
+  reportCount     Int            @default(0)
+
+  // ZERO-COMPUTE COUNTERS
+  totalVotes     Int   @default(0)
+  totalBookmarks Int   @default(0)
+  totalComments  Int   @default(0)
+  trendingScore  Float @default(0)
+  attemptCount   Int   @default(0)
+  correctCount   Int   @default(0)
+
+  author            User                   @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  subject           ExamSubject            @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  unit              ExamSyllabusUnit?      @relation(fields: [unitId], references: [id], onDelete: SetNull)
+  paper             ExamPaper?             @relation(fields: [paperId], references: [id], onDelete: SetNull)
+  questionGroup     QuestionGroup?         @relation(fields: [questionGroupId], references: [id], onDelete: SetNull)
+  canonicalQuestion ExamQuestion?          @relation("CanonicalExamQuestion", fields: [canonicalQuestionId], references: [id], onDelete: SetNull)
+  duplicates        ExamQuestion[]         @relation("CanonicalExamQuestion")
+  votes             ExamQuestionVote[]
+  bookmarks         ExamQuestionBookmark[]
+  comments          ExamQuestionComment[]
+  corrections       QuestionCorrection[]
+  mockResponses     MockResponse[]
+
+  @@index([createdAt(sort: Desc)])
+  @@index([trendingScore(sort: Desc)])
+  @@index([authorId, createdAt(sort: Desc)])
+  @@index([subjectId, unitId, createdAt(sort: Desc)])
+  @@index([paperId, questionNumber])
+  @@index([isDeleted, isIndexable, createdAt(sort: Desc)])
+  @@index([externalQuestionId])
+}
+
+model ExamQuestionVote {
+  id         String   @id @default(cuid())
+  questionId String
+  userId     String
+  voteType   VoteType
+  createdAt  DateTime @default(now())
+
+  question ExamQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  user     User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([questionId, userId])
+}
+
+model ExamQuestionBookmark {
+  id         String   @id @default(cuid())
+  userId     String
+  questionId String
+  createdAt  DateTime @default(now())
+
+  user     User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  question ExamQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, questionId])
+  @@index([userId, createdAt(sort: Desc)])
+}
+
+model ExamQuestionComment {
+  id         String    @id @default(cuid())
+  content    String    @db.Text
+  questionId String
+  parentId   String?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+  editedAt   DateTime?
+
+  // TOMBSTONING & COUNTERS
+  authorId        String
+  totalVotes      Int            @default(0)
+  totalReplies    Int            @default(0)
+  reportCount     Int            @default(0)
+  isDeleted       Boolean        @default(false)
+  deletedByType   DeletedByType?
+  deletedById     String?
+  isFrozen        Boolean        @default(false)
+  hasActiveAppeal Boolean        @default(false)
+  mentions        Json?
+
+  question ExamQuestion              @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  author   User                      @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  parent   ExamQuestionComment?      @relation("ExamQuestionReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies  ExamQuestionComment[]     @relation("ExamQuestionReplies")
+  votes    ExamQuestionCommentVote[]
+
+  @@index([questionId, createdAt(sort: Desc)])
+  @@index([parentId, createdAt(sort: Desc)])
+}
+
+model ExamQuestionCommentVote {
+  id        String   @id @default(cuid())
+  commentId String
+  userId    String
+  voteType  VoteType
+  createdAt DateTime @default(now())
+
+  comment ExamQuestionComment @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  user    User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([commentId, userId])
+}
+
+model QuestionCorrection {
+  id                 String           @id @default(cuid())
+  questionId         String
+  userId             String
+  field              CorrectionField  @default(ANSWER_KEY)
+  suggestedAnswerIds String[]
+  suggestedText      String?          @db.Text
+  reason             String           @db.Text
+  status             CorrectionStatus @default(PENDING)
+  reviewedById       String?
+  reviewedAt         DateTime?
+  reviewNote         String?          @db.Text
+  createdAt          DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
+
+  question   ExamQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  user       User         @relation("QuestionCorrectionAuthor", fields: [userId], references: [id], onDelete: Cascade)
+  reviewedBy User?        @relation("QuestionCorrectionReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@index([questionId, status])
+  @@index([status, createdAt(sort: Desc)])
+  @@index([userId, createdAt(sort: Desc)])
+}
+
+model MockAttempt {
+  id                   String            @id @default(cuid())
+  userId               String
+  paperId              String?
+  examType             ExamType          @default(UGC_NET)
+  subjectId            String?
+  unitId               String?
+  mode                 MockAttemptMode   @default(PYQ_PAPER)
+  status               MockAttemptStatus @default(IN_PROGRESS)
+  totalQuestions       Int               @default(0)
+  attemptedCount       Int               @default(0)
+  correctCount         Int               @default(0)
+  incorrectCount       Int               @default(0)
+  score                Float             @default(0)
+  maxScore             Float             @default(0)
+  accuracy             Float             @default(0)
+  timeTakenSeconds     Int               @default(0)
+  durationLimitSeconds Int               @default(7200)
+  startedAt            DateTime          @default(now())
+  submittedAt          DateTime?
+  createdAt            DateTime          @default(now())
+  updatedAt            DateTime          @updatedAt
+
+  user      User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  paper     ExamPaper?        @relation(fields: [paperId], references: [id], onDelete: SetNull)
+  subject   ExamSubject?      @relation(fields: [subjectId], references: [id], onDelete: SetNull)
+  unit      ExamSyllabusUnit? @relation(fields: [unitId], references: [id], onDelete: SetNull)
+  responses MockResponse[]
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([paperId, status, score(sort: Desc), timeTakenSeconds(sort: Asc)])
+}
+
+model MockResponse {
+  id                String   @id @default(cuid())
+  attemptId         String
+  questionId        String
+  selectedOptionIds String[]
+  isCorrect         Boolean?
+  isMarkedForReview Boolean  @default(false)
+  timeSpentSeconds  Int      @default(0)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  attempt  MockAttempt  @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  question ExamQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@unique([attemptId, questionId])
+  @@index([questionId])
+}

@@ -45,8 +45,8 @@ describe("CONTENT_LIST_CONFIGS", () => {
     (key) => [key, CONTENT_LIST_CONFIGS[key] as ContentListArgs] as const,
   );
 
-  it("wires up every listing surface: 15 content modules + the scholar directory", () => {
-    expect(CONTENT_LIST_KEYS.length).toBe(15);
+  it("wires up every listing surface: 16 content modules + the scholar directory", () => {
+    expect(CONTENT_LIST_KEYS.length).toBe(16);
     expect([...CONTENT_KEYS].sort()).toEqual([
       "ACADEMIC_POSITION",
       "ADMISSION",
@@ -55,6 +55,7 @@ describe("CONTENT_LIST_CONFIGS", () => {
       "CONTRIBUTION",
       "COURSE",
       "EXAM",
+      "EXAM_QUESTION",
       "FEED",
       "HELP_POST",
       "JOURNAL",

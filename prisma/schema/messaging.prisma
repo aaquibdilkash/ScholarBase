@@ -1,0 +1,109 @@
+enum ConversationType {
+  DIRECT
+  GROUP
+}
+
+enum ConversationParticipantRole {
+  OWNER
+  MEMBER
+}
+
+/// A group invite lives OUTSIDE `ConversationParticipant` on purpose: pending
+/// invitees must not be members. Membership is load-bearing in every inbox,
+/// unread-count, send and Realtime-authorization check, so a "PENDING" row in
+/// the participant table would leak the group's messages unless every one of
+/// those queries learned about the status. Accepting an invite inserts the
+/// participant row; declining only records the answer.
+enum ConversationInviteStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+}
+
+model Conversation {
+  id            String                    @id @default(cuid())
+  type          ConversationType          @default(DIRECT)
+  title         String?
+  contextType   String?
+  contextId     String?
+  createdById   String
+  lastMessageAt DateTime                  @default(now())
+  createdAt     DateTime                  @default(now())
+  updatedAt     DateTime                  @updatedAt
+  editedAt      DateTime?
+  // Moderation state for GROUP conversations. Direct messages stay unmoderated;
+  // only a reported group is freezable (read-only) by an admin.
+  reportCount    Int     @default(0)
+  isFrozen       Boolean @default(false)
+  hasActiveAppeal Boolean @default(false)
+  createdBy     User                      @relation("ConversationCreator", fields: [createdById], references: [id], onDelete: Cascade)
+  participants  ConversationParticipant[]
+  invites       ConversationInvite[]
+  messages      Message[]
+
+  @@index([lastMessageAt])
+  @@index([createdById, lastMessageAt])
+  @@index([contextType, contextId])
+}
+
+model ConversationInvite {
+  conversationId String
+  inviteeId      String
+  inviterId      String
+  status         ConversationInviteStatus @default(PENDING)
+  createdAt      DateTime                @default(now())
+  respondedAt    DateTime?
+  conversation   Conversation            @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  invitee        User                    @relation("ConversationInvitesReceived", fields: [inviteeId], references: [id], onDelete: Cascade)
+  inviter        User                    @relation("ConversationInvitesSent", fields: [inviterId], references: [id], onDelete: Cascade)
+
+  @@id([conversationId, inviteeId])
+  @@index([inviteeId, status, createdAt(sort: Desc)])
+}
+
+model ConversationParticipant {
+  conversationId String
+  userId         String
+  joinedAt       DateTime     @default(now())
+  role           ConversationParticipantRole @default(MEMBER)
+  updatedAt      DateTime     @updatedAt
+  editedAt       DateTime?
+  lastReadAt     DateTime?
+  /// Set when the scholar leaves (or is removed from) a group. The row is kept
+  /// so the thread survives as a read-only archive: history stays readable, but
+  /// unread counts, sending, push fan-out and Realtime authorization all require
+  /// `leftAt IS NULL`. Re-inviting reactivates the row.
+  leftAt         DateTime?
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([conversationId, userId])
+  @@index([userId, lastReadAt])
+  @@index([userId, role, lastReadAt])
+  @@index([userId, leftAt])
+}
+
+model Message {
+  id             String    @id @default(cuid())
+  conversationId String
+  senderId       String
+  body           String
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  editedAt       DateTime?
+  isDeleted      Boolean?
+  readAt         DateTime?
+
+  // QUOTE / REPLY RELATION
+  replyToId String?
+  replyTo   Message?  @relation("MessageQuotes", fields: [replyToId], references: [id], onDelete: SetNull)
+  replies   Message[] @relation("MessageQuotes")
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender       User         @relation(fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, createdAt(sort: Desc)])
+  @@index([senderId, createdAt])
+  @@index([conversationId, readAt])
+  @@index([replyToId])
+}

@@ -233,10 +233,17 @@ export const SEO_PAGES = {
         path: "/journal-finder",
         section: "Journal Finder",
     },
-    learn: {
-        title: "Learning Zone | ScholarBase",
+    courses: {
+        title: "Courses | ScholarBase",
         description:
             "Explore courses, learning resources, and research study material for scholars and academics.",
+        path: "/courses",
+        section: "Courses",
+    },
+    learn: {
+        title: "Learning Zone — UGC-NET / SET / BET Question Bank & CBT Mocks | ScholarBase",
+        description:
+            "Free UGC-NET, SET, and BET PYQ question bank with peer-reviewed explanations, timed CBT mock tests, and leaderboards.",
         path: "/learn",
         section: "Learning Zone",
     },
@@ -305,7 +312,7 @@ export const SEO_CREATE_PAGES = {
         title: "Suggest a journal | ScholarBase",
         description: "Suggest a journal for the ScholarBase Journal Finder catalogue.",
     },
-    learn: {
+    courses: {
         title: "Add a course | ScholarBase",
         description:
             "Share a learning resource, course, provider, and key details with the research community.",
@@ -376,7 +383,7 @@ export const CREATE_PAGE_TEXT = {
         title: "Suggest a Journal",
         description: "Suggest a journal for the ScholarBase Journal Finder catalogue.",
     },
-    learn: {
+    courses: {
         title: "Add a Course",
         description:
             "Share a learning resource, course, provider, and key details with the research community.",
@@ -428,7 +435,7 @@ export const EDIT_PAGE_TEXT = {
         title: "Edit Contribution",
         description: "Update your contribution details.",
     },
-    learn: {
+    courses: {
         title: "Edit Course",
         description:
             "Update the course details, learning outcomes, or link.",
@@ -559,10 +566,15 @@ export const LIST_PAGE_TEXT = {
         description:
             "Support ScholarBase and see who's contributing to the community.",
     },
+    courses: {
+        title: "Courses",
+        description:
+            "Discover practical courses for research methods, writing, analysis, publishing, and scholarly skills.",
+    },
     learn: {
         title: "Learning Zone",
         description:
-            "Discover practical courses for research methods, writing, analysis, publishing, and scholarly skills.",
+            "Free UGC-NET, SET & BET preparation hub — attempt timed CBT mocks and practice unit-wise PYQs with peer explanations.",
     },
     grants: {
         title: "Research Grants",

@@ -322,7 +322,7 @@ export function ExtractionMatrixTab({
           <button
             type="button"
             onClick={() => setShowByok((v) => !v)}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:hover:bg-slate-800"
           >
             <KeyRound className="h-3.5 w-3.5 text-amber-500" />
             {byokKey.trim() ? "BYOK Key Active" : "BYOK Gemini Key"}
@@ -330,7 +330,7 @@ export function ExtractionMatrixTab({
           <button
             type="button"
             onClick={() => setShowAddCol((v) => !v)}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:hover:bg-slate-800"
           >
             <Plus className="h-3.5 w-3.5" />
             Add Column
@@ -361,7 +361,7 @@ export function ExtractionMatrixTab({
             type="button"
             disabled={synthesizing || selectedForSynth.size < 2}
             onClick={runSynthesis}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-50 dark:bg-sky-600"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-50 dark:bg-sky-600 dark:hover:bg-sky-500"
           >
             {synthesizing ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -706,7 +706,7 @@ export function ExtractionMatrixTab({
                               OA PDF
                             </button>
                           )}
-                          <label className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-slate-900 px-2 py-1 text-[11px] font-semibold text-white hover:bg-slate-800 dark:bg-sky-600">
+                          <label className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-slate-900 px-2 py-1 text-[11px] font-semibold text-white hover:bg-slate-800 dark:bg-sky-600 dark:hover:bg-sky-500">
                             <input
                               type="file"
                               accept=".pdf,.docx,.txt,.md"
@@ -725,7 +725,7 @@ export function ExtractionMatrixTab({
                               onClick={() =>
                                 runExtraction(paper, paper.work.abstract!, "ABSTRACT_ONLY")
                               }
-                              className="rounded-lg border border-slate-300 px-2 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300"
+                              className="rounded-lg border border-slate-300 px-2 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
                             >
                               Abstract
                             </button>

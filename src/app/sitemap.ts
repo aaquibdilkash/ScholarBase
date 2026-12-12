@@ -108,6 +108,14 @@ const getSitemapData = unstable_cache(
           venue: { select: { slug: true, type: true } },
         },
       }),
+      prisma.examQuestion.findMany({
+        where: { isDeleted: false, isIndexable: true },
+        select: { slug: true, createdAt: true, editedAt: true },
+      }),
+      prisma.examPaper.findMany({
+        where: { isPublished: true },
+        select: { slug: true, createdAt: true, updatedAt: true },
+      }),
     ]),
   ["sitemap-content"],
   { revalidate: 86400 },
@@ -132,6 +140,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     users,
     venues,
     publishedPapers,
+    examQuestions,
+    examPapers,
   ] = await getSitemapData();
 
   const venuePath = (type: "JOURNAL" | "CONFERENCE") =>
@@ -141,7 +151,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...contentEntries(articles, (item) => `/blogs/${item.slug}`),
     ...contentEntries(researchTools, (item) => `/research-tools/${item.id}`),
     ...contentEntries(researchGrants, (item) => `/grants/${item.id}`),
-    ...contentEntries(courses, (item) => `/learn/${item.id}`),
+    ...contentEntries(courses, (item) => `/courses/${item.id}`),
     ...contentEntries(publications, (item) => `/publications/${item.id}`),
     ...contentEntries(surveys, (item) => `/surveys/${item.id}`),
     ...contentEntries(admissions, (item) => `/admissions/${item.id}`),
@@ -157,6 +167,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...contentEntries(contributions, (item) => `/contributions/${item.id}`),
     ...contentEntries(users, (item) => `/scholars/${item.id}`),
     ...contentEntries(venues, (item) => `${venuePath(item.type)}/${item.slug}`),
+    ...contentEntries(examQuestions, (item) => `/learn/questions/${item.slug}`),
+    ...examPapers.map((paper) => ({
+      url: `${SITE_URL}/learn/papers/${paper.slug}`,
+      lastModified: paper.updatedAt,
+    })),
     // `publishedAt` is the meaningful `lastmod` for a paper; `updatedAt` would
     // move on every unrelated counter write, which is exactly what
     // `lastModifiedOf` exists to avoid. Mapped by hand for that reason.

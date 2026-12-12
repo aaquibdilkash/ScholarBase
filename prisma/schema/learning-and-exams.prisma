@@ -1,0 +1,260 @@
+/// What an Exam row is. Covers the full exam lifecycle (applications,
+/// correction windows, schedules, city intimation, admit cards, answer keys,
+/// results, cut-offs, counselling, and general notices) in one `postType` enum.
+enum ExamPostType {
+  RESULT_NOTIFICATION
+  EXAM_NOTIFICATION
+  CORRECTION_WINDOW
+  EXAM_SCHEDULE
+  CITY_INTIMATION
+  ADMIT_CARD
+  ANSWER_KEY
+  CUTOFF
+  COUNSELLING
+  OTHER
+}
+
+model CourseBookmark {
+  id        String   @id @default(cuid())
+  courseId  String
+  userId    String
+  createdAt DateTime @default(now())
+
+  course Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([courseId, userId])
+  @@index([userId, createdAt(sort: Desc)])
+}
+
+model ExamBookmark {
+  id        String   @id @default(cuid())
+  examId    String
+  userId    String
+  createdAt DateTime @default(now())
+
+  exam Exam @relation(fields: [examId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([examId, userId])
+  @@index([userId, createdAt(sort: Desc)])
+}
+
+/// Whether a course is free or paid. Stored separately from `price` so the
+/// classification does not depend on an amount being entered; the form asks for
+/// both independently. Existing rows are backfilled from their amount.
+enum CoursePricing {
+  FREE
+  PAID
+}
+
+model Course {
+  id              String        @id @default(cuid())
+  title           String
+  provider        String?
+  instructor      String?
+  format          String?
+  level           String?
+  /// Language the course is taught in. Search is served by
+  /// `Course_language_trgm_idx`, created in the search migration because Prisma
+  /// cannot model a pg_trgm operator-class index.
+  language        String?
+  pricing         CoursePricing @default(FREE)
+  /// Amount for a paid course. Independent of `pricing`; may be empty.
+  price           Float?
+  currency        String        @default("INR")
+  /// Decimal to support values like 1.5 hours.
+  durationValue   Float?
+  durationUnit    String?
+  link            String
+  description     String
+  authorId        String
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  editedAt        DateTime?
+  isFrozen        Boolean       @default(false)
+  hasActiveAppeal Boolean       @default(false)
+
+  // ZERO-COMPUTE FIELDS
+  totalVotes     Int                         @default(0)
+  totalBookmarks Int                         @default(0)
+  totalComments  Int                         @default(0)
+  trendingScore  Float                       @default(0)
+  isDeleted      Boolean                     @default(false)
+  deletedByType  DeletedByType?
+  deletedById    String?
+  reportCount    Int                         @default(0)
+  /// pgvector MiniLM embedding (384d), written only by the background
+  /// embedding worker. Unsupported in Prisma Client; see
+  /// docs/semantic-embeddings.md.
+  embedding      Unsupported("vector(384)")?
+
+  author    User             @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  comments  CourseComment[]
+  votes     CourseVote[]
+  bookmarks CourseBookmark[]
+
+  @@index([createdAt(sort: Desc)])
+  @@index([authorId, createdAt(sort: Desc)])
+  @@index([trendingScore(sort: Desc)])
+}
+
+model CourseVote {
+  id        String   @id @default(cuid())
+  courseId  String
+  userId    String
+  voteType  VoteType
+  createdAt DateTime @default(now())
+  course    Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([courseId, userId])
+}
+
+model CourseComment {
+  id        String    @id @default(cuid())
+  content   String
+  courseId  String
+  parentId  String?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  editedAt  DateTime?
+
+  // TOMBSTONING & COUNTERS
+  authorId        String
+  totalVotes      Int            @default(0)
+  totalReplies    Int            @default(0)
+  reportCount     Int            @default(0)
+  isDeleted       Boolean        @default(false)
+  deletedByType   DeletedByType?
+  deletedById     String?
+  isFrozen        Boolean        @default(false)
+  hasActiveAppeal Boolean        @default(false)
+
+  course   Course              @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  author   User                @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  parent   CourseComment?      @relation("CourseReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies  CourseComment[]     @relation("CourseReplies")
+  votes    CourseCommentVote[]
+  mentions Json?
+
+  @@index([courseId, createdAt(sort: Desc)])
+}
+
+model CourseCommentVote {
+  id        String        @id @default(cuid())
+  commentId String
+  userId    String
+  voteType  VoteType
+  createdAt DateTime      @default(now())
+  comment   CourseComment @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([commentId, userId])
+}
+
+model Exam {
+  id               String       @id @default(cuid())
+  title            String
+  description      String
+  /// Lifecycle stage / notice category for this exam post.
+  postType         ExamPostType @default(RESULT_NOTIFICATION)
+  category         String? // e.g. "NET", "JRF", "SET", "GATE"
+  conductingBody   String? // e.g. "UGC", "NTA", "CBSE"
+  session          String? // e.g. "June 2024", "December 2024"
+  /// Relevant closing / application / challenge date; null when not applicable.
+  deadline         DateTime?
+  notificationLink String?
+  checkOrApplyLink String?
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+  editedAt         DateTime?
+  authorId         String
+  isFrozen         Boolean      @default(false)
+  hasActiveAppeal  Boolean      @default(false)
+
+  // ZERO-COMPUTE FIELDS
+  totalVotes     Int                         @default(0)
+  totalBookmarks Int                         @default(0)
+  totalComments  Int                         @default(0)
+  trendingScore  Float                       @default(0)
+  isDeleted      Boolean                     @default(false)
+  deletedByType  DeletedByType?
+  deletedById    String?
+  reportCount    Int                         @default(0)
+  /// pgvector MiniLM embedding (384d), written only by the background
+  /// embedding worker. Unsupported in Prisma Client; see
+  /// docs/semantic-embeddings.md.
+  embedding      Unsupported("vector(384)")?
+
+  author User @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  votes     ExamVote[]
+  bookmarks ExamBookmark[]
+  comments  ExamComment[]
+
+  @@index([createdAt(sort: Desc)])
+  @@index([authorId, createdAt(sort: Desc)])
+  @@index([trendingScore(sort: Desc)])
+  // Filter + deadline paths for the list controls.
+  @@index([isDeleted, deadline])
+  @@index([isDeleted, postType])
+}
+
+model ExamVote {
+  id        String   @id @default(cuid())
+  examId    String
+  userId    String
+  voteType  VoteType
+  createdAt DateTime @default(now())
+
+  exam Exam @relation(fields: [examId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([examId, userId])
+}
+
+model ExamComment {
+  id        String    @id @default(cuid())
+  content   String
+  examId    String
+  parentId  String?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  editedAt  DateTime?
+
+  // TOMBSTONING & COUNTERS
+  authorId        String
+  totalVotes      Int            @default(0)
+  totalReplies    Int            @default(0)
+  reportCount     Int            @default(0)
+  isDeleted       Boolean        @default(false)
+  deletedByType   DeletedByType?
+  deletedById     String?
+  isFrozen        Boolean        @default(false)
+  hasActiveAppeal Boolean        @default(false)
+
+  exam   Exam @relation(fields: [examId], references: [id], onDelete: Cascade)
+  author User @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  parent  ExamComment?  @relation("ExamReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies ExamComment[] @relation("ExamReplies")
+
+  votes    ExamCommentVote[]
+  mentions Json?
+
+  @@index([examId, createdAt(sort: Desc)])
+}
+
+model ExamCommentVote {
+  id        String   @id @default(cuid())
+  commentId String
+  userId    String
+  voteType  VoteType
+  createdAt DateTime @default(now())
+
+  comment ExamComment @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  user    User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([commentId, userId])
+}

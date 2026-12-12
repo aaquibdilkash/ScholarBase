@@ -215,10 +215,10 @@ const JournalDetailPage = async ({
                   Analyzed Top-Tier Papers in {j.title}
                 </h2>
                 <Link
-                  href="/synth/papers"
+                  href={`/synth/papers?journalId=${encodeURIComponent(j.id)}`}
                   className="text-xs font-semibold text-sky-700 hover:underline dark:text-sky-400"
                 >
-                  Browse all analyzed papers &rarr;
+                  View all analyzed papers &rarr;
                 </Link>
               </div>
               <div className="space-y-3">
@@ -332,14 +332,6 @@ const JournalDetailPage = async ({
           <h1 className="max-w-full text-lg sm:text-xl md:text-2xl font-bold text-slate-950 wrap-anywhere">
             {j.title}
           </h1>
-          <div className="mt-2">
-            <Link
-              href="/synth"
-              className="inline-flex items-center gap-1.5 rounded-full bg-sky-500/10 px-3 py-1 text-xs font-semibold text-sky-700 hover:bg-sky-500/20 dark:text-sky-300"
-            >
-              Screen papers from this journal in ScholarSynth →
-            </Link>
-          </div>
         </div>
         <div className="flex w-auto shrink-0 justify-end">
           <JournalHeaderActions
@@ -828,13 +820,19 @@ const JournalDetailPage = async ({
         </div>
       )}
 
-      <div className="flex gap-3 sm:gap-4 mt-2 sm:mt-2">
+      <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:gap-4">
         <SafeExternalLink
           url={j.website}
-          className="flex-1 rounded-lg bg-slate-950 py-2 sm:py-2.5 text-center text-xs sm:text-sm font-semibold text-white transition-colors duration-200 hover:bg-slate-800"
+          className="flex-1 rounded-lg bg-slate-950 py-2.5 text-center text-xs font-semibold text-white transition-colors duration-200 hover:bg-slate-800 sm:text-sm"
         >
           View Website
         </SafeExternalLink>
+        <Link
+          href={`/synth/papers?journalId=${encodeURIComponent(j.id)}`}
+          className="flex-1 rounded-lg border border-sky-500/30 bg-sky-500/10 px-4 py-2.5 text-center text-xs font-semibold text-sky-700 transition-colors hover:bg-sky-500/20 sm:text-sm dark:text-sky-300"
+        >
+          Browse Journal Papers →
+        </Link>
       </div>
     </DetailPageCardShell>
   );

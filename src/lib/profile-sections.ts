@@ -60,6 +60,7 @@ const SECTION_MODULE = {
   journalReviews: "JOURNAL_REVIEW",
   supervisors: "SUPERVISOR",
   exams: "EXAM",
+  examQuestions: "EXAM_QUESTION",
   contributionPosts: "CONTRIBUTION",
   surveys: "RESEARCH_SURVEY",
   researchGrants: "RESEARCH_GRANT",
@@ -494,6 +495,7 @@ export type SectionPayloads = {
   }>;
   supervisors: Prisma.SupervisorGetPayload<{ include: ViewerInclude }>;
   exams: Prisma.ExamGetPayload<{ include: ViewerInclude }>;
+  examQuestions: Prisma.ExamQuestionGetPayload<{ include: ViewerInclude }>;
   contributionPosts: Prisma.ContributionGetPayload<{ include: ViewerInclude }>;
   surveys: Prisma.ResearchSurveyGetPayload<{ include: ViewerInclude }>;
   researchGrants: Prisma.ResearchGrantGetPayload<{ include: ViewerInclude }>;

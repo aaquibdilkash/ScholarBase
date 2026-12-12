@@ -1,0 +1,238 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  createExamQuestion,
+  getExamSubjectsWithUnits,
+  startMockAttempt,
+  submitMockAttempt,
+  submitQuestionCorrection,
+} from "@/app/actions/exam-prep";
+
+const { mockPrisma } = vi.hoisted(() => {
+  const client = {
+    examSubject: { findUnique: vi.fn(), findMany: vi.fn(), upsert: vi.fn() },
+    examSyllabusUnit: { findFirst: vi.fn(), upsert: vi.fn() },
+    examPaper: { findFirst: vi.fn(), update: vi.fn() },
+    examQuestion: {
+      create: vi.fn(),
+      findUnique: vi.fn(),
+      findMany: vi.fn(),
+      update: vi.fn(),
+    },
+    questionCorrection: { create: vi.fn() },
+    mockAttempt: { create: vi.fn(), findUnique: vi.fn(), update: vi.fn() },
+    mockResponse: { createMany: vi.fn() },
+    user: { update: vi.fn() },
+    userActivity: { create: vi.fn() },
+    $transaction: vi.fn(),
+  };
+  client.$transaction.mockImplementation(
+    async (cb: (tx: typeof client) => Promise<unknown>) => cb(client),
+  );
+  return { mockPrisma: client };
+});
+
+vi.mock("@/lib/db", () => ({ default: mockPrisma }));
+
+let isFrozen = false;
+let rateAllowed = true;
+
+vi.mock("@/lib/auth", () => ({
+  getActiveUser: vi.fn(async () => ({
+    user: { id: "user-1", name: "Test Scholar", isAdmin: false, isFrozen },
+    frozen: isFrozen,
+  })),
+  getCurrentUser: vi.fn(async () => ({ id: "user-1", isAdmin: false })),
+  requireCurrentUser: vi.fn(async () => ({ id: "user-1", isAdmin: false, isFrozen })),
+  isAuthorizedOrAdmin: vi.fn(async () => false),
+}));
+
+vi.mock("@/lib/rate-limit", () => ({
+  checkRateLimit: vi.fn(async () => ({ allowed: rateAllowed, degraded: false })),
+  RATE_LIMIT_ERROR: "Too many requests",
+  RATE_LIMIT_DEGRADED_ERROR: "Rate limit unavailable",
+}));
+
+vi.mock("@/lib/tri-split/modules/registry", () => ({
+  revalidateContent: vi.fn(),
+}));
+vi.mock("@/lib/tri-split/modules/profile-tab", () => ({
+  revalidateBookmarkersForDeletedContent: vi.fn(),
+  revalidateProfileContent: vi.fn(),
+}));
+vi.mock("@/lib/notifications", () => ({
+  notifyFollowersOfActivity: vi.fn(),
+  deleteAllNotificationsForContent: vi.fn(),
+}));
+vi.mock("next/cache", () => ({
+  revalidateTag: vi.fn(),
+}));
+vi.mock("@/lib/content-images", () => ({
+  promoteContentImages: vi.fn(
+    async (args: { imageUrl?: string | null; html: string }) => ({
+      ok: true,
+      coverUrl: args.imageUrl ?? null,
+      publishedHtml: args.html,
+    }),
+  ),
+}));
+
+describe("exam-prep server actions", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    isFrozen = false;
+    rateAllowed = true;
+  });
+
+  it("blocks frozen accounts from creating questions", async () => {
+    isFrozen = true;
+    const res = await createExamQuestion({});
+    expect(res.success).toBe(false);
+    expect(mockPrisma.examQuestion.create).not.toHaveBeenCalled();
+  });
+
+  it("creates an indexable question and increments examQuestionCount", async () => {
+    mockPrisma.examSubject.findUnique.mockResolvedValue({
+      id: "subj-1",
+      slug: "ugc-net-commerce",
+    });
+    mockPrisma.examSyllabusUnit.findFirst.mockResolvedValue({ id: "unit-5" });
+    mockPrisma.examQuestion.create.mockResolvedValue({
+      id: "q-1",
+      slug: "ugc-net-commerce-which-test-q1",
+      stem: "Which non-parametric test compares two independent samples?",
+    });
+
+    const res = await createExamQuestion({
+      subjectId: "subj-1",
+      unitId: "unit-5",
+      stem: "Which non-parametric test compares two independent samples?",
+      options: [
+        { id: "1", label: "1", text: "Mann-Whitney U test" },
+        { id: "2", label: "2", text: "Paired t-test" },
+      ],
+      correctOptionIds: ["1"],
+      answerStatus: "SINGLE",
+      explanation:
+        "Mann-Whitney U test evaluates rank differences between two independent groups without assuming normality, making it the non-parametric analogue of the independent-samples t-test.",
+    });
+
+    expect(res.success).toBe(true);
+    expect(mockPrisma.examQuestion.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ isIndexable: true, authorId: "user-1" }),
+      }),
+    );
+    expect(mockPrisma.user.update).toHaveBeenCalledWith({
+      where: { id: "user-1" },
+      data: { examQuestionCount: { increment: 1 } },
+    });
+  });
+
+  it("never exposes correctOptionIds or explanation when starting an active CBT mock", async () => {
+    mockPrisma.examQuestion.findMany.mockResolvedValue([
+      {
+        id: "q-1",
+        slug: "q-1",
+        questionNumber: 1,
+        paperKind: "PAPER_2",
+        questionType: "SINGLE_CHOICE",
+        marks: 2,
+        negativeMarks: 0,
+        stem: "Sample stem?",
+        imageUrl: null,
+        imageAlt: null,
+        options: [
+          { id: "1", label: "1", text: "A", externalOptionId: "999" },
+          { id: "2", label: "2", text: "B" },
+        ],
+        unit: null,
+        questionGroup: null,
+      },
+    ]);
+    mockPrisma.mockAttempt.create.mockResolvedValue({ id: "attempt-1" });
+
+    const res = await startMockAttempt({
+      subjectId: "subj-1",
+      mode: "UNIT_PRACTICE",
+      questionCount: 10,
+    });
+
+    expect(res.success).toBe(true);
+    if (res.success && res.data) {
+      const q = res.data.questions[0] as Record<string, unknown>;
+      expect(q.correctOptionIds).toBeUndefined();
+      expect(q.explanation).toBeUndefined();
+    }
+  });
+
+  it("grades CBT mock attempt server-side and updates counters", async () => {
+    mockPrisma.mockAttempt.findUnique.mockResolvedValue({
+      id: "attempt-1",
+      userId: "user-1",
+      paperId: "paper-1",
+      subjectId: "subj-1",
+      unitId: null,
+      status: "IN_PROGRESS",
+      durationLimitSeconds: 3600,
+    });
+    mockPrisma.examQuestion.findMany.mockResolvedValue([
+      {
+        id: "q-1",
+        correctOptionIds: ["2"],
+        answerStatus: "SINGLE",
+        marks: 2,
+        negativeMarks: 0,
+      },
+    ]);
+
+    const res = await submitMockAttempt({
+      attemptId: "attempt-1",
+      timeTakenSeconds: 45,
+      responses: [
+        {
+          questionId: "q-1",
+          selectedOptionIds: ["2"],
+          isMarkedForReview: false,
+          timeSpentSeconds: 45,
+        },
+      ],
+    });
+
+    expect(res.success).toBe(true);
+    if (res.success && res.data) {
+      expect(res.data.score).toBe(2);
+      expect(res.data.accuracy).toBe(100);
+    }
+    expect(mockPrisma.examPaper.update).toHaveBeenCalled();
+  });
+
+  it("creates a QuestionCorrection without touching Report", async () => {
+    mockPrisma.examQuestion.findUnique.mockResolvedValue({
+      id: "q-1",
+      isDeleted: false,
+      isFrozen: false,
+    });
+    mockPrisma.questionCorrection.create.mockResolvedValue({ id: "corr-1" });
+
+    const res = await submitQuestionCorrection({
+      questionId: "q-1",
+      field: "ANSWER_KEY",
+      suggestedAnswerIds: ["3"],
+      reason: "Official NTA Final Answer Key changed option 2 to 3.",
+    });
+    expect(res.success).toBe(true);
+  });
+
+  it("auto-seeds syllabus subjects and units when DB is empty", async () => {
+    mockPrisma.examSubject.findMany
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([{ id: "s1", name: "Commerce", units: [] }]);
+    mockPrisma.examSubject.upsert.mockResolvedValue({ id: "s1" });
+    mockPrisma.examSyllabusUnit.upsert.mockResolvedValue({ id: "u1" });
+
+    const subjects = await getExamSubjectsWithUnits();
+    expect(mockPrisma.examSubject.upsert).toHaveBeenCalledTimes(3);
+    expect(mockPrisma.examSyllabusUnit.upsert).toHaveBeenCalledTimes(30);
+    expect(subjects).toHaveLength(1);
+  });
+});

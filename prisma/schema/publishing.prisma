@@ -1,0 +1,529 @@
+/// First-party publishing: a `Venue` is either a journal or a conference we
+/// publish. Config lives in the database so a new title needs a row, not a
+/// deployment. See docs/publishing-runbook.md.
+enum VenueType {
+  JOURNAL
+  CONFERENCE
+}
+
+enum ConferenceEditionStatus {
+  DRAFT
+  CFP_OPEN
+  REVIEW
+  NOTIFICATION
+  PROGRAM
+  COMPLETED
+  ARCHIVED
+}
+
+enum JournalIssueStatus {
+  DRAFT
+  OPEN
+  LOCKED
+  PUBLISHED
+  ARCHIVED
+}
+
+enum ConferenceProgramItemType {
+  KEYNOTE
+  INVITED_TALK
+  PAPER
+  POSTER
+  WORKSHOP
+  BREAK
+  OTHER
+}
+
+/// Manuscript lifecycle. `ACCEPTED_PROCEDINGS` and `ACCEPTED_JOURNAL` are
+/// distinct because a conference paper can be transferred into a journal queue
+/// as a new submission rather than re-reviewed from scratch.
+///
+/// Transitions are defined once in `src/lib/publishing/transitions.ts`; do not
+/// hand-roll status writes.
+enum ManuscriptStatus {
+  SUBMITTED
+  DESK_REJECTED
+  UNDER_REVIEW
+  REVISION_REQUIRED
+  ACCEPTED_PROCEDINGS
+  ACCEPTED_JOURNAL
+  PUBLISHED
+  REJECTED
+  WITHDRAWN
+}
+
+/// Venue-scoped editorial role. Platform administration is `User.isAdmin`, not
+/// a row here.
+enum EditorialRoleTitle {
+  EDITOR_IN_CHIEF
+  TRACK_CHAIR
+  ASSOC_EDITOR
+}
+
+enum ReviewDecision {
+  ACCEPT
+  MINOR_REVISION
+  MAJOR_REVISION
+  REJECT
+}
+
+/// Blinding policy enforced on the review workspace and public guidelines.
+enum ReviewModel {
+  DOUBLE_BLIND
+  SINGLE_BLIND
+  OPEN
+}
+
+/// Reviewer invitation lifecycle for one review round.
+enum ReviewInvitationStatus {
+  INVITED
+  ACCEPTED
+  DECLINED
+}
+
+/// Append-only manuscript history. One row per status change, assignment,
+/// review, revision, transfer, or publication. Drives the author timeline and
+/// the transfer provenance; there is no second history table.
+enum ManuscriptEventType {
+  SUBMITTED
+  STATUS_CHANGED
+  REVIEW_ASSIGNED
+  REVIEW_INVITATION_ACCEPTED
+  REVIEW_INVITATION_DECLINED
+  REVIEW_SUBMITTED
+  REVISION_UPLOADED
+  REVIEW_RECUSAL_DECLARED
+  EDITORIAL_RECUSAL_DECLARED
+  PUBLICATION_NOTICE_ADDED
+  EDITORIAL_NOTE
+  PRODUCTION_UPLOADED
+  PROOF_APPROVED
+  /// A conference editor invited the author to submit an extended version to a
+  /// journal. The author still creates the journal row; nothing is moved.
+  TRANSFER_INVITED
+  /// The author declined an invitation. Appended, never used to mutate the
+  /// invitation itself: open/closed is decided by the latest event for a
+  /// `(manuscriptId, targetVenueId)` pair.
+  TRANSFER_DECLINED
+  /// The author created the journal submission. Written on the conference
+  /// manuscript so its timeline records where the extended version went.
+  TRANSFERRED
+  PUBLISHED
+  WITHDRAWN
+}
+
+/// DOI lifecycle for the Zenodo/Crossref bridge. `PENDING` is written before
+/// the outbound call so a crashed run is retried, never double-minted.
+enum DoiStatus {
+  NONE
+  PENDING
+  MINTED
+  FAILED
+}
+
+enum PublicationNoticeType {
+  CORRECTION
+  RETRACTION
+  EXPRESSION_OF_CONCERN
+}
+
+/// A journal or conference we publish. Configuration lives in the database so a
+/// new title is a row, not a deployment. See docs/publishing-runbook.md.
+///
+/// `isPublished` gates indexing: an unpublished venue is excluded from the
+/// sitemap, gets `noindex`, and never appears in nav. Seeded demo venues must
+/// stay false so they are not crawled as thin content.
+model Venue {
+  id            String    @id @default(cuid())
+  slug          String    @unique
+  name              String
+  type              VenueType
+  publisherName     String    @default("ScholarBase")
+  publisherLocation String?
+  country           String?   @default("India")
+  language          String?   @default("English")
+  subjectArea       String?
+  medium            String?   @default("Online")
+  startYear         Int?
+  coverImageUrl     String?
+
+  /// ISSN/e-ISSN are assigned by the National Centre for ISSN (CSIR-NIScPR) and
+  /// typed in by an admin. The app never mints them; `src/lib/publishing/identifiers.ts`
+  /// validates the check digit on write.
+  issn  String? @unique
+  eissn String? @unique
+
+  frequency    String?
+  contactEmail String?
+  launchedAt   DateTime?
+  isPublished  Boolean   @default(false)
+  isDemo       Boolean   @default(false)
+
+  // Venue CMS. HTML authored in the existing Tiptap `Editor`, sanitized on write
+  // and again by `RichContent` on render. Never rendered raw.
+  aimsAndScope     String? @db.Text
+  authorGuidelines String? @db.Text
+  peerReviewPolicy String? @db.Text
+  ethicsPolicy     String? @db.Text
+
+  // Structured fields required by a DOI/Crossref deposit — these cannot live in
+  // HTML without parsing it back out.
+  editorName        String?
+  editorAffiliation String?
+  editorOrcid       String?
+  reviewModel       ReviewModel @default(DOUBLE_BLIND)
+  licenseUrl        String?     @default("https://creativecommons.org/licenses/by/4.0/")
+  emailSignature    String?     @db.Text
+
+  manuscripts     Manuscript[]
+  editions        ConferenceEdition[]
+  journalIssues   JournalIssue[]
+  team            EditorialRole[]
+  board           EditorialBoardMember[]
+  transferInvites ManuscriptEvent[]      @relation("ManuscriptTransferInvites")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([type, isPublished])
+  @@index([type, isPublished, isDemo, launchedAt(sort: Desc), name, slug])
+}
+
+/// One actual occurrence of a first-party conference. The venue is the stable
+/// series; this row owns the event dates and its one proceedings volume/ISBN.
+/// `term` is null for annual/biennial editions and is H1/H2 or Q1-Q4 for
+/// multiple occurrences in one year.
+model ConferenceEdition {
+  id            String                  @id @default(cuid())
+  venueId       String
+  venue         Venue                   @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  year          Int
+  term          String?
+  slug          String
+  label         String
+  coverImageUrl String?
+  status        ConferenceEditionStatus @default(DRAFT)
+  isPublished   Boolean                 @default(false)
+
+  startsAt           DateTime?
+  endsAt             DateTime?
+  location           String?
+  timezone           String?
+  websiteUrl         String?
+  cfpOpenAt               DateTime?
+  submissionDeadline      DateTime?
+  notificationAt          DateTime?
+  cameraReadyAt           DateTime?
+  maxSubmissionsPerAuthor Int?
+
+  volume         Int?
+  isbn           String?
+  proceedingsDoi String?
+
+  manuscripts  Manuscript[]
+  programItems ConferenceProgramItem[]
+  createdAt    DateTime                @default(now())
+  updatedAt    DateTime                @updatedAt
+
+  @@unique([venueId, slug])
+  @@unique([venueId, year, term])
+  @@index([venueId, isPublished, startsAt(sort: Desc)])
+  @@index([venueId, isPublished, year(sort: Desc), term(sort: Desc), id(sort: Desc)])
+  @@index([venueId, status])
+}
+
+/// A citable journal issue. The venue is the permanent journal; this row owns
+/// issue-level metadata and publication state. Manuscript volume/issue remain
+/// denormalized citation snapshots for zero-join article reads.
+model JournalIssue {
+  id              String             @id @default(cuid())
+  venueId         String
+  venue           Venue              @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  volume          Int
+  number          Int
+  title           String?
+  description     String?            @db.Text
+  status          JournalIssueStatus @default(DRAFT)
+  isPublished     Boolean            @default(false)
+  publicationDate DateTime?
+  coverImageUrl      String?
+  doi                String?            @unique
+  editorialHtml      String?            @db.Text
+  guestEditors       String?
+  cfpOpenAt          DateTime?
+  submissionDeadline DateTime?
+
+  manuscripts Manuscript[]
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  @@unique([venueId, volume, number])
+  @@index([venueId, isPublished, publicationDate(sort: Desc)])
+  @@index([venueId, status])
+}
+
+model ConferenceProgramItem {
+  id           String                    @id @default(cuid())
+  editionId    String
+  edition      ConferenceEdition         @relation(fields: [editionId], references: [id], onDelete: Cascade)
+  manuscriptId String?
+  manuscript   Manuscript?               @relation(fields: [manuscriptId], references: [id], onDelete: SetNull)
+  type         ConferenceProgramItemType @default(OTHER)
+  title        String
+  description  String?                   @db.Text
+  speakers     String?
+  track        String?
+  room         String?
+  startsAt     DateTime?
+  endsAt       DateTime?
+  externalUrl  String?
+  sortOrder    Int                       @default(0)
+  createdAt    DateTime                  @default(now())
+  updatedAt    DateTime                  @updatedAt
+
+  @@index([editionId, startsAt, sortOrder])
+  @@index([manuscriptId])
+}
+
+/// A submitted paper. Workflow entity, not social content: no vote/bookmark
+/// counters, no tri-split registration, no public list until PUBLISHED.
+model Manuscript {
+  id                        String           @id @default(cuid())
+  title                     String
+  abstract                  String?          @db.Text
+  keywords                  String?
+  /// Comma-separated, normalized JEL classification codes, for example `M12, O33`.
+  /// Nullable because JEL is discipline-specific and not required for every venue.
+  jelCodes                  String?
+  fundingStatement          String?          @db.Text
+  dataAvailabilityStatement String?          @db.Text
+  ethicsStatement           String?          @db.Text
+  competingInterests        String?          @db.Text
+  aiUseStatement            String?          @db.Text
+  status                    ManuscriptStatus @default(SUBMITTED)
+  /// Revision round. Bumped on resubmission; pairs with ManuscriptFile.round.
+  round                     Int              @default(0)
+
+  venueId String
+  venue   Venue  @relation(fields: [venueId], references: [id])
+
+  /// Required for new conference submissions; nullable for journals and
+  /// historical rows during the edition backfill.
+  editionId String?
+  edition   ConferenceEdition? @relation(fields: [editionId], references: [id], onDelete: SetNull)
+
+  journalIssueId String?
+  journalIssue   JournalIssue? @relation(fields: [journalIssueId], references: [id], onDelete: SetNull)
+
+  authorId String
+  author   User   @relation("AuthoredPapers", fields: [authorId], references: [id])
+
+  /// Author byline. Rows written by the submission form hold
+  /// `{ correspondingAuthor, coAuthors: [...] }`; historical rows hold a bare
+  /// co-author array. Every entry is `{ name, affiliation, orcid, email }`.
+  /// JSON because a deposit/rendering consumer reads the whole list and never
+  /// queries one author; a join table would cost a chart of relations for no
+  /// query.
+  coAuthors Json?
+
+  /// Golden Flow: a journal submission cloned from an accepted conference
+  /// paper. The conference row is never mutated, so its decision record
+  /// survives.
+  originalManuscriptId String?
+  originalManuscript   Manuscript?             @relation("ManuscriptTransfer", fields: [originalManuscriptId], references: [id], onDelete: SetNull)
+  transferredTo        Manuscript[]            @relation("ManuscriptTransfer")
+  programItems         ConferenceProgramItem[]
+
+  doi             String?   @unique
+  doiStatus       DoiStatus @default(NONE)
+  /// Idempotency key for the Zenodo/DataCite deposit. A retry must never create
+  /// a second deposit.
+  zenodoDepositId String?
+
+  /// ISBN of the proceedings volume this paper appears in, printed on the
+  /// volume's copyright page. Journal articles leave this null.
+  isbn String?
+
+  // Citation metadata. Nullable because a venue may not assign volumes yet.
+  volume    Int?
+  issue     Int?
+  firstPage String?
+  lastPage  String?
+
+  publishedAt       DateTime?
+  viewCount         Int       @default(0)
+  downloadCount     Int       @default(0)
+  proofApprovedAt   DateTime?
+  proofApprovedById String?
+
+  files              ManuscriptFile[]
+  reviews            ReviewTask[]
+  events             ManuscriptEvent[]
+  editorialRecusals  ManuscriptRecusal[]
+  publicationNotices PublicationNotice[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([venueId, status, createdAt(sort: Desc)])
+  @@index([venueId, status, publishedAt(sort: Desc), createdAt(sort: Desc), id(sort: Desc)])
+  @@index([editionId, status, createdAt(sort: Desc)])
+  @@index([journalIssueId, status, createdAt(sort: Desc)])
+  @@index([authorId, createdAt(sort: Desc)])
+  /// Transfer duplicate check: "is there a live clone of this conference paper
+  /// at this journal?" runs on every invitation and submission.
+  @@index([originalManuscriptId, venueId])
+}
+
+/// Immutable public notice attached to a published work. Notices are never
+/// edited or deleted; a later notice supersedes or clarifies an earlier one.
+model PublicationNotice {
+  id           String                @id @default(cuid())
+  manuscriptId String
+  manuscript   Manuscript            @relation(fields: [manuscriptId], references: [id], onDelete: Cascade)
+  type         PublicationNoticeType
+  title        String
+  body         String                @db.Text
+  effectiveAt  DateTime              @default(now())
+  createdAt    DateTime              @default(now())
+  createdById  String
+  createdBy    User                  @relation(fields: [createdById], references: [id])
+
+  @@index([manuscriptId, effectiveAt(sort: Desc)])
+  @@index([type, effectiveAt(sort: Desc)])
+}
+
+/// An immutable, manuscript-specific editorial conflict declaration. The
+/// editor keeps their venue seat but cannot assign, decide, or publish this
+/// manuscript after recusing themselves.
+model ManuscriptRecusal {
+  id           String     @id @default(cuid())
+  manuscriptId String
+  manuscript   Manuscript @relation(fields: [manuscriptId], references: [id], onDelete: Cascade)
+  userId       String
+  user         User       @relation("ManuscriptRecusals", fields: [userId], references: [id], onDelete: Restrict)
+  reason       String     @db.Text
+  createdAt    DateTime   @default(now())
+
+  @@unique([manuscriptId, userId])
+  @@index([userId, createdAt(sort: Desc)])
+}
+
+/// Immutable file record. A revision inserts a new row rather than overwriting
+/// the previous file, so the version that was reviewed stays recoverable and
+/// `sha256` proves which bytes were assessed.
+model ManuscriptFile {
+  id           String     @id @default(cuid())
+  manuscriptId String
+  manuscript   Manuscript @relation(fields: [manuscriptId], references: [id], onDelete: Cascade)
+
+  round     Int
+  kind      String
+  /// Path inside the PRIVATE `manuscripts` bucket. Never a public URL; the
+  /// server mints a short-lived signed URL after the permission check.
+  filePath  String
+  fileName  String
+  mimeType  String
+  /// Bytes; Integer is enough (Postgres INTEGER ceiling is 2 GB).
+  sizeBytes Int
+  sha256    String
+  createdAt DateTime @default(now())
+
+  @@index([manuscriptId, round])
+}
+
+model ReviewTask {
+  id           String     @id @default(cuid())
+  manuscriptId String
+  manuscript   Manuscript @relation(fields: [manuscriptId], references: [id], onDelete: Cascade)
+
+  reviewerId String
+  reviewer   User   @relation("ReviewAssignments", fields: [reviewerId], references: [id])
+
+  round          Int             @default(0)
+  score          Int?
+  decision       ReviewDecision?
+  /// [{ page: number, quote: string, body: string }]. Validated by Zod on write;
+  /// never rendered as HTML.
+  inlineComments Json?
+
+  isCompleted        Boolean                @default(false)
+  invitationStatus   ReviewInvitationStatus @default(INVITED)
+  assignedAt         DateTime               @default(now())
+  respondedAt        DateTime?
+  dueAt              DateTime?
+  lastReminderAt     DateTime?
+  completedAt        DateTime?
+  declineReason      String?                @db.Text
+  conflictDeclaredAt DateTime?
+  conflictReason     String?                @db.Text
+
+  @@unique([manuscriptId, reviewerId, round])
+  @@index([reviewerId, completedAt, assignedAt(sort: Desc)])
+  @@index([reviewerId, invitationStatus, isCompleted, conflictDeclaredAt])
+  @@index([manuscriptId, reviewerId, conflictDeclaredAt])
+}
+
+model EditorialRole {
+  id        String             @id @default(cuid())
+  roleTitle EditorialRoleTitle
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id])
+
+  venueId String
+  venue   Venue  @relation(fields: [venueId], references: [id])
+
+  @@unique([userId, venueId, roleTitle])
+  @@index([venueId, roleTitle])
+}
+
+/// Public editorial board listing. Deliberately separate from `EditorialRole`:
+/// most board members are external, have no account, and hold no permission.
+/// Structured rows feed the ISSN application and `Periodical` JSON-LD without
+/// parsing HTML.
+model EditorialBoardMember {
+  id          String  @id @default(cuid())
+  name        String
+  /// Free text ("Editor-in-Chief", "Associate Editor", "Advisory Board") — the
+  /// public label does not have to map to a permission role.
+  roleTitle   String
+  affiliation String?
+  country     String?
+  orcid       String?
+  sortOrder   Int     @default(0)
+
+  venueId String
+  venue   Venue  @relation(fields: [venueId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@index([venueId, sortOrder])
+}
+
+/// Append-only history for one manuscript. `actorId` is nullable because system
+/// transitions exist and because a deleted account must not erase history.
+model ManuscriptEvent {
+  id           String     @id @default(cuid())
+  manuscriptId String
+  manuscript   Manuscript @relation(fields: [manuscriptId], references: [id], onDelete: Cascade)
+
+  type       ManuscriptEventType
+  actorId    String?
+  actor      User?               @relation("ManuscriptEventActor", fields: [actorId], references: [id], onDelete: SetNull)
+  fromStatus ManuscriptStatus?
+  toStatus   ManuscriptStatus?
+  note       String?             @db.Text
+
+  /// Set only on `TRANSFER_INVITED`: the journal the author was invited to.
+  /// Keeping it here means an invitation is an event on the existing append-only
+  /// log, not a second table with its own lifecycle.
+  targetVenueId String?
+  targetVenue   Venue?  @relation("ManuscriptTransferInvites", fields: [targetVenueId], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now())
+
+  @@index([manuscriptId, createdAt])
+  @@index([manuscriptId, targetVenueId, createdAt(sort: Desc)])
+  @@index([targetVenueId, type])
+}

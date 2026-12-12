@@ -96,6 +96,7 @@ export const STATIC_PATHS = [
   "/research-tools",
   "/research-tools/netnography-exporter",
   "/grants",
+  "/courses",
   "/learn",
   "/journal-finder",
   "/sbj",

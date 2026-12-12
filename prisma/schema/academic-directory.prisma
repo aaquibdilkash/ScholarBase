@@ -1,0 +1,334 @@
+model Supervisor {
+  id              String    @id @default(cuid())
+  name            String
+  university      String
+  department      String
+  about           String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  editedAt        DateTime?
+  isFrozen        Boolean   @default(false)
+  hasActiveAppeal Boolean   @default(false)
+  /// When true, the author's identity is hidden on cards and detail pages and
+  /// the row does not count toward the author's `supervisorCount` or activity
+  /// log. Mirrors `Recommendation.isAnonymous`.
+  isAnonymous     Boolean   @default(false)
+
+  // Creator/owner of this supervisor profile
+  authorId String
+
+  // ZERO-COMPUTE FIELDS
+  totalVotes          Int                         @default(0)
+  totalBookmarks      Int                         @default(0)
+  totalComments       Int                         @default(0)
+  // Materialized recommendation aggregates (avg = ratingSum / recommendationCount)
+  recommendationCount Int                         @default(0)
+  ratingSum           Int                         @default(0)
+  trendingScore       Float                       @default(0)
+  isDeleted           Boolean                     @default(false)
+  deletedByType       DeletedByType?
+  deletedById         String?
+  reportCount         Int                         @default(0)
+  /// pgvector MiniLM embedding (384d), written only by the background
+  /// embedding worker. Unsupported in Prisma Client; see
+  /// docs/semantic-embeddings.md.
+  embedding           Unsupported("vector(384)")?
+
+  author          User                 @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  votes           SupervisorVote[]
+  bookmarks       SupervisorBookmark[]
+  comments        SupervisorComment[]
+  recommendations Recommendation[]
+
+  @@index([createdAt(sort: Desc)])
+  @@index([authorId, createdAt(sort: Desc)])
+  @@index([trendingScore(sort: Desc)])
+}
+
+model SupervisorBookmark {
+  id           String   @id @default(cuid())
+  supervisorId String
+  userId       String
+  createdAt    DateTime @default(now())
+
+  supervisor Supervisor @relation(fields: [supervisorId], references: [id], onDelete: Cascade)
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([supervisorId, userId])
+  @@index([userId, createdAt(sort: Desc)])
+}
+
+model ResearchToolBookmark {
+  id             String   @id @default(cuid())
+  researchToolId String
+  userId         String
+  createdAt      DateTime @default(now())
+
+  researchTool ResearchTool @relation(fields: [researchToolId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([researchToolId, userId])
+  @@index([userId, createdAt(sort: Desc)])
+}
+
+model RecommendationBookmark {
+  id               String   @id @default(cuid())
+  recommendationId String
+  userId           String
+  createdAt        DateTime @default(now())
+
+  recommendation Recommendation @relation(fields: [recommendationId], references: [id], onDelete: Cascade)
+  user           User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([recommendationId, userId])
+  @@index([userId, createdAt(sort: Desc)])
+}
+
+model ResearchTool {
+  id              String    @id @default(cuid())
+  name            String
+  website         String
+  use             String
+  description     String
+  authorId        String
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  editedAt        DateTime?
+  isFrozen        Boolean   @default(false)
+  hasActiveAppeal Boolean   @default(false)
+
+  // ZERO-COMPUTE FIELDS
+  totalVotes     Int                         @default(0)
+  totalBookmarks Int                         @default(0)
+  totalComments  Int                         @default(0)
+  trendingScore  Float                       @default(0)
+  isDeleted      Boolean                     @default(false)
+  deletedByType  DeletedByType?
+  deletedById    String?
+  reportCount    Int                         @default(0)
+  /// pgvector MiniLM embedding (384d), written only by the background
+  /// embedding worker. Unsupported in Prisma Client; see
+  /// docs/semantic-embeddings.md.
+  embedding      Unsupported("vector(384)")?
+
+  author    User                   @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  comments  ResearchToolComment[]
+  votes     ResearchToolVote[]
+  bookmarks ResearchToolBookmark[]
+
+  @@index([createdAt(sort: Desc)])
+  @@index([authorId, createdAt(sort: Desc)])
+  @@index([trendingScore(sort: Desc)])
+}
+
+model ResearchToolVote {
+  id             String       @id @default(cuid())
+  researchToolId String
+  userId         String
+  voteType       VoteType
+  createdAt      DateTime     @default(now())
+  researchTool   ResearchTool @relation(fields: [researchToolId], references: [id], onDelete: Cascade)
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([researchToolId, userId])
+}
+
+model ResearchToolComment {
+  id             String    @id @default(cuid())
+  content        String
+  researchToolId String
+  parentId       String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  editedAt       DateTime?
+
+  // TOMBSTONING & COUNTERS
+  authorId        String
+  totalVotes      Int            @default(0)
+  totalReplies    Int            @default(0)
+  reportCount     Int            @default(0)
+  isDeleted       Boolean        @default(false)
+  deletedByType   DeletedByType?
+  deletedById     String?
+  isFrozen        Boolean        @default(false)
+  hasActiveAppeal Boolean        @default(false)
+
+  researchTool ResearchTool              @relation(fields: [researchToolId], references: [id], onDelete: Cascade)
+  author       User                      @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  parent       ResearchToolComment?      @relation("ResearchToolReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies      ResearchToolComment[]     @relation("ResearchToolReplies")
+  votes        ResearchToolCommentVote[]
+  mentions     Json?
+
+  @@index([researchToolId, createdAt(sort: Desc)])
+}
+
+model ResearchToolCommentVote {
+  id        String              @id @default(cuid())
+  commentId String
+  userId    String
+  voteType  VoteType
+  createdAt DateTime            @default(now())
+  comment   ResearchToolComment @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  user      User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([commentId, userId])
+}
+
+model SupervisorVote {
+  id           String     @id @default(cuid())
+  supervisorId String
+  userId       String
+  voteType     VoteType
+  createdAt    DateTime   @default(now())
+  supervisor   Supervisor @relation(fields: [supervisorId], references: [id], onDelete: Cascade)
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([supervisorId, userId])
+}
+
+model SupervisorComment {
+  id           String    @id @default(cuid())
+  content      String
+  supervisorId String
+  parentId     String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  editedAt     DateTime?
+
+  // TOMBSTONING & COUNTERS
+  authorId        String
+  totalVotes      Int            @default(0)
+  totalReplies    Int            @default(0)
+  reportCount     Int            @default(0)
+  isDeleted       Boolean        @default(false)
+  deletedByType   DeletedByType?
+  deletedById     String?
+  isFrozen        Boolean        @default(false)
+  hasActiveAppeal Boolean        @default(false)
+
+  supervisor Supervisor              @relation(fields: [supervisorId], references: [id], onDelete: Cascade)
+  author     User                    @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  parent     SupervisorComment?      @relation("SupervisorReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies    SupervisorComment[]     @relation("SupervisorReplies")
+  votes      SupervisorCommentVote[]
+  mentions   Json?
+
+  @@index([supervisorId, createdAt(sort: Desc)])
+}
+
+model SupervisorCommentVote {
+  id        String            @id @default(cuid())
+  commentId String
+  userId    String
+  voteType  VoteType
+  createdAt DateTime          @default(now())
+  comment   SupervisorComment @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  user      User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([commentId, userId])
+}
+
+model Recommendation {
+  id                  String    @id @default(cuid())
+  rating              Int
+  feedback            String
+  turnaroundTimeDays  Int
+  responsivenessScore Int
+  guidanceScore       Int
+  isAnonymous         Boolean   @default(false)
+  supervisorId        String
+  authorId            String
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+  editedAt            DateTime?
+  isFrozen            Boolean   @default(false)
+  hasActiveAppeal     Boolean   @default(false)
+
+  // ZERO-COMPUTE FIELDS
+  totalVotes     Int                         @default(0)
+  totalBookmarks Int                         @default(0)
+  totalComments  Int                         @default(0)
+  trendingScore  Float                       @default(0)
+  isDeleted      Boolean                     @default(false)
+  deletedByType  DeletedByType?
+  deletedById    String?
+  reportCount    Int                         @default(0)
+  /// pgvector MiniLM embedding (384d), written only by the background
+  /// embedding worker. Unsupported in Prisma Client; see
+  /// docs/semantic-embeddings.md.
+  embedding      Unsupported("vector(384)")?
+
+  supervisor Supervisor               @relation(fields: [supervisorId], references: [id], onDelete: Cascade)
+  author     User                     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  votes      RecommendationVote[]
+  bookmarks  RecommendationBookmark[]
+  comments   RecommendationComment[]
+
+  // NOTE: uniqueness of one ACTIVE recommendation per (author, supervisor) is
+  // enforced by a PARTIAL unique index in SQL:
+  //   CREATE UNIQUE INDEX ... ON "Recommendation"("authorId","supervisorId") WHERE "isDeleted" = false;
+  // A full @@unique here would count soft-deleted tombstones and crash
+  // re-submission after a delete.
+  @@index([supervisorId, isDeleted, createdAt(sort: Desc)])
+  // INDEX: duplicate-recommendation guard (recommendations.ts findFirst on
+  // supervisorId + authorId + isDeleted). isDeleted is a cheap residual filter.
+  @@index([supervisorId, authorId])
+  @@index([createdAt(sort: Desc)])
+  @@index([authorId, createdAt(sort: Desc)])
+  @@index([trendingScore(sort: Desc)])
+}
+
+model RecommendationVote {
+  id               String         @id @default(cuid())
+  recommendationId String
+  userId           String
+  voteType         VoteType
+  createdAt        DateTime       @default(now())
+  recommendation   Recommendation @relation(fields: [recommendationId], references: [id], onDelete: Cascade)
+  user             User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([recommendationId, userId])
+}
+
+model RecommendationComment {
+  id               String    @id @default(cuid())
+  content          String
+  recommendationId String
+  parentId         String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+  editedAt         DateTime?
+
+  // TOMBSTONING & COUNTERS
+  authorId        String
+  totalVotes      Int            @default(0)
+  totalReplies    Int            @default(0)
+  reportCount     Int            @default(0)
+  isDeleted       Boolean        @default(false)
+  deletedByType   DeletedByType?
+  deletedById     String?
+  isFrozen        Boolean        @default(false)
+  hasActiveAppeal Boolean        @default(false)
+
+  recommendation Recommendation              @relation(fields: [recommendationId], references: [id], onDelete: Cascade)
+  author         User                        @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  parent         RecommendationComment?      @relation("RecommendationReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies        RecommendationComment[]     @relation("RecommendationReplies")
+  votes          RecommendationCommentVote[]
+  mentions       Json?
+
+  @@index([recommendationId, createdAt(sort: Desc)])
+}
+
+model RecommendationCommentVote {
+  id        String                @id @default(cuid())
+  commentId String
+  userId    String
+  voteType  VoteType
+  createdAt DateTime              @default(now())
+  comment   RecommendationComment @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  user      User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([commentId, userId])
+}

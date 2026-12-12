@@ -3,9 +3,33 @@ import prisma from "@/lib/db";
 import { JOURNAL_FILTER_SPEC } from "@/lib/list-filters/journal";
 import type { FilterValues } from "@/lib/list-filters/types";
 import { andWhereClauses, buildFilterWhere } from "@/lib/list-filters/where";
+import { searchOpenAlexPapers } from "./openalex";
+import type { PaperCandidate } from "./types";
+
+export const JOURNAL_CONTEXT_SELECT = {
+  id: true,
+  title: true,
+  issn: true,
+  publisher: true,
+  openAlexId: true,
+  abdcRanking: true,
+  scopusQuartile: true,
+  scopusIndexStatus: true,
+  sjrQuartile: true,
+  wosIndex: true,
+  jcrImpactFactor: true,
+  jcrQuartile: true,
+  openAccess: true,
+  openAlexDoajListed: true,
+} as const satisfies Prisma.JournalSelect;
+
+export type JournalHubContext = Prisma.JournalGetPayload<{
+  select: typeof JOURNAL_CONTEXT_SELECT;
+}>;
 
 export const ANALYZED_PAPER_CARD_SELECT = {
   id: true,
+  openAlexId: true,
   slug: true,
   title: true,
   authorsJson: true,
@@ -22,21 +46,7 @@ export const ANALYZED_PAPER_CARD_SELECT = {
   jcrIfSnapshot: true,
   structuredSummary: true,
   journal: {
-    select: {
-      id: true,
-      title: true,
-      issn: true,
-      publisher: true,
-      abdcRanking: true,
-      scopusQuartile: true,
-      scopusIndexStatus: true,
-      sjrQuartile: true,
-      wosIndex: true,
-      jcrImpactFactor: true,
-      jcrQuartile: true,
-      openAccess: true,
-      openAlexDoajListed: true,
-    },
+    select: JOURNAL_CONTEXT_SELECT,
   },
 } as const satisfies Prisma.LiteratureWorkSelect;
 
@@ -77,19 +87,21 @@ export function buildIndexablePapersWhere({
 export async function listIndexablePapers({
   query,
   filters,
+  journalId,
   sort = "recent",
   page = 1,
   pageSize = 20,
 }: {
   query?: string;
   filters?: FilterValues;
+  journalId?: string;
   sort?: "recent" | "cited";
   page?: number;
   pageSize?: number;
 }) {
   const safePage = Math.max(1, Math.floor(page));
   const safePageSize = Math.min(40, Math.max(1, Math.floor(pageSize)));
-  const where = buildIndexablePapersWhere({ query, filters });
+  const where = buildIndexablePapersWhere({ query, filters, journalId });
 
   const orderBy: Prisma.LiteratureWorkOrderByWithRelationInput[] =
     sort === "cited"
@@ -171,4 +183,52 @@ export async function getRelatedAnalyzedPapers({
   const sameJournal = rows.filter((r) => journalId && r.journalId === journalId);
   const others = rows.filter((r) => !journalId || r.journalId !== journalId);
   return [...sameJournal, ...others].slice(0, take);
+}
+
+export async function getJournalHubContext(
+  journalId: string,
+): Promise<JournalHubContext | null> {
+  if (!journalId) return null;
+  return prisma.journal.findFirst({
+    where: { id: journalId, isDeleted: false },
+    select: JOURNAL_CONTEXT_SELECT,
+  });
+}
+
+/**
+ * Fetches live OpenAlex works scoped specifically to a journal's OpenAlex
+ * source ID when ScholarBase has fewer than 5 analyzed breakdowns stored yet,
+ * avoiding an empty-state dead end while keeping crawler indexation unchanged.
+ */
+export async function getJournalOpenAlexFallbackPapers({
+  journal,
+  query,
+  filters,
+  excludeOpenAlexIds = [],
+  perPage = 10,
+}: {
+  journal: JournalHubContext;
+  query?: string;
+  filters?: FilterValues;
+  excludeOpenAlexIds?: readonly (string | null | undefined)[];
+  perPage?: number;
+}): Promise<PaperCandidate[]> {
+  if (!journal.openAlexId) return [];
+  const excluded = new Set(
+    excludeOpenAlexIds.filter((id): id is string => Boolean(id)),
+  );
+
+  try {
+    const res = await searchOpenAlexPapers(query ?? "", {
+      journalIds: [journal.id],
+      journalFilters: filters,
+      page: 1,
+      perPage,
+    });
+    return res.results.filter(
+      (item) => !item.openAlexId || !excluded.has(item.openAlexId),
+    );
+  } catch {
+    return [];
+  }
 }

@@ -42,11 +42,11 @@ export async function generateMetadata({
       : `Research learning course: ${course.title}.`;
 
     return buildMetadata({
-      title: course.title || SEO_PAGES.learn.title,
+      title: course.title || SEO_PAGES.courses.title,
       description,
-      path: `/learn/${course.id}`,
+      path: `/courses/${course.id}`,
       type: "article",
-      section: SEO_PAGES.learn.section,
+      section: SEO_PAGES.courses.section,
     });
   } catch {
     return buildNoindexMetadata("Removed content");
@@ -70,8 +70,8 @@ export default async function CourseDetailPage({
     if (!removed) notFound();
     return (
       <RemovedContentNotice
-        backHref="/learn"
-        backLabel="Back to Learning Zone"
+        backHref="/courses"
+        backLabel="Back to Courses"
         entityId={removed.id}
         module="COURSE"
         ownerId={removed.authorId}
@@ -103,7 +103,7 @@ export default async function CourseDetailPage({
     "use server";
     const res = await deleteCourse(course!.id);
     if (res?.success === false) return res;
-    return { redirect: "/learn", invalidateQueries: [["courses"]] };
+    return { redirect: "/courses", invalidateQueries: [["courses"]] };
   }
 
   return (
@@ -113,7 +113,7 @@ export default async function CourseDetailPage({
           data={[
             buildContentJsonLd({
               type: CONTENT_SCHEMA.course,
-              path: `/learn/${course.id}`,
+              path: `/courses/${course.id}`,
               name: course.title,
               description: course.description,
               author: {
@@ -146,8 +146,8 @@ export default async function CourseDetailPage({
               },
             }),
             buildBreadcrumbList([
-              { name: "Learning Zone", path: "/learn" },
-              { name: course.title, path: `/learn/${course.id}` },
+              { name: "Courses", path: "/courses" },
+              { name: course.title, path: `/courses/${course.id}` },
             ]),
           ]}
         />
@@ -159,8 +159,8 @@ export default async function CourseDetailPage({
       frozenEntityType="POST"
       frozenOwnerId={course.author?.id ?? null}
       frozenHasActiveAppeal={course.hasActiveAppeal ?? false}
-      backHref="/learn"
-      backLabel="Back to Learning Zone"
+      backHref="/courses"
+      backLabel="Back to Courses"
       authorHref={`/scholars/${course.author?.id}`}
       authorName={course.author?.name || "Scholar"}
       authorHandle={course.author?.handle || undefined}
@@ -178,7 +178,7 @@ export default async function CourseDetailPage({
       managementControls={
         user?.id === course.author?.id ? (
           <OwnerActionsDropdown
-            editHref={`/learn/${course.id}/edit`}
+            editHref={`/courses/${course.id}/edit`}
             onDelete={handleDelete}
             isOwner={true}
             editLabel="Edit Course"
@@ -206,7 +206,7 @@ export default async function CourseDetailPage({
           }
         />
       }
-      footerCommentsHref={`/learn/${course.id}#comments`}
+      footerCommentsHref={`/courses/${course.id}#comments`}
       footerCommentsCount={course.totalComments}
       footerReportMenu={
         <ReportMenu

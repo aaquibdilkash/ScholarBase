@@ -5,6 +5,7 @@ import { useEditor, EditorContent } from "@tiptap/react";
 import type { Editor as TiptapEditor } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
 import Image from "@tiptap/extension-image";
+import { TableKit } from "@tiptap/extension-table";
 import {
   Bold,
   Italic,
@@ -17,7 +18,9 @@ import {
   Quote,
   Code,
   Minus,
-  Plus,
+  ImagePlus,
+  Table as TableIcon,
+  Trash2,
   Loader2,
 } from "lucide-react";
 
@@ -59,6 +62,7 @@ const Editor = ({
     orderedList: false,
     blockquote: false,
     codeBlock: false,
+    table: false,
   });
 
   const isEditorDriven = useRef(false);
@@ -109,6 +113,11 @@ const Editor = ({
         allowBase64: false,
         HTMLAttributes: { class: "sb-editor-image" },
       }),
+      TableKit.configure({
+        table: {
+          cellMinWidth: 96,
+        },
+      }),
     ],
     content: value,
     onUpdate: ({ editor }) => {
@@ -151,6 +160,7 @@ const Editor = ({
       orderedList: editor.isActive("orderedList"),
       blockquote: editor.isActive("blockquote"),
       codeBlock: editor.isActive("codeBlock"),
+      table: editor.isActive("table"),
     });
   }, [editor, value]);
 
@@ -360,6 +370,66 @@ const Editor = ({
         >
           <Minus className="h-4 w-4" />
         </button>
+        <button
+          type="button"
+          onClick={() =>
+            editor
+              .chain()
+              .focus()
+              .insertTable({ rows: 3, cols: 2, withHeaderRow: true })
+              .run()
+          }
+          className={`p-2 rounded-lg transition-all ${
+            pendingStates.table || editor.isActive("table")
+              ? "bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900"
+              : "hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300"
+          }`}
+          aria-label="Insert Table"
+          title="Insert Table"
+        >
+          <TableIcon className="h-4 w-4" />
+        </button>
+        {editor.isActive("table") && (
+          <div className="flex flex-wrap items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-xs dark:border-slate-700 dark:bg-slate-800/70">
+            <button
+              type="button"
+              onClick={() => editor.chain().focus().addRowAfter().run()}
+              className="rounded px-1.5 py-1 font-medium text-slate-700 hover:bg-slate-200/70 dark:text-slate-200 dark:hover:bg-slate-700"
+            >
+              +Row
+            </button>
+            <button
+              type="button"
+              onClick={() => editor.chain().focus().deleteRow().run()}
+              className="rounded px-1.5 py-1 font-medium text-slate-700 hover:bg-slate-200/70 dark:text-slate-200 dark:hover:bg-slate-700"
+            >
+              -Row
+            </button>
+            <button
+              type="button"
+              onClick={() => editor.chain().focus().addColumnAfter().run()}
+              className="rounded px-1.5 py-1 font-medium text-slate-700 hover:bg-slate-200/70 dark:text-slate-200 dark:hover:bg-slate-700"
+            >
+              +Col
+            </button>
+            <button
+              type="button"
+              onClick={() => editor.chain().focus().deleteColumn().run()}
+              className="rounded px-1.5 py-1 font-medium text-slate-700 hover:bg-slate-200/70 dark:text-slate-200 dark:hover:bg-slate-700"
+            >
+              -Col
+            </button>
+            <button
+              type="button"
+              onClick={() => editor.chain().focus().deleteTable().run()}
+              className="rounded p-1 text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/50"
+              aria-label="Delete Table"
+              title="Delete Table"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
         {onImageUpload && (
           <>
             <div className="h-6 border-l border-slate-200 dark:border-slate-800 mx-2" />
@@ -369,11 +439,12 @@ const Editor = ({
               disabled={imageUploading}
               className={`p-2 rounded-lg transition-all text-slate-600 dark:text-slate-300 ${imageUploading ? "bg-slate-100 dark:bg-slate-700" : "hover:bg-slate-100 dark:hover:bg-slate-700"}`}
               aria-label="Insert image"
+              title="Insert image"
             >
               {imageUploading ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
               ) : (
-                <Plus className="h-4 w-4" />
+                <ImagePlus className="h-4 w-4" />
               )}
             </button>
             <input
@@ -392,7 +463,7 @@ const Editor = ({
         className={
           isFixedHeight
             ? "min-h-0 flex-1 overflow-y-auto px-5 py-4 [&_.tiptap]:min-h-30 [&_.tiptap]:focus:outline-none"
-            : "px-5 py-4 [&_.tiptap]:min-h-30 [&_.tiptap]:focus:outline-none"
+            : "max-h-80 overflow-y-auto px-5 py-4 [&_.tiptap]:min-h-30 [&_.tiptap]:focus:outline-none"
         }
         onClick={(e) => {
           // Clicking an inline image opens the shared lightbox. The editor

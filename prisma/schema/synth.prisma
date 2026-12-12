@@ -1,0 +1,244 @@
+enum ReviewRole {
+  OWNER
+  REVIEWER
+  VIEWER
+}
+
+enum ReviewStage {
+  TITLE_ABSTRACT
+  FULL_TEXT
+  INCLUDED
+}
+
+enum ScreeningStatus {
+  PENDING
+  INCLUDED
+  EXCLUDED
+  MAYBE
+  CONFLICT
+}
+
+enum FullTextSource {
+  NONE
+  OA_URL
+  LOCAL_BROWSER_PDF
+  ABSTRACT_ONLY
+}
+
+enum PaperOrigin {
+  SEARCH
+  IMPORT
+  BACKWARD_SNOWBALL
+  FORWARD_SNOWBALL
+  MANUAL
+}
+
+enum SearchSourceDb {
+  OPENALEX
+  SCOPUS_IMPORT
+  WOS_IMPORT
+  PUBMED_IMPORT
+  OTHER_IMPORT
+}
+
+enum ExtractionDataType {
+  TEXT
+  LIST
+  NUMBER
+  BOOLEAN
+}
+
+model LiteratureWork {
+  id                String    @id @default(cuid())
+  openAlexId        String?   @unique
+  doi               String?   @unique
+  slug              String?   @unique
+  title             String
+  authorsJson       Json      @default("[]")
+  publicationYear   Int?
+  abstract          String?
+  journalName       String?
+  journalIssn       String?
+  journalId         String?
+  abdcSnapshot      AbdcTier?
+  scopusSnapshot    Quartile?
+  wosSnapshot       WosIndex?
+  jcrIfSnapshot     Float?
+  oaPdfUrl          String?
+  landingUrl        String?
+  citationCount     Int       @default(0)
+  referencedCount   Int       @default(0)
+  referencedWorks   String[]  @default([])
+  isEnriched        Boolean   @default(false)
+  isIndexable       Boolean   @default(false)
+  structuredSummary Json?
+  enrichedAt        DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  journal      Journal?      @relation(fields: [journalId], references: [id], onDelete: SetNull)
+  reviewPapers ReviewPaper[]
+
+  @@index([isIndexable, enrichedAt(sort: Desc)])
+  @@index([journalId])
+  @@index([publicationYear(sort: Desc)])
+}
+
+model ReviewProject {
+  id                    String   @id @default(cuid())
+  userId                String
+  title                 String
+  slug                  String   @unique
+  researchQuestion      String?
+  framework             String   @default("PICO")
+  picoBlocks            Json?
+  inclusionCriteria     String[] @default([])
+  exclusionCriteria     String[] @default([])
+  isBlindScreening      Boolean  @default(false)
+  isPublicProtocol      Boolean  @default(false)
+  recordsIdentified     Int      @default(0)
+  duplicatesRemoved     Int      @default(0)
+  screenedCount         Int      @default(0)
+  excludedTitleAbstract Int      @default(0)
+  fullTextAssessed      Int      @default(0)
+  excludedFullText      Int      @default(0)
+  includedCount         Int      @default(0)
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  owner         User                 @relation("ReviewProjectOwner", fields: [userId], references: [id], onDelete: Cascade)
+  collaborators ReviewCollaborator[]
+  searchLogs    ReviewSearchLog[]
+  papers        ReviewPaper[]
+  columns       ExtractionColumn[]
+  decisions     ScreeningDecision[]
+
+  @@index([userId, updatedAt(sort: Desc)])
+  @@index([isPublicProtocol, updatedAt(sort: Desc)])
+}
+
+model ReviewCollaborator {
+  id          String     @id @default(cuid())
+  projectId   String
+  userId      String
+  role        ReviewRole @default(REVIEWER)
+  invitedById String?
+  createdAt   DateTime   @default(now())
+
+  project ReviewProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user    User          @relation("ReviewCollaboratorUser", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, userId])
+  @@index([userId])
+}
+
+model ReviewSearchLog {
+  id                String         @id @default(cuid())
+  projectId         String
+  userId            String
+  sourceDatabase    SearchSourceDb @default(OPENALEX)
+  queryString       String
+  filtersJson       Json?
+  totalHits         Int            @default(0)
+  importedCount     Int            @default(0)
+  duplicatesSkipped Int            @default(0)
+  executedAt        DateTime       @default(now())
+
+  project ReviewProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user    User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([projectId, executedAt(sort: Desc)])
+}
+
+model ReviewPaper {
+  id              String          @id @default(cuid())
+  projectId       String
+  workId          String
+  stage           ReviewStage     @default(TITLE_ABSTRACT)
+  finalStatus     ScreeningStatus @default(PENDING)
+  exclusionReason String?
+  fullTextSource  FullTextSource  @default(NONE)
+  addedVia        PaperOrigin     @default(SEARCH)
+  seedPaperId     String?
+  notes           String?
+  qualityScore    Int?
+  qualityNotes    String?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  project   ReviewProject       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  work      LiteratureWork      @relation(fields: [workId], references: [id], onDelete: Cascade)
+  decisions ScreeningDecision[]
+  cells     ExtractionCell[]
+
+  @@unique([projectId, workId])
+  @@index([projectId, stage, finalStatus, createdAt(sort: Desc)])
+}
+
+model ScreeningDecision {
+  id            String          @id @default(cuid())
+  projectId     String
+  reviewPaperId String
+  userId        String
+  stage         ReviewStage
+  decision      ScreeningStatus
+  reasonTag     String?
+  notes         String?
+  decidedAt     DateTime        @default(now())
+
+  project     ReviewProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  reviewPaper ReviewPaper   @relation(fields: [reviewPaperId], references: [id], onDelete: Cascade)
+  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([reviewPaperId, userId, stage])
+  @@index([projectId, stage, decision])
+}
+
+model ExtractionColumn {
+  id                String             @id @default(cuid())
+  projectId         String
+  key               String
+  label             String
+  promptInstruction String
+  dataType          ExtractionDataType @default(TEXT)
+  sortOrder         Int                @default(0)
+  createdAt         DateTime           @default(now())
+
+  project ReviewProject    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  cells   ExtractionCell[]
+
+  @@unique([projectId, key])
+  @@index([projectId, sortOrder])
+}
+
+model ExtractionCell {
+  id              String         @id @default(cuid())
+  reviewPaperId   String
+  columnId        String
+  value           String
+  verbatimQuote   String?
+  sectionHint     String?
+  sourceBasis     FullTextSource @default(ABSTRACT_ONLY)
+  isQuoteVerified Boolean        @default(false)
+  editedByUser    Boolean        @default(false)
+  updatedAt       DateTime       @updatedAt
+
+  reviewPaper ReviewPaper      @relation(fields: [reviewPaperId], references: [id], onDelete: Cascade)
+  column      ExtractionColumn @relation(fields: [columnId], references: [id], onDelete: Cascade)
+
+  @@unique([reviewPaperId, columnId])
+  @@index([columnId])
+}
+
+model SynthUsage {
+  id               String   @id @default(cuid())
+  userId           String
+  dateKey          String
+  extractionsCount Int      @default(0)
+  synthesesCount   Int      @default(0)
+  updatedAt        DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, dateKey])
+}

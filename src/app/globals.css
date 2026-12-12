@@ -1125,6 +1125,32 @@ html[data-theme="dark"] {
   margin: 0.9em 0;
 }
 
+.sb-rich-content table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0.75em 0;
+  font-size: 0.9em;
+  display: block;
+  overflow-x: auto;
+}
+.sb-rich-content th,
+.sb-rich-content td {
+  border: 1px solid rgba(100, 116, 139, 0.35);
+  padding: 0.35rem 0.6rem;
+  text-align: left;
+  vertical-align: top;
+  min-width: 5.5rem;
+}
+.sb-rich-content td p,
+.sb-rich-content th p {
+  margin: 0;
+  line-height: 1.4;
+}
+.sb-rich-content th {
+  font-weight: 600;
+  background: rgba(100, 116, 139, 0.1);
+}
+
 .sb-rich-content a {
   overflow-wrap: anywhere;
   word-break: break-word;
@@ -1169,6 +1195,46 @@ html[data-theme="dark"] .sb-rich-content a {
 }
 .sb-editor img:hover {
   opacity: 0.9;
+}
+
+.sb-editor .tableWrapper {
+  overflow-x: auto;
+  max-width: 100%;
+  margin: 0.75em 0;
+}
+.sb-editor table {
+  width: max-content;
+  min-width: 100%;
+  border-collapse: collapse;
+  margin: 0;
+  table-layout: auto;
+}
+.sb-editor th,
+.sb-editor td {
+  border: 1px solid rgba(100, 116, 139, 0.35);
+  padding: 0.3rem 0.55rem;
+  vertical-align: top;
+  min-width: 6rem;
+}
+.sb-editor td p,
+.sb-editor th p {
+  margin: 0;
+  line-height: 1.4;
+}
+.sb-editor th {
+  font-weight: 600;
+  background: rgba(100, 116, 139, 0.1);
+}
+.sb-editor .selectedCell::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: rgba(59, 130, 246, 0.12);
+  pointer-events: none;
+}
+.sb-editor td,
+.sb-editor th {
+  position: relative;
 }
 
 /* ============================================================

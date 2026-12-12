@@ -86,6 +86,12 @@ export const MAX_COURSE_INSTRUCTOR = 128;
 export const MAX_COURSE_URL = 512;
 export const MAX_COURSE_DESCRIPTION = 2048;
 
+export const MAX_QUESTION_STEM = 4096;
+export const MAX_QUESTION_EXPLANATION = 8192;
+export const MAX_QUESTION_TOPIC = 128;
+export const MAX_CORRECTION_REASON = 1024;
+export const MAX_CORRECTION_TEXT = 4096;
+
 export const MAX_SURVEY_TITLE = 256;
 export const MAX_SURVEY_DESCRIPTION = 2048;
 export const MAX_SURVEY_QUESTION_TITLE = 256;
@@ -276,6 +282,7 @@ export const MODULE_TO_CONTENT_TYPE: Record<string, string> = {
   RESEARCH_GRANT: "researchGrant",
   COURSE: "course",
   EXAM: "exam",
+  EXAM_QUESTION: "examQuestion",
   RESULT: "exam",
   CONTRIBUTION: "contribution",
   HELP_POST: "help",
@@ -296,6 +303,7 @@ export const MODULE_TO_CONTENT_TYPE: Record<string, string> = {
   COURSE_COMMENT: "courseComment",
   JOURNAL_COMMENT: "journalComment",
   EXAM_COMMENT: "examComment",
+  EXAM_QUESTION_COMMENT: "examQuestionComment",
   RESULT_COMMENT: "examComment",
   SURVEY_COMMENT: "surveyComment",
   CALL_FOR_PAPER_COMMENT: "callForPaperComment",

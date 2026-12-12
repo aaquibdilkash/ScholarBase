@@ -25,6 +25,7 @@ DECLARE
     'ResearchGrant',
     'Course',
     'Exam',
+    'ExamQuestion',
     'CallForPaper',
     'Admission',
     'AcademicPosition',
@@ -165,6 +166,7 @@ BEGIN
           COALESCE("recommendationCount", 0) +
           COALESCE("supervisorCount", 0) +
           COALESCE("examCount", 0) +
+          COALESCE("examQuestionCount", 0) +
           COALESCE("contributionCount", 0) +
           COALESCE("publicationCount", 0) +
           COALESCE("surveyCount", 0) +

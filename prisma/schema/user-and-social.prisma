@@ -1,0 +1,458 @@
+model UserActivity {
+  id              String   @id @default(cuid())
+  userId          String
+  action          String // e.g., 'COMMENTED', 'REPLIED', 'VOTED', 'PUBLISHED'
+  moduleType      String // e.g., 'SOCIAL_POST', 'ARTICLE', ' CALL_FOR_PAPER'
+  entityId        String // ID of the specific post/article (route-ready for nested content)
+  entityTitle     String // Stored statically to avoid JOINs on reads
+  /// Immediate content row represented by this activity (comment id for comment activity).
+  contentId       String?
+  /// Direct parent content row (e.g. recommendation for a recommendation comment).
+  contentParentId String?
+  /// Top-level content owner for descendant cleanup (e.g. supervisor for recommendations).
+  contentRootId   String?
+  /// Route-ready parent content id for comment / comment-vote activity
+  /// (e.g. `supervisorId/recommendationId` for nested resources). Null for
+  /// top-level publish/vote rows.
+  parentEntityId  String?
+  /// Comment id for COMMENTED / REPLIED / comment-vote activity.
+  entityChildId   String?
+  /// Visibility flags. Deleting the described row sets hiddenByContent;
+  /// hiddenByParent means the immediate parent content is soft-deleted.
+  /// hiddenByRoot means the top-level content owner is soft-deleted.
+  /// A row is visible only when all flags are false,
+  /// so recovering one deleted thing cannot resurrect another.
+  hiddenByContent Boolean  @default(false)
+  hiddenByParent  Boolean  @default(false)
+  hiddenByRoot    Boolean  @default(false)
+  hiddenByComment Boolean  @default(false)
+  createdAt       DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt(sort: Desc)])
+  // INDEX: getProfileSections filters the activity log on (userId, action)
+  // and orders by createdAt DESC. This composite covers the full read pattern.
+  @@index([userId, action, createdAt(sort: Desc)])
+  @@index([userId, hiddenByContent, hiddenByComment, createdAt(sort: Desc)])
+  @@index([userId, hiddenByContent, hiddenByParent, hiddenByRoot, hiddenByComment, createdAt(sort: Desc)])
+  @@index([parentEntityId])
+  @@index([entityChildId])
+  @@index([contentId])
+  @@index([contentParentId])
+  @@index([contentRootId, hiddenByContent, hiddenByParent, hiddenByRoot])
+}
+
+enum InstitutionDomainRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model InstitutionDomainRequest {
+  id                String                         @id @default(cuid())
+  domain            String                         @unique
+  institutionName   String
+  requesterEmail    String
+  // May differ from requesterEmail when approval updates should go elsewhere.
+  confirmationEmail String
+  website           String?
+  details           String?                        @db.Text
+  status            InstitutionDomainRequestStatus @default(PENDING)
+  reviewNote        String?                        @db.Text
+  reviewedById      String?
+  reviewedAt        DateTime?
+  createdAt         DateTime                       @default(now())
+  updatedAt         DateTime                       @updatedAt
+
+  reviewedBy User? @relation("InstitutionDomainRequestReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt(sort: Desc)])
+}
+
+model InstitutionDomain {
+  id           String   @id @default(cuid())
+  domain       String   @unique
+  name         String
+  isActive     Boolean  @default(true)
+  approvedById String
+  approvedAt   DateTime @default(now())
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  approvedBy User @relation("InstitutionDomainApprovedBy", fields: [approvedById], references: [id], onDelete: Cascade)
+
+  @@index([domain])
+  @@index([isActive, createdAt(sort: Desc)])
+}
+
+model User {
+  id String @id
+
+  contributionPosts        Contribution[]
+  contributionVotes        ContributionVote[]
+  contributionComments     ContributionComment[]
+  contributionCommentVotes ContributionCommentVote[]
+
+  helpPosts            HelpPost[]
+  helpPostVotes        HelpPostVote[]
+  helpPostComments     HelpPostComment[]
+  helpPostCommentVotes HelpPostCommentVote[]
+
+  email                            String                      @unique
+  institutionEmail                 String?                     @unique
+  institutionDomain                String?
+  institutionVerifiedAt            DateTime?
+  pendingInstitutionEmail          String?
+  pendingInstitutionDomain         String?
+  institutionVerificationTokenHash String?                     @unique
+  institutionVerificationExpiresAt DateTime?
+  name                             String?
+  // Exact handle uniqueness is managed here; fuzzy/prefix search indexes live in
+  // prisma/migrations/20260924110000_optimize_picker_search/migration.sql.
+  // See docs/search-indexes.md for the complete custom-index inventory.
+  avatarUrl                        String?
+  handle                           String?                     @unique
+  bio                              String?
+  interests                        String?
+  /// pgvector MiniLM embedding (384d), written only by the background
+  /// embedding worker. Unsupported in Prisma Client; see
+  /// docs/semantic-embeddings.md.
+  embedding                        Unsupported("vector(384)")?
+  githubUrl                        String?
+  orcidUrl                         String?
+  linkedinUrl                      String?
+  googleScholarUrl                 String?
+  reputation                       Int                         @default(0)
+  isAdmin                          Boolean                     @default(false)
+  isFrozen                         Boolean                     @default(false)
+  hasActiveAppeal                  Boolean                     @default(false)
+  createdAt                        DateTime                    @default(now())
+  updatedAt                        DateTime                    @updatedAt
+  editedAt                         DateTime?
+
+  // ZERO-COMPUTE COUNTERS & LOG
+  followersCount                    Int                        @default(0)
+  followingCount                    Int                        @default(0)
+  isDeleted                         Boolean                    @default(false)
+  deletedByType                     DeletedByType?
+  deletedById                       String?
+  reportCount                       Int                        @default(0)
+  // SCHOLAR SHIELD USAGE (materialized; dashboards read these, never the rows)
+  shieldDetectorUses                Int                        @default(0)
+  shieldRewriterUses                Int                        @default(0)
+  shieldTotalUses                   Int                        @default(0)
+  activities                        UserActivity[]
+  institutionDomainRequestsReviewed InstitutionDomainRequest[] @relation("InstitutionDomainRequestReviewer")
+
+  articleCount             Int @default(0)
+  socialPostCount          Int @default(0)
+  academicPositionCount    Int @default(0)
+  admissionCount           Int @default(0)
+  callForPaperCount        Int @default(0)
+  helpPostCount            Int @default(0)
+  journalCount             Int @default(0)
+  journalReviewCount       Int @default(0)
+  researchToolCount        Int @default(0)
+  recommendationCount      Int @default(0)
+  supervisorCount          Int @default(0)
+  examCount                Int @default(0)
+  contributionCount        Int @default(0)
+  publicationCount         Int @default(0)
+  surveyCount              Int @default(0)
+  surveyParticipationCount Int @default(0)
+  researchGrantCount       Int @default(0)
+  courseCount              Int @default(0)
+  examQuestionCount        Int @default(0)
+
+  articles                  Article[]
+  articleComments           ArticleComment[]
+  articleVotes              ArticleVote[]
+  articleBookmarks          ArticleBookmark[]
+  supervisorBookmarks       SupervisorBookmark[]
+  socialPostBookmarks       SocialPostBookmark[]
+  helpPostBookmarks         HelpPostBookmark[]
+  contributionBookmarks     ContributionBookmark[]
+  researchToolBookmarks     ResearchToolBookmark[]
+  researchGrantBookmarks    ResearchGrantBookmark[]
+  courseBookmarks           CourseBookmark[]
+  journalBookmarks          JournalBookmark[]
+  examBookmarks             ExamBookmark[]
+  surveyBookmarks           SurveyBookmark[]
+  callForPaperBookmarks     CallForPaperBookmark[]
+  admissionBookmarks        AdmissionBookmark[]
+  academicPositionBookmarks AcademicPositionBookmark[]
+  recommendationBookmarks   RecommendationBookmark[]
+  journalReviewBookmarks    JournalReviewBookmark[]
+
+  articleCommentVotes ArticleCommentVote[]
+
+  following Follows[] @relation("following")
+  followers Follows[] @relation("followers")
+  blocks    Block[]   @relation("UserBlocks")
+  blockedBy Block[]   @relation("UserBlocked")
+
+  conversationInvitesReceived ConversationInvite[] @relation("ConversationInvitesReceived")
+  conversationInvitesSent     ConversationInvite[] @relation("ConversationInvitesSent")
+
+  academicPositions AcademicPosition[]
+  admissions        Admission[]
+  events            CallForPaper[]
+
+  socialComments     SocialComment[]
+  socialVotes        SocialVote[]
+  socialCommentVotes SocialCommentVote[]
+  socialPosts        SocialPost[]
+  reports            Report[]
+
+  academicPositionVotes        AcademicPositionVote[]
+  academicPositionComments     AcademicPositionComment[]
+  academicPositionCommentVotes AcademicPositionCommentVote[]
+
+  admissionVotes        AdmissionVote[]
+  admissionComments     AdmissionComment[]
+  admissionCommentVotes AdmissionCommentVote[]
+
+  callForPaperVotes        CallForPaperVote[]
+  callForPaperComments     CallForPaperComment[]
+  callForPaperCommentVotes CallForPaperCommentVote[]
+
+  supervisorVotes        SupervisorVote[]
+  supervisorComments     SupervisorComment[]
+  supervisorCommentVotes SupervisorCommentVote[]
+
+  recommendations            Recommendation[]
+  recommendationVotes        RecommendationVote[]
+  recommendationComments     RecommendationComment[]
+  recommendationCommentVotes RecommendationCommentVote[]
+
+  researchTools            ResearchTool[]
+  researchToolVotes        ResearchToolVote[]
+  researchToolComments     ResearchToolComment[]
+  researchToolCommentVotes ResearchToolCommentVote[]
+
+  researchGrants            ResearchGrant[]
+  researchGrantVotes        ResearchGrantVote[]
+  researchGrantComments     ResearchGrantComment[]
+  researchGrantCommentVotes ResearchGrantCommentVote[]
+
+  courses            Course[]
+  courseVotes        CourseVote[]
+  courseComments     CourseComment[]
+  courseCommentVotes CourseCommentVote[]
+
+  journals            Journal[]
+  journalVotes        JournalVote[]
+  journalComments     JournalComment[]
+  journalCommentVotes JournalCommentVote[]
+
+  journalReviews            JournalReview[]
+  journalReviewVotes        JournalReviewVote[]
+  journalReviewComments     JournalReviewComment[]
+  journalReviewCommentVotes JournalReviewCommentVote[]
+
+  exams            Exam[]
+  examVotes        ExamVote[]
+  examComments     ExamComment[]
+  examCommentVotes ExamCommentVote[]
+
+  examQuestions               ExamQuestion[]
+  examQuestionVotes           ExamQuestionVote[]
+  examQuestionBookmarks       ExamQuestionBookmark[]
+  examQuestionComments        ExamQuestionComment[]
+  examQuestionCommentVotes    ExamQuestionCommentVote[]
+  questionCorrections         QuestionCorrection[]     @relation("QuestionCorrectionAuthor")
+  questionCorrectionsReviewed QuestionCorrection[]     @relation("QuestionCorrectionReviewer")
+  mockAttempts                MockAttempt[]
+
+  // Digest email frequency control (Notification Digest system)
+  //
+  // Default is NEVER (opt-IN), deliberately. This was DAILY, which meant every
+  // account was silently enrolled in a digest that the cron could not deliver:
+  // `runDigest` fetched every subscriber and emailed them one at a time, so it
+  // hit the application request timeout and Resend's daily quota together. Opt-in
+  // makes the daily job's population something the user actually chose.
+  //
+  // The opt-IN surface is `/scholars/[id]/settings` (`DigestPreferenceForm` +
+  // `updateDigestPreference`). This default is only safe BECAUSE that exists: a
+  // user on NEVER receives no digest, therefore no preference link, therefore no
+  // way to discover the feature. Do not flip this without that form.
+  digestPreference DigestPreference @default(NEVER)
+
+  notificationsReceived Notification[] @relation("NotificationRecipient")
+  notificationsSent     Notification[] @relation("NotificationActor")
+  supervisors           Supervisor[]
+
+  publications            Publication[]
+  publicationAuthors      PublicationAuthor[]
+
+  // First-party publishing (docs/publishing-runbook.md)
+  authoredManuscripts Manuscript[]        @relation("AuthoredPapers")
+  reviewAssignments   ReviewTask[]        @relation("ReviewAssignments")
+  editorialRoles      EditorialRole[]
+  manuscriptEvents    ManuscriptEvent[]   @relation("ManuscriptEventActor")
+  publicationNotices  PublicationNotice[]
+  manuscriptRecusals  ManuscriptRecusal[] @relation("ManuscriptRecusals")
+
+  surveys            ResearchSurvey[]
+  surveyVotes        SurveyVote[]
+  surveyComments     SurveyComment[]
+  surveyCommentVotes SurveyCommentVote[]
+  surveyResponses    SurveyResponse[]
+
+  conversationsCreated     Conversation[]            @relation("ConversationCreator")
+  conversationParticipants ConversationParticipant[]
+  messagesSent             Message[]
+  pushSubscriptions        PushSubscription[]
+  shieldUsage              ShieldUsage[]
+
+  // ScholarSynth workspace relations
+  reviewProjects       ReviewProject[]       @relation("ReviewProjectOwner")
+  reviewCollaborations ReviewCollaborator[]  @relation("ReviewCollaboratorUser")
+  reviewSearchLogs     ReviewSearchLog[]
+  screeningDecisions   ScreeningDecision[]
+  synthUsages          SynthUsage[]
+
+  // Appeals — owner-filed appeals on their frozen/deleted content
+  appeals         Appeal[] @relation("AppealOwner")
+  appealsReviewed Appeal[] @relation("AppealReviewer")
+
+  // Institutional domains this admin has approved.
+  institutionDomainsApproved InstitutionDomain[] @relation("InstitutionDomainApprovedBy")
+
+  // Outreach contacts added by this admin, and contacts linked to this account.
+  outreachCreatedBy  Outreach[] @relation("OutreachCreatedBy")
+  outreachLinkedUser Outreach[] @relation("OutreachLinkedUser")
+
+  trendingScore Float @default(0)
+
+  // INDEX: The scholar directory (getScholars / getTrendingScholars) orders by
+  // reputation and createdAt. The User table previously had NO non-unique
+  // indexes on these columns, so every listing triggered a full-table filesort.
+  @@index([trendingScore(sort: Desc)])
+  @@index([reputation(sort: Desc)])
+  @@index([createdAt(sort: Desc)])
+}
+
+model OutreachEmailUnsubscribe {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([createdAt(sort: Desc)])
+}
+
+enum OutreachStatus {
+  PENDING
+  OUTREACHED
+  BOUNCED
+  REPLIED
+  UNSUBSCRIBED
+}
+
+model Outreach {
+  id           String         @id @default(cuid())
+  name         String
+  email        String         @unique
+  institution  String?
+  role         String?
+  source       String?
+  notes        String?        @db.Text
+  status       OutreachStatus @default(PENDING)
+  sendCount    Int            @default(0)
+  outreachedAt DateTime?
+  emailSentAt  DateTime?
+  createdById  String
+  userId       String?
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+
+  createdBy User  @relation("OutreachCreatedBy", fields: [createdById], references: [id], onDelete: Cascade)
+  user      User? @relation("OutreachLinkedUser", fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt(sort: Desc)])
+  @@index([createdById, createdAt(sort: Desc)])
+}
+
+model Notification {
+  id          String    @id @default(cuid())
+  recipientId String
+  actorId     String
+  type        String
+  targetType  String?
+  targetId    String?
+  /// Immediate content row represented by this notification.
+  contentId       String?
+  /// Direct parent content row.
+  contentParentId String?
+  /// Top-level content owner for descendant cleanup.
+  contentRootId   String?
+  title       String
+  body        String
+  // Number of interactions represented by this unread notification.
+  count       Int       @default(1)
+  readAt      DateTime?
+  // Tracks whether this notification has been included in a digest email
+  isEmailed   Boolean   @default(false)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  recipient   User      @relation("NotificationRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+  actor       User      @relation("NotificationActor", fields: [actorId], references: [id], onDelete: Cascade)
+
+  @@index([recipientId, createdAt])
+  @@index([recipientId, readAt, createdAt(sort: Desc)])
+  @@index([recipientId, targetId, type, readAt])
+  @@index([targetId])
+  @@index([contentId])
+  @@index([contentParentId])
+  @@index([contentRootId])
+  // CRITICAL: Isolates unsent notifications per user via B-Tree lookup,
+  // preventing CPU-spiking sequential scans during digest cron runs.
+  @@index([recipientId, isEmailed])
+}
+
+model Follows {
+  followerId  String
+  followingId String
+  createdAt   DateTime @default(now())
+
+  follower  User @relation("following", fields: [followerId], references: [id], onDelete: Cascade)
+  following User @relation("followers", fields: [followingId], references: [id], onDelete: Cascade)
+
+  @@id([followerId, followingId])
+  @@index([followerId, createdAt(sort: Desc)])
+  @@index([followingId, createdAt(sort: Desc)])
+}
+
+model Block {
+  id        String   @id @default(cuid())
+  blockerId String
+  blockedId String
+  createdAt DateTime @default(now())
+
+  blocker User @relation("UserBlocks", fields: [blockerId], references: [id], onDelete: Cascade)
+  blocked User @relation("UserBlocked", fields: [blockedId], references: [id], onDelete: Cascade)
+
+  @@unique([blockerId, blockedId])
+  @@index([blockedId])
+}
+
+/// W3C Web Push registrations for message notifications. One row per browser
+/// install that has granted notification permission. Rows are removed when the
+/// push service reports the endpoint as gone (404/410 in the send worker) and
+/// cascaded away on account deletion.
+model PushSubscription {
+  id         String    @id @default(cuid())
+  userId     String
+  endpoint   String    @unique
+  p256dh     String
+  auth       String
+  userAgent  String?
+  createdAt  DateTime  @default(now())
+  lastUsedAt DateTime?
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // INDEX: the send worker resolves every subscription for one recipient.
+  @@index([userId])
+}

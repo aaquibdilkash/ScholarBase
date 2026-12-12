@@ -16,6 +16,7 @@ const TABLE_TO_MODULE: Record<string, ModuleKey> = {
   Course: 'COURSE',
   Journal: 'JOURNAL',
   Exam: 'EXAM',
+  ExamQuestion: 'EXAM_QUESTION',
   ResearchSurvey: 'RESEARCH_SURVEY',
   CallForPaper: 'CALL_FOR_PAPER',
   Admission: 'ADMISSION',

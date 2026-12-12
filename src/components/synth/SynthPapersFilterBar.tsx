@@ -18,10 +18,12 @@ export function SynthPapersFilterBar({
   initialQuery,
   initialFilters,
   initialSort,
+  journalId,
 }: {
   initialQuery: string;
   initialFilters: FilterValues;
   initialSort: "recent" | "cited";
+  journalId?: string;
 }) {
   const router = useRouter();
   const [queryInput, setQueryInput] = useState(initialQuery);
@@ -37,6 +39,7 @@ export function SynthPapersFilterBar({
 
     const baseParams = new URLSearchParams();
     if (q) baseParams.set("q", q);
+    if (journalId) baseParams.set("journalId", journalId);
 
     const href = buildFilterHref(
       "/synth/papers",

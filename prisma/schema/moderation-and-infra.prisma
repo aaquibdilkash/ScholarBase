@@ -1,0 +1,177 @@
+/// Scholar Shield surfaces tracked for usage analytics. One `ShieldUsage` row
+/// is written per detector scan / rewriter run.
+enum ShieldTool {
+  DETECTOR
+  REWRITER
+}
+
+enum ReportStatus {
+  PENDING
+  DISMISSED
+  RESOLVED
+}
+
+enum ReportReason {
+  SPAM
+  HARASSMENT
+  PLAGIARISM
+  MISINFORMATION
+  OFF_TOPIC
+  COPYRIGHT
+  OTHER
+}
+
+enum AppealStatus {
+  PENDING
+  DISMISSED
+  ACTIONED
+}
+
+enum AppealReason {
+  MISTAKEN_MODERATION
+  CONTEXT_MISSING
+  POLICY_CLARIFICATION
+  OTHER
+}
+
+model Appeal {
+  id           String       @id @default(cuid())
+  entityId     String
+  // Coarse entity category ("feed", "blog", "socialComment", ...) — matches the
+  // contentType string used by resolveDelegate / MODULE_TO_CONTENT_TYPE.
+  entityType   String
+  // Where the appeal originated (same module values as Report).
+  module       String
+  // Structured appeal category selected by the author — mirrors the
+  // APPEAL_CATEGORIES list in src/lib/constants.ts (symmetric with
+  // Report.category: ReportReason).
+  category     AppealReason @default(OTHER)
+  // Optional free-text elaboration (symmetric with Report.details).
+  details      String?      @db.Text
+  status       AppealStatus @default(PENDING)
+  ownerId      String
+  // Admin who reviewed the appeal — set on DISMISS / ACTIONED.
+  reviewedById String?
+  reviewedAt   DateTime?
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  owner      User  @relation("AppealOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  reviewedBy User? @relation("AppealReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@index([entityId, status])
+  @@index([status])
+  @@index([ownerId, createdAt(sort: Desc)])
+}
+
+model Report {
+  id         String       @id @default(cuid())
+  entityId   String
+  // Coarse entity category ("POST" | "COMMENT"); the exact model is resolved
+  // from `module` in the server action (see MODULE_MODEL_MAP).
+  entityType String
+  // Where the report originated (SOCIAL_FEED, SUPERVISOR, SOCIAL_COMMENT, ...).
+  module     String
+  // Structured report category picked by the reporter — named `category`
+  // for symmetry with Appeal.category (both are "enum pick + free text").
+  category   ReportReason @default(SPAM)
+  // Optional free-text elaboration. NOTE: @db.Text is a no-op on PostgreSQL
+  // (String already maps to native TEXT) — kept for cross-DB clarity.
+  details    String?      @db.Text
+  reporterId String
+  status     ReportStatus @default(PENDING)
+  createdAt  DateTime     @default(now())
+  updatedAt  DateTime     @updatedAt
+
+  reporter User @relation(fields: [reporterId], references: [id], onDelete: Cascade)
+
+  // One report per user per entity — prevents reportCount inflation from
+  // repeat submissions by the same reporter.
+  @@unique([reporterId, entityId])
+  @@index([entityId, status])
+  @@index([status])
+  @@index([module, status])
+  @@index([reporterId, createdAt(sort: Desc)])
+}
+
+model OrphanedAsset {
+  id        String   @id @default(cuid())
+  url       String
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+/// Durable outbox for the async pgvector pipeline. BEFORE triggers on User,
+/// SocialPost and Publication coalesce edits into one row per entity; the cron
+/// worker claims due rows, embeds them, and deletes the job. `version` guards
+/// against a worker overwriting a job that a newer edit re-queued.
+model EmbeddingJob {
+  id         String              @id @default(cuid())
+  entityType EmbeddingEntityType
+  entityId   String
+  attempts   Int                 @default(0)
+  version    Int                 @default(0)
+  runAt      DateTime            @default(now())
+  lockedAt   DateTime?
+  lastError  String?
+  createdAt  DateTime            @default(now())
+  updatedAt  DateTime            @default(now()) @updatedAt
+
+  @@unique([entityType, entityId])
+  @@index([runAt, createdAt])
+}
+
+/// Scholar Shield usage log: one row per detector scan or rewriter run. The
+/// `id` (cuid) doubles as the public report ID printed on the PDF, so a report
+/// is fetchable with a plain `findUnique({ where: { id } })`. Per-tool totals
+/// are materialized on `User` for zero-compute dashboard reads.
+///
+/// `model` records which engine produced the result:
+///   detector -> "on-device/cadence" | "on-device/tmr-raid"
+///   rewriter -> "nano" | "local-cpu" | "local-gpu" | "groq/<model>"
+model ShieldUsage {
+  id           String     @id @default(cuid())
+  userId       String
+  tool         ShieldTool
+  model        String
+  overallScore Int?
+  neuralScore  Int?
+  cadenceScore Int?
+  createdAt    DateTime   @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, tool, createdAt(sort: Desc)])
+  @@index([userId, createdAt(sort: Desc)])
+  // INDEX: the admin panel reads one tool's newest rows across all scholars.
+  @@index([tool, createdAt(sort: Desc)])
+}
+
+enum ExportJobKind {
+  SURVEY
+  NETNOKIT
+}
+
+enum ExportJobStatus {
+  QUEUED
+  RUNNING
+  DONE
+  FAILED
+}
+
+model ExportJob {
+  id          String          @id @default(cuid())
+  userId      String
+  kind        ExportJobKind
+  params      Json
+  status      ExportJobStatus @default(QUEUED)
+  objectPath  String?
+  error       String?
+  createdAt   DateTime        @default(now())
+  startedAt   DateTime?
+  completedAt DateTime?
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([status, createdAt(sort: Desc)])
+}

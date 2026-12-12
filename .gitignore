@@ -71,3 +71,11 @@ skills-lock.json
 # local opportunity importer and generated review data
 /scripts/opportunity-importer/
 /opportunity-review*.json
+
+# local exam PDFs and extracted PYQ output
+/data/papers/**/*.pdf
+/data/papers/**/out*/
+/data/papers/**/pages/
+/data/papers/**/assets/
+/data/papers/**/extracted.json
+/data/papers/**/review.html

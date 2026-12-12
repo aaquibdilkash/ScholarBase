@@ -38,8 +38,8 @@ export function AnalyzedPaperCardItem({
   const verifiedCount = Object.values(summary).filter((e) => e.isQuoteVerified).length;
 
   return (
-    <article className="flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white/90 p-4 shadow-xs transition hover:border-sky-500/40 sm:p-5 dark:border-slate-800 dark:bg-slate-900/85">
-      <div className="space-y-2.5">
+    <article className="flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white/90 p-5 shadow-xs transition hover:border-sky-500/40 sm:p-6 dark:border-slate-800 dark:bg-slate-900/85">
+      <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <JournalTierBadges
             abdcRanking={paper.journal?.abdcRanking ?? paper.abdcSnapshot}
@@ -53,11 +53,11 @@ export function AnalyzedPaperCardItem({
             openAlexDoajListed={paper.journal?.openAlexDoajListed}
             compact
           />
-          <div className="flex flex-wrap items-center gap-2 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+          <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-slate-500 dark:text-slate-400">
             {paper.publicationYear && <span>{paper.publicationYear}</span>}
             <span>Citations: {paper.citationCount.toLocaleString()}</span>
             {paper.oaPdfUrl && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
+              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
                 <FileText className="h-3 w-3" />
                 OA PDF
               </span>
@@ -65,7 +65,7 @@ export function AnalyzedPaperCardItem({
           </div>
         </div>
 
-        <h3 className="text-base font-bold leading-snug text-slate-950 dark:text-white">
+        <h3 className="text-lg font-bold leading-snug text-slate-950 sm:text-xl dark:text-white">
           <Link
             href={`/synth/papers/${paper.slug}`}
             className="hover:text-sky-700 dark:hover:text-sky-400"
@@ -74,7 +74,7 @@ export function AnalyzedPaperCardItem({
           </Link>
         </h3>
 
-        <p className="text-xs text-slate-600 dark:text-slate-400">
+        <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-400">
           {authors.slice(0, 4).join(", ") || "Authors indexed via OpenAlex"}
           {paper.journal ? (
             <>
@@ -92,19 +92,19 @@ export function AnalyzedPaperCardItem({
         </p>
 
         {highlights.length > 0 && (
-          <dl className="grid gap-2 pt-1 sm:grid-cols-3">
+          <dl className="grid gap-2.5 pt-1 sm:grid-cols-3">
             {highlights.map(({ key, entry }) => (
               <div
                 key={key}
-                className="rounded-xl border border-slate-100 bg-slate-50/80 px-3 py-2 dark:border-slate-800 dark:bg-slate-950/60"
+                className="rounded-xl border border-slate-100 bg-slate-50/80 px-3.5 py-2.5 dark:border-slate-800 dark:bg-slate-950/60"
               >
-                <dt className="flex items-center justify-between gap-1 text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                <dt className="flex items-center justify-between gap-1 text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
                   <span className="truncate">{formatSummaryFieldLabel(key)}</span>
                   {entry.isQuoteVerified && (
-                    <CheckCircle2 className="h-3 w-3 shrink-0 text-emerald-600" />
+                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
                   )}
                 </dt>
-                <dd className="mt-0.5 line-clamp-2 text-xs font-medium text-slate-800 dark:text-slate-200">
+                <dd className="mt-1 line-clamp-2 text-sm font-medium leading-snug text-slate-800 dark:text-slate-200">
                   {entry.value}
                 </dd>
               </div>
@@ -113,9 +113,9 @@ export function AnalyzedPaperCardItem({
         )}
       </div>
 
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2.5 text-xs dark:border-slate-800">
-        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
-          <BookOpenCheck className="h-3.5 w-3.5" />
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 text-xs sm:text-sm dark:border-slate-800">
+        <span className="inline-flex items-center gap-1.5 font-medium text-emerald-700 dark:text-emerald-300">
+          <BookOpenCheck className="h-4 w-4" />
           {verifiedCount > 0
             ? `${verifiedCount} quote-verified breakdown fields`
             : "Structured methodology summary"}
@@ -125,7 +125,7 @@ export function AnalyzedPaperCardItem({
           className="inline-flex items-center gap-1 font-semibold text-sky-700 hover:underline dark:text-sky-400"
         >
           Read Methodology Breakdown
-          <ArrowRight className="h-3.5 w-3.5" />
+          <ArrowRight className="h-4 w-4" />
         </Link>
       </div>
     </article>

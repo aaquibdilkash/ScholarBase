@@ -5,6 +5,7 @@ import {
   ArrowRight,
   BookOpen,
   CheckCircle2,
+  ChevronLeft,
   ExternalLink,
   Library,
   ShieldAlert,
@@ -230,10 +231,21 @@ export default async function SynthPaperDetailPage({
         data={scholarlyJsonLd ? [scholarlyJsonLd, breadcrumbJsonLd] : [breadcrumbJsonLd]}
       />
 
+      <div>
+        <Link
+          prefetch={false}
+          href="/synth/papers"
+          className="inline-flex items-center gap-2 rounded-md px-3 py-1.5 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-100 hover:text-blue-700 dark:text-slate-300 dark:hover:bg-slate-800"
+        >
+          <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+          Back to Analyzed Papers
+        </Link>
+      </div>
+
       <article className="space-y-5 rounded-3xl border border-slate-200/80 bg-white/90 p-5 shadow-sm sm:p-8 dark:border-slate-800 dark:bg-slate-900/85">
         <nav
           aria-label="Breadcrumb"
-          className="flex flex-wrap items-center gap-1.5 text-xs text-slate-500"
+          className="flex flex-wrap items-center gap-1.5 text-xs text-slate-500 sm:text-sm"
         >
           <Link href="/synth" className="font-medium hover:text-sky-700 dark:hover:text-sky-400">
             ScholarSynth
@@ -250,7 +262,7 @@ export default async function SynthPaperDetailPage({
               <span>/</span>
               <Link
                 href={`/journal-finder/${work.journal.id}`}
-                className="max-w-55 truncate font-medium hover:text-sky-700 dark:hover:text-sky-400"
+                className="max-w-65 truncate font-medium hover:text-sky-700 dark:hover:text-sky-400"
               >
                 {work.journal.title}
               </Link>
@@ -271,7 +283,7 @@ export default async function SynthPaperDetailPage({
             openAlexDoajListed={work.journal?.openAlexDoajListed}
           />
           {work.publicationYear && (
-            <span className="text-xs font-semibold text-slate-500">
+            <span className="text-xs font-semibold text-slate-500 sm:text-sm">
               Published {work.publicationYear}
               {work.citationCount > 0
                 ? ` · ${work.citationCount.toLocaleString()} Citations`
@@ -284,7 +296,7 @@ export default async function SynthPaperDetailPage({
           {work.title}
         </h1>
 
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600 dark:text-slate-300">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
           <span>{authors.slice(0, 8).join(", ") || "Authors indexed via OpenAlex"}</span>
           {journalTitle && (
             <>
@@ -313,20 +325,20 @@ export default async function SynthPaperDetailPage({
         <div className="flex flex-wrap gap-2.5 pt-1">
           <Link
             href="/synth"
-            className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-sky-600 dark:hover:bg-sky-500"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 dark:bg-sky-600 dark:hover:bg-sky-500"
           >
-            <Sparkles className="h-3.5 w-3.5" />
+            <Sparkles className="h-4 w-4" />
             Extract &amp; Add to ScholarSynth Matrix
-            <ArrowRight className="h-3.5 w-3.5" />
+            <ArrowRight className="h-4 w-4" />
           </Link>
           {work.oaPdfUrl && (
             <a
               href={work.oaPdfUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600/10 px-4 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-600/20 dark:text-emerald-300"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600/10 px-4 py-2.5 text-sm font-semibold text-emerald-700 hover:bg-emerald-600/20 dark:text-emerald-300"
             >
-              Read Legal Open Access PDF <ExternalLink className="h-3.5 w-3.5" />
+              Read Legal Open Access PDF <ExternalLink className="h-4 w-4" />
             </a>
           )}
           {work.landingUrl && (
@@ -334,9 +346,9 @@ export default async function SynthPaperDetailPage({
               href={work.landingUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 px-4 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
             >
-              Publisher Record <ExternalLink className="h-3.5 w-3.5" />
+              Publisher Record <ExternalLink className="h-4 w-4" />
             </a>
           )}
         </div>
@@ -359,27 +371,27 @@ export default async function SynthPaperDetailPage({
 
         {/* Quick Methodology At-a-Glance Snapshot Table */}
         {entries.length > 0 && (
-          <section className="space-y-3 border-t border-slate-200 pt-5 dark:border-slate-800">
-            <h2 className="flex items-center gap-2 text-base font-bold text-slate-950 dark:text-white">
-              <BookOpen className="h-4 w-4 text-sky-600" />
+          <section className="space-y-4 border-t border-slate-200 pt-6 dark:border-slate-800">
+            <h2 className="flex items-center gap-2 text-lg font-bold text-slate-950 sm:text-xl dark:text-white">
+              <BookOpen className="h-5 w-5 text-sky-600" />
               Structured Methodology &amp; Evidence Breakdown
             </h2>
 
             <div className="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-slate-100/80 text-[11px] font-bold uppercase tracking-wide text-slate-600 dark:bg-slate-800/80 dark:text-slate-300">
+              <table className="w-full text-left text-sm">
+                <thead className="bg-slate-100/80 text-xs font-bold uppercase tracking-wide text-slate-600 dark:bg-slate-800/80 dark:text-slate-300">
                   <tr>
-                    <th className="w-44 px-3.5 py-2.5">Review Dimension</th>
-                    <th className="px-3.5 py-2.5">Extracted Evidence</th>
+                    <th className="w-44 sm:w-56 px-4 py-3">Review Dimension</th>
+                    <th className="px-4 py-3">Extracted Evidence</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 bg-white dark:divide-slate-800 dark:bg-slate-950/60">
                   {entries.map(([key, item]) => (
                     <tr key={`row-${key}`}>
-                      <th className="px-3.5 py-2.5 align-top font-semibold text-slate-700 dark:text-slate-300">
+                      <th className="px-4 py-3 align-top text-sm font-semibold text-slate-700 dark:text-slate-300">
                         {formatSummaryFieldLabel(key)}
                       </th>
-                      <td className="px-3.5 py-2.5 text-slate-900 dark:text-slate-100">
+                      <td className="px-4 py-3 text-sm leading-relaxed text-slate-900 sm:text-[15px] dark:text-slate-100">
                         {item.value}
                       </td>
                     </tr>
@@ -388,33 +400,33 @@ export default async function SynthPaperDetailPage({
               </table>
             </div>
 
-            <div className="grid gap-3 pt-1 sm:grid-cols-2">
+            <div className="grid gap-3.5 pt-1 sm:grid-cols-2">
               {entries.map(([key, item]) => (
                 <div
                   key={key}
-                  className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-950/70"
+                  className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 sm:p-5 dark:border-slate-800 dark:bg-slate-950/70"
                 >
-                  <div className="mb-1 flex items-center justify-between gap-2">
+                  <div className="mb-1.5 flex items-center justify-between gap-2">
                     <h3 className="text-xs font-bold uppercase tracking-wide text-slate-600 dark:text-slate-400">
                       {formatSummaryFieldLabel(key)}
                     </h3>
                     {item.isQuoteVerified ? (
-                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600">
-                        <CheckCircle2 className="h-3 w-3" />
+                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-600">
+                        <CheckCircle2 className="h-3.5 w-3.5" />
                         Verified Quote
                       </span>
                     ) : (
-                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-600">
-                        <ShieldAlert className="h-3 w-3" />
+                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-600">
+                        <ShieldAlert className="h-3.5 w-3.5" />
                         Summary
                       </span>
                     )}
                   </div>
-                  <p className="text-sm font-medium text-slate-900 dark:text-slate-100">
+                  <p className="text-[15px] font-medium leading-relaxed text-slate-900 sm:text-base dark:text-slate-100">
                     {item.value || "Not reported"}
                   </p>
                   {item.verbatimQuote && (
-                    <blockquote className="mt-2 border-l-2 border-sky-500/40 pl-2.5 text-xs italic text-slate-600 dark:text-slate-400">
+                    <blockquote className="mt-2.5 border-l-2 border-sky-500/40 pl-3 text-sm italic leading-relaxed text-slate-600 dark:text-slate-400">
                       &ldquo;{item.verbatimQuote}&rdquo;
                     </blockquote>
                   )}
@@ -426,10 +438,10 @@ export default async function SynthPaperDetailPage({
 
         {work.abstract && (
           <section className="space-y-2 border-t border-slate-200 pt-5 dark:border-slate-800">
-            <h2 className="text-sm font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+            <h2 className="text-base font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
               Abstract
             </h2>
-            <p className="text-sm leading-relaxed text-slate-700 dark:text-slate-300">
+            <p className="text-[15px] leading-relaxed text-slate-700 sm:text-base dark:text-slate-300">
               {work.abstract}
             </p>
           </section>
@@ -437,16 +449,16 @@ export default async function SynthPaperDetailPage({
 
         {/* Journal Authority Bridge */}
         {work.journal && (
-          <section className="flex flex-col justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50/80 p-4 sm:flex-row sm:items-center dark:border-slate-800 dark:bg-slate-950/70">
+          <section className="flex flex-col justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50/80 p-4 sm:flex-row sm:items-center sm:p-5 dark:border-slate-800 dark:bg-slate-950/70">
             <div className="space-y-1">
               <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-slate-500">
-                <Library className="h-3.5 w-3.5 text-sky-600" />
+                <Library className="h-4 w-4 text-sky-600" />
                 Journal Profile
               </div>
-              <p className="text-sm font-bold text-slate-950 dark:text-white">
+              <p className="text-base font-bold text-slate-950 dark:text-white">
                 {work.journal.title}
               </p>
-              <p className="text-xs text-slate-600 dark:text-slate-400">
+              <p className="text-sm text-slate-600 dark:text-slate-400">
                 {[work.journal.publisher, work.journal.issn ? `ISSN ${work.journal.issn}` : null]
                   .filter(Boolean)
                   .join(" · ") || "Indexed in ScholarBase Journal Directory"}
@@ -454,10 +466,10 @@ export default async function SynthPaperDetailPage({
             </div>
             <Link
               href={`/journal-finder/${work.journal.id}`}
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-100 sm:text-sm dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
             >
               View Journal Rankings &amp; Reviews
-              <ArrowRight className="h-3.5 w-3.5" />
+              <ArrowRight className="h-4 w-4" />
             </Link>
           </section>
         )}

@@ -1,0 +1,225 @@
+enum ContributionStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model HelpPostBookmark {
+  id         String   @id @default(cuid())
+  helpPostId String
+  userId     String
+  createdAt  DateTime @default(now())
+
+  helpPost HelpPost @relation(fields: [helpPostId], references: [id], onDelete: Cascade)
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([helpPostId, userId])
+  @@index([userId, createdAt(sort: Desc)])
+}
+
+model ContributionBookmark {
+  id             String   @id @default(cuid())
+  contributionId String
+  userId         String
+  createdAt      DateTime @default(now())
+
+  contribution Contribution @relation(fields: [contributionId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([contributionId, userId])
+  @@index([userId, createdAt(sort: Desc)])
+}
+
+model HelpPost {
+  id              String    @id @default(cuid())
+  title           String
+  subject         String
+  category        String
+  message         String
+  imageUrl        String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  editedAt        DateTime?
+  authorId        String
+  isFrozen        Boolean   @default(false)
+  hasActiveAppeal Boolean   @default(false)
+
+  // ZERO-COMPUTE FIELDS
+  totalVotes     Int                         @default(0)
+  totalBookmarks Int                         @default(0)
+  totalComments  Int                         @default(0)
+  trendingScore  Float                       @default(0)
+  isDeleted      Boolean                     @default(false)
+  deletedByType  DeletedByType?
+  deletedById    String?
+  reportCount    Int                         @default(0)
+  /// pgvector MiniLM embedding (384d), written only by the background
+  /// embedding worker. Unsupported in Prisma Client; see
+  /// docs/semantic-embeddings.md.
+  embedding      Unsupported("vector(384)")?
+
+  author User @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  votes     HelpPostVote[]
+  bookmarks HelpPostBookmark[]
+  comments  HelpPostComment[]
+
+  @@index([createdAt(sort: Desc)])
+  @@index([authorId, createdAt(sort: Desc)])
+  @@index([trendingScore(sort: Desc)])
+}
+
+model HelpPostVote {
+  id         String   @id @default(cuid())
+  helpPostId String
+  userId     String
+  voteType   VoteType
+  createdAt  DateTime @default(now())
+
+  helpPost HelpPost @relation(fields: [helpPostId], references: [id], onDelete: Cascade)
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([helpPostId, userId])
+}
+
+model HelpPostComment {
+  id         String    @id @default(cuid())
+  content    String
+  helpPostId String
+  parentId   String?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+  editedAt   DateTime?
+
+  // TOMBSTONING & COUNTERS
+  authorId        String
+  totalVotes      Int            @default(0)
+  totalReplies    Int            @default(0)
+  reportCount     Int            @default(0)
+  isDeleted       Boolean        @default(false)
+  deletedByType   DeletedByType?
+  deletedById     String?
+  isFrozen        Boolean        @default(false)
+  hasActiveAppeal Boolean        @default(false)
+
+  helpPost HelpPost @relation(fields: [helpPostId], references: [id], onDelete: Cascade)
+  author   User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  parent  HelpPostComment?  @relation("HelpPostReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies HelpPostComment[] @relation("HelpPostReplies")
+
+  votes    HelpPostCommentVote[]
+  mentions Json?
+
+  @@index([helpPostId, createdAt(sort: Desc)])
+}
+
+model HelpPostCommentVote {
+  id        String          @id @default(cuid())
+  commentId String
+  userId    String
+  voteType  VoteType
+  createdAt DateTime        @default(now())
+  comment   HelpPostComment @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  user      User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([commentId, userId])
+}
+
+model Contribution {
+  id              String             @id @default(cuid())
+  title           String
+  amount          Float?
+  upiId           String?
+  message         String
+  paymentMethod   String?
+  screenshotUrl   String?
+  status          ContributionStatus @default(PENDING)
+  rejectionReason String?
+  approvedAt      DateTime?
+  authorId        String
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+  editedAt        DateTime?
+  isFrozen        Boolean            @default(false)
+  hasActiveAppeal Boolean            @default(false)
+
+  // ZERO-COMPUTE FIELDS
+  totalVotes     Int                         @default(0)
+  totalBookmarks Int                         @default(0)
+  totalComments  Int                         @default(0)
+  trendingScore  Float                       @default(0)
+  isDeleted      Boolean                     @default(false)
+  deletedByType  DeletedByType?
+  deletedById    String?
+  reportCount    Int                         @default(0)
+  /// pgvector MiniLM embedding (384d), written only by the background
+  /// embedding worker. Unsupported in Prisma Client; see
+  /// docs/semantic-embeddings.md.
+  embedding      Unsupported("vector(384)")?
+
+  author User @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  votes     ContributionVote[]
+  bookmarks ContributionBookmark[]
+  comments  ContributionComment[]
+
+  @@index([createdAt(sort: Desc)])
+  @@index([authorId, createdAt(sort: Desc)])
+  @@index([trendingScore(sort: Desc)])
+}
+
+model ContributionVote {
+  id             String   @id @default(cuid())
+  contributionId String
+  userId         String
+  voteType       VoteType
+  createdAt      DateTime @default(now())
+
+  contribution Contribution @relation(fields: [contributionId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([contributionId, userId])
+}
+
+model ContributionComment {
+  id             String    @id @default(cuid())
+  content        String
+  contributionId String
+  parentId       String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  editedAt       DateTime?
+
+  // TOMBSTONING & COUNTERS
+  authorId        String
+  totalVotes      Int            @default(0)
+  totalReplies    Int            @default(0)
+  reportCount     Int            @default(0)
+  isDeleted       Boolean        @default(false)
+  deletedByType   DeletedByType?
+  deletedById     String?
+  isFrozen        Boolean        @default(false)
+  hasActiveAppeal Boolean        @default(false)
+
+  contribution Contribution              @relation(fields: [contributionId], references: [id], onDelete: Cascade)
+  author       User                      @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  parent       ContributionComment?      @relation("ContributionReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies      ContributionComment[]     @relation("ContributionReplies")
+  votes        ContributionCommentVote[]
+  mentions     Json?
+
+  @@index([contributionId, createdAt(sort: Desc)])
+}
+
+model ContributionCommentVote {
+  id        String              @id @default(cuid())
+  commentId String
+  userId    String
+  voteType  VoteType
+  createdAt DateTime            @default(now())
+  comment   ContributionComment @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  user      User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([commentId, userId])
+}

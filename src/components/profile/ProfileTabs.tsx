@@ -40,6 +40,7 @@ import { JournalCard } from "@/components/journals/JournalCard";
 import { ResearchToolCard } from "@/components/research-tools/ResearchToolCard";
 import { ResearchGrantCard } from "@/components/grants/ResearchGrantCard";
 import { CourseCard } from "@/components/courses/CourseCard";
+import { ExamQuestionCard, type ExamQuestionCardData } from "@/components/exam-prep/ExamQuestionCard";
 import { SupervisorCard } from "@/components/supervisor/SupervisorCard";
 import { ExamCard } from "@/components/exams/ExamCard";
 import { EXAMS_BASE_PATH, examHref } from "@/lib/exams/routes";
@@ -70,6 +71,7 @@ import {
   SurveyType,
   ResearchGrantType,
   CourseType,
+  ExamQuestionType,
   SectionWithCount,
 } from "@/types/components";
 
@@ -264,11 +266,24 @@ const SECTIONS: SectionWithCount[] = [
   },
   {
     key: "courses",
-    title: "Learning Zone",
+    title: "Courses",
     emptyMessage: "No courses created yet.",
     renderItems: (items: CourseType[], currentUserId) =>
       items.map((c) => (
         <CourseCard key={c.id} course={c} currentUserId={currentUserId} />
+      )),
+  },
+  {
+    key: "examQuestions",
+    title: "Practice Questions",
+    emptyMessage: "No practice questions posted yet.",
+    renderItems: (items: ExamQuestionType[], currentUserId) =>
+      items.map((q) => (
+        <ExamQuestionCard
+          key={q.id}
+          question={q as unknown as ExamQuestionCardData}
+          currentUserId={currentUserId}
+        />
       )),
   },
 ];
@@ -935,6 +950,7 @@ const ACTIVITY_META: Record<
   },
   RESEARCH_SURVEY: { label: "survey", href: (id) => `/surveys/${id}` },
   COURSE: { label: "course", href: (id) => `/learn/${id}` },
+  EXAM_QUESTION: { label: "practice question", href: (id) => `/learn/questions/${id}` },
   RESEARCH_GRANT: { label: "research grant", href: (id) => `/grants/${id}` },
   USER: { label: "scholar", href: (id) => `/scholars/${id}` },
   SOCIAL_POST_COMMENT: { label: "comment" },
@@ -949,6 +965,7 @@ const ACTIVITY_META: Record<
   RESEARCH_TOOL_COMMENT: { label: "comment" },
   RESEARCH_GRANT_COMMENT: { label: "comment" },
   COURSE_COMMENT: { label: "comment" },
+  EXAM_QUESTION_COMMENT: { label: "comment" },
   EXAM_COMMENT: { label: "comment" },
   CONTRIBUTION_COMMENT: { label: "comment" },
   PUBLICATION_COMMENT: { label: "comment" },
@@ -972,7 +989,8 @@ const MODULE_ROUTE: Record<string, string> = {
   JOURNAL: "/journal-finder",
   RESEARCH_TOOL: "/research-tools",
   RESEARCH_GRANT: "/grants",
-  COURSE: "/learn",
+  COURSE: "/courses",
+  EXAM_QUESTION: "/learn/questions",
   ADMISSION: "/admissions",
   CALL_FOR_PAPER: "/call-for-papers",
   ACADEMIC_POSITION: "/academic-positions",

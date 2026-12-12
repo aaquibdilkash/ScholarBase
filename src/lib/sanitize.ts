@@ -46,6 +46,12 @@ const SANITIZE_OPTIONS: sanitizeHtml.IOptions = {
     "span",
     "div",
     "hr",
+    "table",
+    "thead",
+    "tbody",
+    "tr",
+    "th",
+    "td",
   ],
   allowedAttributes: {
     a: ["href", "target", "rel", "title"],

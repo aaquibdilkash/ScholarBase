@@ -11,7 +11,7 @@ import { invalidateProfileTabs } from "@/utils/cacheMutation";
 import { ConfirmationModal } from "@/components/ui/ConfirmationModal";
 
 export type OwnerActionsDropdownProps = {
-  editHref: string;
+  editHref?: string;
   onDelete: () => unknown | Promise<unknown>;
   isOwner: boolean;
   isAdmin?: boolean;
@@ -135,14 +135,16 @@ export default function OwnerActionsDropdown({
             className="sb-menu absolute right-0 z-menu mt-2 w-40"
           >
             <div>
-              <Link prefetch={false}
-                role="menuitem"
-                href={editHref}
-                className="sb-menu-item"
-                onClick={() => setOpen(false)}
-              >
-                {editLabel}
-              </Link>
+              {editHref ? (
+                <Link prefetch={false}
+                  role="menuitem"
+                  href={editHref}
+                  className="sb-menu-item"
+                  onClick={() => setOpen(false)}
+                >
+                  {editLabel}
+                </Link>
+              ) : null}
               <button
                 type="button"
                 role="menuitem"
