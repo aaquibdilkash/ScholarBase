@@ -14,7 +14,7 @@ const mocks = vi.hoisted(() => ({
   manuscriptUpdate: vi.fn(),
   manuscriptUpdateMany: vi.fn(),
   roleFindMany: vi.fn(),
-  taskFindUnique: vi.fn(),
+  taskFindMany: vi.fn(),
   getActiveUser: vi.fn(),
   isUserAdmin: vi.fn(),
   enforceRateLimit: vi.fn(),
@@ -37,7 +37,7 @@ vi.mock("@/lib/db", () => ({
       updateMany: mocks.manuscriptUpdateMany,
     },
     editorialRole: { findMany: mocks.roleFindMany },
-    reviewTask: { findUnique: mocks.taskFindUnique },
+    reviewTask: { findMany: mocks.taskFindMany },
   },
 }));
 
@@ -159,7 +159,7 @@ beforeEach(() => {
   mocks.manuscriptUpdate.mockResolvedValue({});
   mocks.manuscriptUpdateMany.mockResolvedValue({ count: 1 });
   mocks.roleFindMany.mockResolvedValue([{ roleTitle: "EDITOR_IN_CHIEF" }]);
-  mocks.taskFindUnique.mockResolvedValue(null);
+  mocks.taskFindMany.mockResolvedValue([]);
   mocks.download.mockResolvedValue({
     data: { arrayBuffer: async () => new ArrayBuffer(16) },
     error: null,

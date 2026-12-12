@@ -1,6 +1,6 @@
 import Link from "next/link";
-import Image from "next/image";
 
+import { LightboxImage } from "@/components/ui/LightboxImage";
 import { ArticleList } from "@/components/publishing/ArticleList";
 import { VenueImprint, VenueMasthead, venueBasePath } from "@/components/publishing/VenueMasthead";
 import type { PublicConferenceEdition, PublicVenue, ArticleSummary } from "@/lib/publishing/public";
@@ -30,7 +30,7 @@ export function ConferenceEditionPage({
           <section className="sb-card">
             <p className="text-xs font-semibold uppercase tracking-[0.14em] text-blue-700 dark:text-blue-300">Conference edition</p>
             <h1 className="mt-2 text-2xl font-bold leading-tight tracking-tight text-slate-950 dark:text-slate-50 sm:text-3xl">{edition.label}</h1>
-            {edition.coverImageUrl ? <Image src={edition.coverImageUrl} alt="" width={960} height={320} unoptimized className="mt-4 h-40 w-full rounded-xl object-cover sm:h-52" /> : null}
+            {edition.coverImageUrl ? <LightboxImage src={edition.coverImageUrl} alt={`${edition.label} cover image`} width={960} height={320} label={`Open full cover image for ${edition.label}`} className="mt-4 h-40 w-full rounded-xl object-cover transition hover:opacity-95 sm:h-52" /> : null}
             <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
               {date ?? edition.year}{edition.location ? ` · ${edition.location}` : ""}{edition.volume ? ` · Proceedings volume ${edition.volume}` : ""}
             </p>

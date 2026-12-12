@@ -79,15 +79,13 @@ export function boardColumnFor(status: ManuscriptStatus): BoardColumn | null {
   return BOARD_COLUMNS.find((column) => column.statuses.includes(status)) ?? null;
 }
 
-/** Statuses the board may move a card to without asking for more input. */
+/** Statuses the board may move a card to without asking for an editorial letter. */
 const QUICK_MOVE_STATUSES: readonly ManuscriptStatus[] = [
   "UNDER_REVIEW",
-  "REVISION_REQUIRED",
 ];
 
 export const QUICK_MOVE_LABELS: Partial<Record<ManuscriptStatus, string>> = {
   UNDER_REVIEW: "Open review",
-  REVISION_REQUIRED: "Request revision",
 };
 
 /**

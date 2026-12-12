@@ -4,39 +4,91 @@ import { useActionState, useEffect, useState } from "react";
 
 import {
   assignReviewerAction,
+  searchReviewerCandidatesAction,
   type ReviewActionResult,
+  type ReviewerLookupCandidate,
 } from "@/app/actions/reviews";
 import { ActionResultMessage } from "@/components/workspace/ActionResultMessage";
 import { TextField } from "@/components/ui/TextField";
 import { SubmitBtn } from "@/components/ui/SubmitBtn";
 import type { ReviewerCandidate } from "@/lib/publishing/reviewer-suggestions";
 
+export type PriorRoundReviewer = {
+  id: string;
+  name: string | null;
+  handle: string | null;
+  email: string;
+  lastRound: number;
+};
+
 const EMPTY: ReviewActionResult = { success: false, message: "" };
 const MAX_EMAIL = 320;
+const MIN_PICKER_QUERY = 3;
 
 /**
- * Attach a reviewer to this paper by account email.
+ * Attach a reviewer to this paper via scholar lookup or account email.
  *
- * Email rather than a user picker: the editorial desk knows who it wants before
- * it knows whether that person has an account, and a free-text field that
- * reports "no account uses that email" is a shorter path than a search UI. The
- * action refuses the author and the assigning editor.
+ * Editors can search registered scholars by name, handle, or email prefix
+ * (with email input fallback) and re-invite prior-round reviewers with one
+ * click when a revision arrives.
  */
 export function AssignReviewerPanel({
   manuscriptId,
   disabledReason,
   suggestions = [],
+  priorRoundReviewers = [],
+  currentRound = 0,
 }: {
   manuscriptId: string;
   disabledReason?: string;
   suggestions?: ReviewerCandidate[];
+  priorRoundReviewers?: PriorRoundReviewer[];
+  currentRound?: number;
 }) {
   const [state, formAction] = useActionState(assignReviewerAction, EMPTY);
   const [email, setEmail] = useState("");
+  const [matches, setMatches] = useState<ReviewerLookupCandidate[]>([]);
+  const [searching, setSearching] = useState(false);
 
   useEffect(() => {
-    if (state.success) setEmail("");
+    if (state.success) {
+      setEmail("");
+      setMatches([]);
+    }
   }, [state]);
+
+  useEffect(() => {
+    const query = email.trim();
+    if (query.length < MIN_PICKER_QUERY || query.includes(" ")) {
+      setMatches([]);
+      setSearching(false);
+      return;
+    }
+    // Don't keep querying once the exact email matches a currently shown item.
+    if (matches.some((candidate) => candidate.email.toLowerCase() === query.toLowerCase())) {
+      return;
+    }
+
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      setSearching(true);
+      try {
+        const results = await searchReviewerCandidatesAction(query, manuscriptId);
+        if (!cancelled) setMatches(results);
+      } catch {
+        if (!cancelled) setMatches([]);
+      } finally {
+        if (!cancelled) setSearching(false);
+      }
+    }, 250);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+    // Intentionally omits `matches` so selecting or receiving results does not re-trigger.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [email, manuscriptId]);
 
   if (disabledReason) {
     return (
@@ -50,22 +102,80 @@ export function AssignReviewerPanel({
     <form action={formAction} className="space-y-3">
       <input name="manuscriptId" type="hidden" value={manuscriptId} />
 
-      <TextField
-        id="assign-reviewer-email"
-        name="reviewerEmail"
-        label="Reviewer email"
-        tip="The reviewer must already have a ScholarBase account. They will see this manuscript in their workspace and can submit one private report."
-        maxLength={MAX_EMAIL}
-        className="mt-1"
-        autoComplete="off"
-        onValueChange={setEmail}
-        placeholder="reviewer@university.edu"
-        required
-        type="email"
-        value={email}
-      />
+      <div className="relative">
+        <TextField
+          id="assign-reviewer-email"
+          name="reviewerEmail"
+          label="Reviewer scholar or email"
+          tip="Type at least 3 characters to search registered scholars by name, handle, or email, or paste an exact ScholarBase email."
+          maxLength={MAX_EMAIL}
+          className="mt-1"
+          autoComplete="off"
+          inputMode="email"
+          onValueChange={setEmail}
+          placeholder="Search name, @handle, or reviewer@university.edu"
+          required
+          type="text"
+          value={email}
+        />
+
+        {searching || matches.length > 0 ? (
+          <div className="mt-1.5 rounded-xl border border-[var(--card-border)] bg-[var(--card-bg)] p-2 shadow-sm">
+            {searching ? (
+              <p className="px-2 py-1 text-xs text-slate-500 dark:text-slate-400">
+                Searching scholars…
+              </p>
+            ) : (
+              <ul className="space-y-1" role="listbox" aria-label="Matching scholars">
+                {matches.map((candidate) => (
+                  <li key={candidate.id}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEmail(candidate.email);
+                        setMatches([]);
+                      }}
+                      className="flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs transition hover:bg-slate-100 dark:hover:bg-slate-800"
+                    >
+                      <span className="min-w-0 truncate">
+                        <span className="font-medium text-slate-900 dark:text-slate-100">
+                          {candidate.name ?? candidate.handle ?? candidate.email}
+                        </span>
+                        {candidate.handle ? (
+                          <span className="ml-1 text-slate-500 dark:text-slate-400">
+                            @{candidate.handle}
+                          </span>
+                        ) : null}
+                        <span className="block truncate text-[11px] text-slate-500 dark:text-slate-400">
+                          {candidate.email}
+                        </span>
+                      </span>
+                      <span className="shrink-0 font-medium text-blue-700 dark:text-blue-300">
+                        Select
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        ) : null}
+      </div>
 
       <div className="flex flex-wrap items-center gap-3">
+        <label className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
+          <span>Due in</span>
+          <input
+            aria-label="Review deadline in days"
+            className="sb-input w-20 py-1.5 text-xs"
+            defaultValue={14}
+            max={90}
+            min={3}
+            name="dueDays"
+            type="number"
+          />
+          <span>days</span>
+        </label>
         <SubmitBtn className="sb-button-primary" loadingText="Assigning…">
           Assign reviewer
         </SubmitBtn>
@@ -73,6 +183,37 @@ export function AssignReviewerPanel({
           The paper moves to peer review on the first assignment.
         </span>
       </div>
+
+      {priorRoundReviewers.length > 0 ? (
+        <div className="rounded-xl border border-[var(--card-border)] p-3">
+          <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+            Re-invite from earlier round{currentRound > 0 ? ` for round ${currentRound}` : ""}
+          </p>
+          <ul className="mt-2 space-y-1.5">
+            {priorRoundReviewers.map((reviewer) => (
+              <li
+                className="flex flex-wrap items-center justify-between gap-2"
+                key={reviewer.id}
+              >
+                <span className="min-w-0 text-xs text-slate-600 dark:text-slate-400">
+                  <span className="font-medium text-slate-900 dark:text-slate-100">
+                    {reviewer.name ?? reviewer.email}
+                  </span>
+                  {reviewer.handle ? ` (@${reviewer.handle})` : ""}
+                  {` · reviewed ${reviewer.lastRound === 0 ? "initial" : `round ${reviewer.lastRound}`}`}
+                </span>
+                <button
+                  className="text-xs font-medium text-blue-700 underline-offset-2 hover:underline dark:text-blue-300"
+                  onClick={() => setEmail(reviewer.email)}
+                  type="button"
+                >
+                  Use
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
 
       {suggestions.length > 0 ? (
         <div className="rounded-xl border border-[var(--card-border)] p-3">

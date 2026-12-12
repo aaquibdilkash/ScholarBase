@@ -1,6 +1,6 @@
 import Link from "next/link";
-import Image from "next/image";
 
+import { LightboxImage } from "@/components/ui/LightboxImage";
 import { formatIssn } from "@/lib/publishing/identifiers";
 import { REVIEW_MODEL_LABELS } from "@/lib/publishing/labels";
 import type { PublicVenue } from "@/lib/publishing/public";
@@ -150,13 +150,13 @@ export function VenueMasthead({
         </div>
 
         {venue.coverImageUrl ? (
-          <Image
+          <LightboxImage
             src={venue.coverImageUrl}
-            alt=""
+            alt={`${venue.name} cover image`}
             width={960}
             height={240}
-            unoptimized
-            className="mt-5 h-36 w-full rounded-2xl border border-[var(--card-border)] object-cover sm:h-52"
+            label={`Open full cover image for ${venue.name}`}
+            className="mt-5 h-36 w-full rounded-2xl border border-[var(--card-border)] object-cover transition hover:opacity-95 sm:h-52"
           />
         ) : null}
 
@@ -258,6 +258,22 @@ export function VenueImprint({ venue }: { venue: PublicVenue }) {
             href={`mailto:${venue.contactEmail}`}
           >
             {venue.contactEmail}
+          </a>
+        </p>
+      ) : null}
+      {venue.isPublished && !venue.isDemo ? (
+        <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+          <a
+            className="underline hover:text-slate-900 dark:hover:text-slate-100"
+            href={`${venueBasePath(venue.type)}/${venue.slug}/feed.xml`}
+          >
+            RSS 2.0 Feed
+          </a>
+          <a
+            className="underline hover:text-slate-900 dark:hover:text-slate-100"
+            href={`/api/oai?verb=ListRecords&metadataPrefix=oai_dc&set=${venue.type === "JOURNAL" ? "sbj" : "sbc"}:${venue.slug}`}
+          >
+            OAI-PMH 2.0 Metadata
           </a>
         </p>
       ) : null}

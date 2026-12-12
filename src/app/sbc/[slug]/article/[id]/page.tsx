@@ -6,6 +6,7 @@ import { buildNoindexMetadata } from "@/lib/seo";
 import {
   getPublishedArticle,
   getVenuePage,
+  recordArticleView,
   toCitationArticle,
   toCitationVenue,
 } from "@/lib/publishing/public";
@@ -43,6 +44,10 @@ export default async function ConferencePaperPage({
 
   const article = await getPublishedArticle(result.venue.id, id);
   if (!article) notFound();
+
+  if (!result.preview) {
+    void recordArticleView(article.id);
+  }
 
   return (
     <ArticleView

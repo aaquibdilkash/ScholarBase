@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { EditorialRoleTitle, ManuscriptStatus, VenueType } from "@prisma/client";
 
-import { formatDate } from "@/utils/date";
+import { LocalDate } from "@/components/ui/LocalDate";
 import {
   BOARD_COLUMNS,
   QUICK_MOVE_LABELS,
@@ -89,7 +89,7 @@ function BoardCardView({
       </div>
 
       <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
-        Updated {formatDate(card.updatedAt)}
+        Updated <LocalDate date={card.updatedAt} />
       </p>
 
       {moves.length > 0 || card.status === "ACCEPTED_JOURNAL" || card.status === "ACCEPTED_PROCEDINGS" ? (
@@ -107,7 +107,7 @@ function BoardCardView({
               className="text-xs font-semibold text-blue-700 underline-offset-2 hover:underline dark:text-blue-300"
               href={
                 canPublish
-                  ? "/workspace/editorial#publication"
+                  ? "/workspace/editorial?tab=publish#publication"
                   : `/workspace/editorial/manuscripts/${card.id}`
               }
             >

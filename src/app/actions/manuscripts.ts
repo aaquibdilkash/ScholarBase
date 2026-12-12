@@ -49,6 +49,7 @@ import {
   verifyManuscriptObject,
 } from "@/lib/manuscript-storage";
 import { notifyUserById } from "@/lib/notifications";
+import { sendRevisionSubmittedEmail } from "@/lib/emails/publishing";
 
 /**
  * Manuscript workflow actions.
@@ -309,12 +310,44 @@ export async function submitCameraReadyAction(
   const manuscriptId = readFormValue(formData, "manuscriptId");
   const manuscript = await prisma.manuscript.findUnique({
     where: { id: manuscriptId },
-    select: { id: true, authorId: true, status: true, round: true, venue: { select: { type: true } }, edition: { select: { cameraReadyAt: true } } },
+    select: {
+      id: true,
+      title: true,
+      authorId: true,
+      venueId: true,
+      status: true,
+      round: true,
+      venue: { select: { name: true, type: true } },
+      edition: { select: { cameraReadyAt: true } },
+    },
   });
-  if (!manuscript || manuscript.authorId !== auth.user.id) return { success: false, message: "That submission is not available." };
+  if (!manuscript) return { success: false, message: "That submission is not available." };
+
+  const isAuthor = manuscript.authorId === auth.user.id;
+  let isEditor = false;
+  if (!isAuthor) {
+    const [admin, roles, recusal] = await Promise.all([
+      isUserAdmin(auth.user.id),
+      prisma.editorialRole.findMany({
+        where: { userId: auth.user.id, venueId: manuscript.venueId },
+        select: { roleTitle: true },
+      }),
+      prisma.manuscriptRecusal.findUnique({
+        where: { manuscriptId_userId: { manuscriptId: manuscript.id, userId: auth.user.id } },
+        select: { id: true },
+      }),
+    ]);
+    isEditor = !recusal && (admin || roles.length > 0);
+  }
+  if (!isAuthor && !isEditor) {
+    return { success: false, message: "That submission is not available." };
+  }
+
   const accepted = manuscript.status === "ACCEPTED_JOURNAL" || manuscript.status === "ACCEPTED_PROCEDINGS";
   if (!accepted) return { success: false, message: "Production files are accepted only after the manuscript is accepted." };
-  if (manuscript.venue.type === "CONFERENCE" && manuscript.edition?.cameraReadyAt && manuscript.edition.cameraReadyAt.getTime() < Date.now()) return { success: false, message: "The camera-ready deadline has passed. Contact the conference editors." };
+  if (isAuthor && manuscript.venue.type === "CONFERENCE" && manuscript.edition?.cameraReadyAt && manuscript.edition.cameraReadyAt.getTime() < Date.now()) {
+    return { success: false, message: "The camera-ready deadline has passed. Contact the conference editors." };
+  }
   const filePath = readFormValue(formData, "filePath");
   const fileName = safeManuscriptFileName(readFormValue(formData, "fileName"));
   const declaredBytes = Number(readFormValue(formData, "fileSize"));
@@ -340,11 +373,121 @@ export async function submitCameraReadyAction(
   await prisma.$transaction(async (tx) => {
     await tx.manuscriptFile.create({ data: { manuscriptId: manuscript.id, round: manuscript.round, kind: "CAMERA_READY", filePath, fileName, mimeType: MANUSCRIPT_PDF_MIME, sizeBytes: check.sizeBytes, sha256: check.sha256 } });
     await tx.manuscriptFile.create({ data: { manuscriptId: manuscript.id, round: manuscript.round, kind: "PRODUCTION_SOURCE", filePath: sourceDocxPath, fileName: sourceDocxName, mimeType: MANUSCRIPT_DOCX_MIME, sizeBytes: sourceCheck.sizeBytes, sha256: sourceCheck.sha256 } });
-    await tx.manuscriptEvent.create({ data: { manuscriptId: manuscript.id, type: "REVISION_UPLOADED", actorId: auth.user.id, note: "Final PDF and DOCX production source uploaded for editorial production." } });
+    await tx.manuscript.update({
+      where: { id: manuscript.id },
+      data: {
+        proofApprovedAt: isAuthor ? new Date() : null,
+        proofApprovedById: isAuthor ? auth.user.id : null,
+      },
+    });
+    await tx.manuscriptEvent.create({
+      data: {
+        manuscriptId: manuscript.id,
+        type: "PRODUCTION_UPLOADED",
+        actorId: auth.user.id,
+        note: isEditor
+          ? "Editorial office uploaded typeset galley PDF and DOCX source for author proof review."
+          : "Final PDF and DOCX production source uploaded for editorial production.",
+      },
+    });
   });
+
+  if (isEditor && manuscript.authorId !== auth.user.id) {
+    await notifyUserById({
+      recipientId: manuscript.authorId,
+      actorId: auth.user.id,
+      type: "manuscript-status-update",
+      targetType: "manuscript",
+      targetId: manuscript.id,
+      title: `Galley proof ready: ${manuscript.title}`,
+      body: `${manuscript.venue.name} uploaded formatted production files. Review and approve the final proof on your submission page.`,
+    });
+  }
+
   revalidatePath(`/workspace/submissions/${manuscript.id}`);
   revalidatePath("/workspace/editorial");
-  return { success: true, message: "Production package uploaded for editorial review." };
+  revalidatePath(`/workspace/editorial/manuscripts/${manuscript.id}`);
+  return {
+    success: true,
+    message: isEditor
+      ? "Galley package uploaded and author notified for proof approval."
+      : "Production package uploaded for editorial review.",
+  };
+}
+
+/**
+ * Author confirms that the uploaded typeset/camera-ready galley proof is ready
+ * to publish.
+ */
+export async function approveProofAction(
+  _previous: ManuscriptActionResult,
+  formData: FormData,
+): Promise<ManuscriptActionResult> {
+  const auth = await getActiveUser("Log in to approve the proof.");
+  if (auth.frozen) return fail(auth.message);
+
+  const limit = await enforceRateLimit({
+    namespace: "manuscript:approve-proof",
+    key: auth.user.id,
+    limit: 20,
+    window: "1 h",
+  });
+  if (!limit.allowed) return { success: false, message: limit.error };
+
+  const manuscriptId = readFormValue(formData, "manuscriptId");
+  if (!manuscriptId) return fail("Select a submission first.");
+
+  const manuscript = await prisma.manuscript.findUnique({
+    where: { id: manuscriptId },
+    select: {
+      id: true,
+      title: true,
+      authorId: true,
+      status: true,
+      venueId: true,
+      venue: { select: { name: true } },
+      files: { where: { kind: "CAMERA_READY" }, take: 1, select: { id: true } },
+    },
+  });
+  if (!manuscript || manuscript.authorId !== auth.user.id) {
+    return fail("That submission is not available.");
+  }
+  if (manuscript.status !== "ACCEPTED_JOURNAL" && manuscript.status !== "ACCEPTED_PROCEDINGS") {
+    return fail("Proof sign-off is available only on accepted manuscripts.");
+  }
+  if (manuscript.files.length === 0) {
+    return fail("No final PDF galley has been uploaded yet.");
+  }
+
+  await prisma.$transaction(async (tx) => {
+    await tx.manuscript.update({
+      where: { id: manuscript.id },
+      data: { proofApprovedAt: new Date(), proofApprovedById: auth.user.id },
+    });
+    await tx.manuscriptEvent.create({
+      data: {
+        manuscriptId: manuscript.id,
+        type: "PROOF_APPROVED",
+        actorId: auth.user.id,
+        note: "Author reviewed and approved the final production proof.",
+      },
+    });
+  });
+
+  await notifyDeskOfSubmission({
+    venueId: manuscript.venueId,
+    actorId: auth.user.id,
+    manuscriptId: manuscript.id,
+    title: `Proof approved: ${manuscript.title}`,
+    body: `The author approved the final proof for ${manuscript.venue.name}. Ready to publish.`,
+    type: "manuscript-status-update",
+    targetType: "editorialManuscript",
+  });
+
+  revalidatePath(`/workspace/submissions/${manuscript.id}`);
+  revalidatePath("/workspace/editorial");
+  revalidatePath(`/workspace/editorial/manuscripts/${manuscript.id}`);
+  return { success: true, message: "Final proof approved. The editorial office has been notified." };
 }
 
 class RevisionConflict extends Error {}
@@ -460,6 +603,11 @@ export async function submitRevisionAction(
     body: `Round ${nextRound} revision uploaded for ${manuscript.venue.name}.`,
     type: "manuscript-revision-submitted",
     targetType: "editorialManuscript",
+    revisionEmail: {
+      venueName: manuscript.venue.name,
+      manuscriptTitle: manuscript.title,
+      round: nextRound,
+    },
   });
 
   revalidatePath("/workspace/submissions");
@@ -748,6 +896,11 @@ async function notifyDeskOfSubmission(params: {
   excludeUserId?: string | null;
   type?: string;
   targetType?: string;
+  revisionEmail?: {
+    venueName: string;
+    manuscriptTitle: string;
+    round: number;
+  };
 }) {
   const editors = await prisma.editorialRole.findMany({
     where: {
@@ -759,18 +912,45 @@ async function notifyDeskOfSubmission(params: {
   const recipientIds = [...new Set(editors.map((editor) => editor.userId))].filter(
     (recipientId) => recipientId !== params.excludeUserId,
   );
+  const emailRecipients =
+    params.revisionEmail && recipientIds.length > 0 && prisma.user?.findMany
+      ? await prisma.user.findMany({
+          where: { id: { in: recipientIds } },
+          select: { id: true, email: true, name: true },
+        })
+      : [];
+  const emailById = new Map(
+    emailRecipients.map((recipient) => [recipient.id, recipient]),
+  );
+
   await Promise.all(
-    recipientIds.map((recipientId) =>
-      notifyUserById({
-        recipientId,
-        actorId: params.actorId,
-        type: params.type ?? "manuscript-submitted",
-        targetType: params.targetType ?? "editorial",
-        targetId: params.manuscriptId,
-        title: params.title,
-        body: params.body,
-      }),
-    ),
+    recipientIds.flatMap((recipientId) => {
+      const tasks: Promise<unknown>[] = [
+        notifyUserById({
+          recipientId,
+          actorId: params.actorId,
+          type: params.type ?? "manuscript-submitted",
+          targetType: params.targetType ?? "editorial",
+          targetId: params.manuscriptId,
+          title: params.title,
+          body: params.body,
+        }),
+      ];
+      const user = emailById.get(recipientId);
+      if (params.revisionEmail && user?.email) {
+        tasks.push(
+          sendRevisionSubmittedEmail({
+            to: user.email,
+            recipientName: user.name,
+            venueName: params.revisionEmail.venueName,
+            manuscriptId: params.manuscriptId,
+            manuscriptTitle: params.revisionEmail.manuscriptTitle,
+            round: params.revisionEmail.round,
+          }),
+        );
+      }
+      return tasks;
+    }),
   );
 }
 

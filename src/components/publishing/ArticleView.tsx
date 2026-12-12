@@ -399,6 +399,12 @@ export function ArticleView({
                   "Open access"
                 )}
               </MetaRow>
+              <MetaRow label="Views">
+                {(article.viewCount ?? 0).toLocaleString()}
+              </MetaRow>
+              <MetaRow label="PDF downloads">
+                {(article.downloadCount ?? 0).toLocaleString()}
+              </MetaRow>
             </dl>
           </section>
 

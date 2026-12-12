@@ -6,6 +6,8 @@ import { revalidatePath } from "next/cache";
 import prisma from "@/lib/db";
 import { getActiveUser, isUserAdmin } from "@/lib/auth";
 import { enforceRateLimit } from "@/lib/rate-limit";
+import { allowSearchRequest } from "@/lib/search-rate-limit";
+import { isSearchableQuery } from "@/lib/search-guard";
 import { readFormValue } from "@/lib/form";
 import {
   MAX_DECISION_NOTE,
@@ -96,6 +98,76 @@ async function deskRecipients(venueId: string): Promise<string[]> {
   return [...new Set(seats.map((seat) => seat.userId))];
 }
 
+export type ReviewerLookupCandidate = {
+  id: string;
+  name: string | null;
+  handle: string | null;
+  email: string;
+};
+
+/**
+ * Editorial-only reviewer lookup by name, handle, or email prefix.
+ * Excludes the manuscript author and any previously conflicted reviewers.
+ */
+export async function searchReviewerCandidatesAction(
+  query: string,
+  manuscriptId: string,
+): Promise<ReviewerLookupCandidate[]> {
+  const term = query.trim();
+  if (!manuscriptId || !isSearchableQuery(term)) return [];
+
+  const auth = await getActiveUser();
+  if (auth.frozen) return [];
+
+  if (!(await allowSearchRequest("picker:reviewer", auth.user.id))) {
+    return [];
+  }
+
+  const manuscript = await prisma.manuscript.findUnique({
+    where: { id: manuscriptId },
+    select: {
+      id: true,
+      venueId: true,
+      authorId: true,
+      round: true,
+      reviews: {
+        select: { reviewerId: true, round: true, conflictDeclaredAt: true },
+      },
+    },
+  });
+  if (!manuscript) return [];
+
+  const actor = await actorFor(auth.user.id, manuscript.venueId);
+  if (!canAssignReviewer(actor)) return [];
+
+  const blockedIds = new Set<string>([manuscript.authorId]);
+  for (const review of manuscript.reviews) {
+    if (review.round === manuscript.round || review.conflictDeclaredAt) {
+      blockedIds.add(review.reviewerId);
+    }
+  }
+
+  return prisma.user.findMany({
+    where: {
+      isDeleted: false,
+      id: { notIn: [...blockedIds] },
+      OR: [
+        { name: { contains: term, mode: "insensitive" } },
+        { handle: { contains: term, mode: "insensitive" } },
+        { email: { contains: term, mode: "insensitive" } },
+      ],
+    },
+    orderBy: [{ reputation: "desc" }, { name: "asc" }],
+    take: 8,
+    select: {
+      id: true,
+      name: true,
+      handle: true,
+      email: true,
+    },
+  });
+}
+
 /**
  * Assign a reviewer by email address.
  *
@@ -135,10 +207,20 @@ export async function assignReviewerAction(
       authorId: true,
       coAuthors: true,
       venueId: true,
-      venue: { select: { name: true } },
+      venue: { select: { name: true, emailSignature: true } },
     },
   });
   if (!manuscript) return fail("That manuscript no longer exists.");
+
+  let dueAt: Date | undefined;
+  const dueDaysRaw = readFormValue(formData, "dueDays");
+  if (dueDaysRaw) {
+    const dueDays = Number(dueDaysRaw);
+    if (!Number.isInteger(dueDays) || dueDays < 3 || dueDays > 90) {
+      return fail("Review deadline must be between 3 and 90 days.");
+    }
+    dueAt = new Date(Date.now() + dueDays * 24 * 60 * 60 * 1000);
+  }
 
   const actor = await actorFor(auth.user.id, manuscript.venueId);
   if (!canAssignReviewer(actor)) {
@@ -219,6 +301,7 @@ export async function assignReviewerAction(
         manuscriptId,
         reviewerId: reviewer.id,
         round: manuscript.round,
+        ...(dueAt ? { dueAt } : {}),
       },
     });
 
@@ -259,7 +342,7 @@ export async function assignReviewerAction(
       targetType: "editorialManuscript",
       targetId: manuscriptId,
       title: `Review requested: ${manuscript.title}`,
-      body: `You have been asked to review this submission for ${manuscript.venue.name}. Reports are recorded privately.`,
+      body: `You have been requested to review this submission for ${manuscript.venue.name}. Reports are recorded privately.`,
     }),
     sendReviewerInvitationEmail({
       to: reviewer.email,
@@ -268,6 +351,9 @@ export async function assignReviewerAction(
       manuscriptId,
       manuscriptTitle: manuscript.title,
       abstractPreview: manuscript.abstract,
+      ...(manuscript.venue.emailSignature
+        ? { emailSignature: manuscript.venue.emailSignature }
+        : {}),
     }),
   ]);
 
@@ -322,7 +408,7 @@ export async function respondToReviewInvitationAction(
       status: true,
       round: true,
       venueId: true,
-      venue: { select: { name: true } },
+      venue: { select: { name: true, emailSignature: true } },
     },
   });
   if (!manuscript) return fail("That manuscript no longer exists.");
@@ -646,7 +732,7 @@ export async function submitReviewReportAction(
       status: true,
       round: true,
       venueId: true,
-      venue: { select: { name: true } },
+      venue: { select: { name: true, emailSignature: true } },
     },
   });
   if (!manuscript) return fail("That manuscript no longer exists.");
@@ -839,6 +925,17 @@ export async function decideManuscriptAction(
     return fail("You declared a conflict on this manuscript and cannot record its decision.");
   }
 
+  if (toStatus === "DESK_REJECTED") {
+    const reports = await prisma.reviewTask.count({
+      where: { manuscriptId, isCompleted: true },
+    });
+    if (reports > 0) {
+      return fail(
+        "A manuscript with completed review reports cannot be desk rejected; record a peer-review rejection instead.",
+      );
+    }
+  }
+
   const requiresReport =
     toStatus === "ACCEPTED_JOURNAL" ||
     toStatus === "ACCEPTED_PROCEDINGS" ||
@@ -878,7 +975,11 @@ export async function decideManuscriptAction(
           actorId: auth.user.id,
           fromStatus: manuscript.status,
           toStatus,
-          note: note || `Decision: ${MANUSCRIPT_STATUS_LABELS[toStatus]}.`,
+          note:
+            note ||
+            (toStatus === "UNDER_REVIEW"
+              ? "Moved to peer review."
+              : `Decision: ${MANUSCRIPT_STATUS_LABELS[toStatus]}.`),
         },
       });
     });
@@ -889,14 +990,23 @@ export async function decideManuscriptAction(
     throw error;
   }
 
+  const isStatusNoticeOnly = toStatus === "UNDER_REVIEW";
+  const isAcceptedNotice =
+    toStatus === "ACCEPTED_JOURNAL" || toStatus === "ACCEPTED_PROCEDINGS";
   await notifyUserById({
     recipientId: manuscript.authorId,
     actorId: auth.user.id,
-    type: "manuscript-decision",
+    type: isStatusNoticeOnly ? "manuscript-status-update" : "manuscript-decision",
     targetType: "manuscript",
     targetId: manuscriptId,
-    title: `Decision on ${manuscript.title}`,
-    body: `${manuscript.venue.name}: ${MANUSCRIPT_STATUS_LABELS[toStatus]}.`,
+    title: isStatusNoticeOnly
+      ? `Status update on ${manuscript.title}`
+      : `Decision on ${manuscript.title}`,
+    body: isStatusNoticeOnly
+      ? `${manuscript.venue.name}: Moved to peer review.`
+      : isAcceptedNotice
+        ? `${manuscript.venue.name}: ${MANUSCRIPT_STATUS_LABELS[toStatus]}. Upload your final non-anonymous PDF and DOCX source on your submission page for publication.`
+        : `${manuscript.venue.name}: ${MANUSCRIPT_STATUS_LABELS[toStatus]}.`,
   });
 
   revalidateManuscript(manuscriptId);
@@ -905,6 +1015,60 @@ export async function decideManuscriptAction(
     success: true,
     message: `Recorded: ${MANUSCRIPT_STATUS_LABELS[toStatus]}.`,
   };
+}
+
+const MAX_EDITORIAL_NOTE = 2000;
+
+/**
+ * Records a private internal editorial note on a manuscript.
+ * Strictly visible only to editorial seats at the venue and never shown to
+ * authors or reviewers.
+ */
+export async function addEditorialNoteAction(
+  _previous: ReviewActionResult,
+  formData: FormData,
+): Promise<ReviewActionResult> {
+  const auth = await getActiveUser();
+  if (auth.frozen) return fail(auth.message);
+
+  const limit = await enforceRateLimit({
+    namespace: "manuscript:editorial-note",
+    key: auth.user.id,
+    limit: 40,
+    window: "1 h",
+  });
+  if (!limit.allowed) return { success: false, message: limit.error };
+
+  const manuscriptId = readFormValue(formData, "manuscriptId");
+  const note = readFormValue(formData, "note");
+  if (!manuscriptId) return fail("Choose a manuscript first.");
+  if (note.length < 3) return fail("Write a brief editorial note first.");
+  if (note.length > MAX_EDITORIAL_NOTE) {
+    return fail(`Keep the editorial note under ${MAX_EDITORIAL_NOTE} characters.`);
+  }
+
+  const manuscript = await prisma.manuscript.findUnique({
+    where: { id: manuscriptId },
+    select: { id: true, venueId: true },
+  });
+  if (!manuscript) return fail("That manuscript no longer exists.");
+
+  const actor = await actorFor(auth.user.id, manuscript.venueId);
+  if (!canAssignReviewer(actor)) {
+    return fail("Only editorial seats of this venue can add internal notes.");
+  }
+
+  await prisma.manuscriptEvent.create({
+    data: {
+      manuscriptId,
+      type: "EDITORIAL_NOTE",
+      actorId: auth.user.id,
+      note,
+    },
+  });
+
+  revalidateManuscript(manuscriptId);
+  return { success: true, message: "Editorial note saved." };
 }
 
 class DecisionConflict extends Error {}

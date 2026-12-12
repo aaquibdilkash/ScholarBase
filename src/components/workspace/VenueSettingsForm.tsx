@@ -64,6 +64,7 @@ type VenueDraft = {
   subjectArea: string;
   medium: string;
   startYear: string;
+  emailSignature: string;
   reviewModel: ReviewModel;
   aimsAndScope: string;
   authorGuidelines: string;
@@ -86,6 +87,7 @@ export type VenueSettingsValues = {
   subjectArea: string;
   medium: string;
   startYear?: number | null;
+  emailSignature?: string;
   publishedArticleCount?: number;
   reviewModel: ReviewModel;
   aimsAndScope: string;
@@ -124,6 +126,9 @@ export type VenueSettingsValues = {
     title: string | null;
     description: string | null;
     publicationDate: Date | string | null;
+    guestEditors?: string | null;
+    cfpOpenAt?: Date | string | null;
+    submissionDeadline?: Date | string | null;
     coverImageUrl: string | null;
     doi: string | null;
     status: string;
@@ -189,6 +194,7 @@ export function VenueSettingsForm({ venue, section = "general", onContinue, cont
     subjectArea: venue.subjectArea ?? "",
     medium: venue.medium ?? "Online",
     startYear: venue.startYear ? String(venue.startYear) : "",
+    emailSignature: venue.emailSignature ?? "",
     reviewModel: venue.reviewModel ?? "DOUBLE_BLIND",
     aimsAndScope: venue.aimsAndScope || VENUE_STARTER_TEMPLATES.aimsAndScope,
     authorGuidelines: venue.authorGuidelines || VENUE_STARTER_TEMPLATES.authorGuidelines,
@@ -350,6 +356,21 @@ export function VenueSettingsForm({ venue, section = "general", onContinue, cont
               onChange={(event) => updateDraftField("startYear", event.target.value)}
               placeholder="2026"
               className="sb-input"
+            />
+          </div>
+          <div className="sm:col-span-2">
+            <TextField
+              as="textarea"
+              id={`${venue.id}-email-signature`}
+              name="emailSignature"
+              label="Editorial email signature"
+              optional
+              value={draft.emailSignature}
+              onValueChange={(value) => updateDraftField("emailSignature", value)}
+              maxLength={500}
+              className="mt-1 min-h-20"
+              placeholder="Editorial Office · Department of …"
+              tip="Appended to reviewer invitations, revision notices, and reminders sent from this venue."
             />
           </div>
         </div>
@@ -571,7 +592,7 @@ function VenuePublishingRecords({ venue }: { venue: VenueSettingsValues }) {
         <p className="mt-1 text-base text-slate-600 dark:text-slate-300">Create and release issues centrally. Articles inherit their volume, issue number, and publication state from the issue.</p>
       </div>
       <ul className="space-y-3 text-sm">
-        {(venue.journalIssues ?? []).map((issue) => <li key={issue.id} className="space-y-2 rounded-xl border border-[var(--card-border)] p-4"><div className="flex flex-wrap items-center justify-between gap-2"><span><strong>Volume {issue.volume}, Issue {issue.number}</strong>{issue.title ? <span className="ml-2 text-slate-500">{issue.title}</span> : null}</span><span className="text-slate-500">{issue.isPublished ? "Public" : "Draft"}</span></div><JournalIssueStatusForm issueId={issue.id} status={issue.status} isPublished={issue.isPublished} title={issue.title} description={issue.description} publicationDate={issue.publicationDate} coverImageUrl={issue.coverImageUrl} doi={issue.doi} /></li>)}
+        {(venue.journalIssues ?? []).map((issue) => <li key={issue.id} className="space-y-2 rounded-xl border border-[var(--card-border)] p-4"><div className="flex flex-wrap items-center justify-between gap-2"><span><strong>Volume {issue.volume}, Issue {issue.number}</strong>{issue.title ? <span className="ml-2 text-slate-500">{issue.title}</span> : null}</span><span className="text-slate-500">{issue.isPublished ? "Public" : "Draft"}</span></div><JournalIssueStatusForm issueId={issue.id} status={issue.status} isPublished={issue.isPublished} title={issue.title} description={issue.description} publicationDate={issue.publicationDate} guestEditors={issue.guestEditors} cfpOpenAt={issue.cfpOpenAt} submissionDeadline={issue.submissionDeadline} coverImageUrl={issue.coverImageUrl} doi={issue.doi} /></li>)}
       </ul>
       <details className="rounded-xl border border-dashed border-[var(--card-border)] p-4">
         <summary className="cursor-pointer font-semibold">Create a new journal issue</summary>

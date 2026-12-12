@@ -344,7 +344,7 @@ export default function Sidebar({ user, defaultCollapsed }: SidebarProps) {
       { name: "Research Scholars", href: "/scholars", icon: <Users className="h-6 w-6 shrink-0" /> },
       { name: "Messages", href: "/messages", icon: <MessageSquare className="h-6 w-6 shrink-0" />, badge: optimisticUnreadMessages },
       { name: "Scholar Shield", href: "/shield", icon: <Shield className="h-6 w-6 shrink-0" /> },
-      { name: "ScholarSynth", href: "/literature-review", icon: <Sparkles className="h-6 w-6 shrink-0" /> },
+      { name: "Scholar Synth", href: "/synth", icon: <Sparkles className="h-6 w-6 shrink-0" /> },
       { name: "Supervisor Suggest", href: "/supervisor", icon: <Star className="h-6 w-6 shrink-0" /> },
       { name: "Journal Finder", href: "/journal-finder", icon: <List className="h-6 w-6 shrink-0" /> },
       { name: "Research Survey", href: "/surveys", icon: <ClipboardList className="h-6 w-6 shrink-0" /> },

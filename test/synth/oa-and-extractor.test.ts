@@ -1,6 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import { assertQuotaWithinLimit, resolveGeminiApiKey } from "@/lib/synth/extractor";
 import {
+  appendJournalFiltersToSearchParams,
+  matchesJournalFilterSpec,
+  toggleSynthJournalFilter,
+} from "@/lib/synth/filters";
+import {
   matchesJournalTierFilters,
   normalizeOpenAlexSourceId,
   resolveJournalTierBadge,
@@ -115,11 +120,15 @@ describe("OpenAlex abstract reconstruction & Journal tier matching", () => {
       journalId: "j1",
       journalTitle: "Journal of Finance",
       abdcRanking: "A_STAR" as const,
-      scopusQuartile: "Q1" as const,
+      scopusQuartile: "NONE" as const,
+      scopusIndexStatus: "VERIFIED" as const,
+      sjrQuartile: "Q1" as const,
       wosIndex: "SSCI" as const,
       wosQuartile: "Q1" as const,
       jcrImpactFactor: 7.6,
       jcrQuartile: "Q1" as const,
+      openAccess: "CLOSED" as const,
+      openAlexDoajListed: false,
       openAlexSourceId: "S12345",
     };
 
@@ -136,8 +145,54 @@ describe("OpenAlex abstract reconstruction & Journal tier matching", () => {
       resolveJournalTierBadge(lookup, { issns: ["0022-1082"] }),
     )?.toEqual(badge);
 
-    expect(matchesJournalTierFilters(badge, { abdcTiers: ["A_STAR"] })).toBe(true);
-    expect(matchesJournalTierFilters(badge, { abdcTiers: ["B"] })).toBe(false);
-    expect(matchesJournalTierFilters(null, { scopusQuartiles: ["Q1"] })).toBe(false);
+    expect(matchesJournalTierFilters(badge, { journalFilters: { abdc: ["A_STAR"] } })).toBe(true);
+    expect(matchesJournalTierFilters(badge, { journalFilters: { abdc: ["B"] } })).toBe(false);
+    expect(
+      matchesJournalTierFilters(badge, {
+        journalFilters: { sjr: ["Q1"], scopus: ["VERIFIED"], wos: ["INDEXED"] },
+      }),
+    ).toBe(true);
+    expect(matchesJournalTierFilters(badge, { journalFilters: { oa: ["DIAMOND"] } })).toBe(false);
+    expect(matchesJournalTierFilters(null, { journalFilters: { sjr: ["Q1"] } })).toBe(false);
+  });
+
+  it("toggles, serializes, and client-filters JOURNAL_FILTER_SPEC values cleanly", () => {
+    const step1 = toggleSynthJournalFilter({}, "scopus", "VERIFIED");
+    expect(step1).toEqual({ scopus: ["VERIFIED"] });
+
+    const step2 = toggleSynthJournalFilter(step1, "abdc", "A_STAR");
+    const step3 = toggleSynthJournalFilter(step2, "abdc", "A");
+    expect(step3).toEqual({ scopus: ["VERIFIED"], abdc: ["A_STAR", "A"] });
+
+    const step4 = toggleSynthJournalFilter(step3, "scopus", "VERIFIED");
+    expect(step4).toEqual({ abdc: ["A_STAR", "A"] });
+
+    const params = appendJournalFiltersToSearchParams(new URLSearchParams({ q: "esg" }), step3);
+    expect(params.get("scopus")).toBe("VERIFIED");
+    expect(params.get("abdc")).toBe("A_STAR,A");
+
+    const diamondJournal = {
+      journalId: "j2",
+      journalTitle: "Open Economics",
+      abdcRanking: "A" as const,
+      scopusQuartile: "NONE" as const,
+      scopusIndexStatus: "VERIFIED" as const,
+      sjrQuartile: "Q2" as const,
+      wosIndex: "ESCI" as const,
+      wosQuartile: "NONE" as const,
+      jcrImpactFactor: null,
+      jcrQuartile: "NONE" as const,
+      openAccess: "DIAMOND" as const,
+      openAlexDoajListed: true,
+      openAlexSourceId: null,
+    };
+
+    expect(matchesJournalFilterSpec(diamondJournal, {})).toBe(true);
+    expect(matchesJournalFilterSpec(diamondJournal, step3)).toBe(true);
+    expect(matchesJournalFilterSpec(diamondJournal, { wos: ["INDEXED"], oa: ["DIAMOND"] })).toBe(
+      true,
+    );
+    expect(matchesJournalFilterSpec(diamondJournal, { oa: ["CLOSED"] })).toBe(false);
+    expect(matchesJournalFilterSpec(null, step3)).toBe(false);
   });
 });

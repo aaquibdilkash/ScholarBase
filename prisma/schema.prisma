@@ -323,6 +323,9 @@ enum ManuscriptEventType {
   REVIEW_RECUSAL_DECLARED
   EDITORIAL_RECUSAL_DECLARED
   PUBLICATION_NOTICE_ADDED
+  EDITORIAL_NOTE
+  PRODUCTION_UPLOADED
+  PROOF_APPROVED
   /// A conference editor invited the author to submit an extended version to a
   /// journal. The author still creates the journal row; nothing is moved.
   TRANSFER_INVITED
@@ -3237,6 +3240,7 @@ model Venue {
   editorOrcid       String?
   reviewModel       ReviewModel @default(DOUBLE_BLIND)
   licenseUrl        String?     @default("https://creativecommons.org/licenses/by/4.0/")
+  emailSignature    String?     @db.Text
 
   manuscripts     Manuscript[]
   editions        ConferenceEdition[]
@@ -3309,9 +3313,12 @@ model JournalIssue {
   status          JournalIssueStatus @default(DRAFT)
   isPublished     Boolean            @default(false)
   publicationDate DateTime?
-  coverImageUrl   String?
-  doi             String?            @unique
-  editorialHtml   String?            @db.Text
+  coverImageUrl      String?
+  doi                String?            @unique
+  editorialHtml      String?            @db.Text
+  guestEditors       String?
+  cfpOpenAt          DateTime?
+  submissionDeadline DateTime?
 
   manuscripts Manuscript[]
   createdAt   DateTime     @default(now())
@@ -3410,7 +3417,11 @@ model Manuscript {
   firstPage String?
   lastPage  String?
 
-  publishedAt DateTime?
+  publishedAt       DateTime?
+  viewCount         Int       @default(0)
+  downloadCount     Int       @default(0)
+  proofApprovedAt   DateTime?
+  proofApprovedById String?
 
   files              ManuscriptFile[]
   reviews            ReviewTask[]
@@ -3508,6 +3519,7 @@ model ReviewTask {
   assignedAt         DateTime               @default(now())
   respondedAt        DateTime?
   dueAt              DateTime?
+  lastReminderAt     DateTime?
   completedAt        DateTime?
   declineReason      String?                @db.Text
   conflictDeclaredAt DateTime?

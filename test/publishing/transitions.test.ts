@@ -44,7 +44,7 @@ describe("MANUSCRIPT_TRANSITIONS", () => {
 
   it("routes review through the expected decision set", () => {
     expect([...nextStatuses("UNDER_REVIEW")].sort()).toEqual(
-      ["ACCEPTED_JOURNAL", "ACCEPTED_PROCEDINGS", "REJECTED", "REVISION_REQUIRED"].sort(),
+      ["ACCEPTED_JOURNAL", "ACCEPTED_PROCEDINGS", "DESK_REJECTED", "REJECTED", "REVISION_REQUIRED"].sort(),
     );
   });
 

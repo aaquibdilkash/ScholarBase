@@ -1,4 +1,11 @@
-import type { AbdcTier, Quartile, WosIndex } from "@prisma/client";
+import type {
+  AbdcTier,
+  JournalIndexStatus,
+  OpenAccessStatus,
+  Quartile,
+  WosIndex,
+} from "@prisma/client";
+import type { FilterValues } from "@/lib/list-filters/types";
 
 export type SynthFramework = "PICO" | "SPIDER" | "PCC" | "CUSTOM";
 
@@ -20,17 +27,19 @@ export interface JournalTierBadge {
   journalTitle: string;
   abdcRanking: AbdcTier;
   scopusQuartile: Quartile;
+  scopusIndexStatus: JournalIndexStatus;
+  sjrQuartile: Quartile;
   wosIndex: WosIndex;
   wosQuartile: Quartile;
   jcrImpactFactor: number | null;
   jcrQuartile: Quartile;
+  openAccess: OpenAccessStatus;
+  openAlexDoajListed: boolean | null;
   openAlexSourceId: string | null;
 }
 
 export interface SynthSearchFilters {
-  abdcTiers?: AbdcTier[];
-  scopusQuartiles?: Quartile[];
-  wosIndexes?: WosIndex[];
+  journalFilters?: FilterValues;
   yearFrom?: number;
   yearTo?: number;
   openAccessOnly?: boolean;

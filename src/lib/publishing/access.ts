@@ -35,22 +35,21 @@ export async function getManuscriptPermissions(
     round: number;
   },
 ): Promise<ManuscriptPermissions> {
-  const [isAdmin, roles, task] = await Promise.all([
+  const [isAdmin, roles, tasks] = await Promise.all([
     isUserAdmin(userId),
     prisma.editorialRole.findMany({
       where: { userId, venueId: manuscript.venueId },
       select: { roleTitle: true },
     }),
-    prisma.reviewTask.findUnique({
+    prisma.reviewTask.findMany({
       where: {
-        manuscriptId_reviewerId_round: {
-          manuscriptId: manuscript.id,
-          reviewerId: userId,
-          round: manuscript.round,
-        },
+        manuscriptId: manuscript.id,
+        reviewerId: userId,
       },
+      orderBy: [{ round: "desc" }],
       select: {
         id: true,
+        round: true,
         isCompleted: true,
         conflictDeclaredAt: true,
         invitationStatus: true,
@@ -58,16 +57,29 @@ export async function getManuscriptPermissions(
     }),
   ]);
 
+  // Keep prior-round reviewers connected when an author submits a revision
+  // (`manuscript.round` increments before Round-N review tasks exist) so they
+  // never hit a 404 while editors decide whether to re-invite them.
+  const currentTask = tasks.find((row) => row.round === manuscript.round) ?? null;
+  const fallbackTask =
+    tasks.find(
+      (row) => row.invitationStatus === "ACCEPTED" || row.isCompleted,
+    ) ??
+    tasks[0] ??
+    null;
+  const activeTask = currentTask ?? fallbackTask;
+  const reviewConflicted = tasks.some((row) => row.conflictDeclaredAt !== null);
+
   return {
     isEditor: isAdmin || roles.length > 0,
-    isReviewer: Boolean(task),
+    isReviewer: Boolean(activeTask),
     isAuthor: manuscript.authorId === userId,
     isAdmin,
     roles: roles.map((role) => role.roleTitle),
-    reviewTaskId: task?.id ?? null,
-    reviewCompleted: task?.isCompleted ?? false,
-    reviewConflicted: Boolean(task?.conflictDeclaredAt),
-    reviewInvitationStatus: task?.invitationStatus ?? null,
+    reviewTaskId: currentTask?.id ?? null,
+    reviewCompleted: activeTask?.isCompleted ?? false,
+    reviewConflicted,
+    reviewInvitationStatus: (currentTask ?? activeTask)?.invitationStatus ?? null,
   };
 }
 

@@ -4,9 +4,11 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const assignReviewer = vi.hoisted(() => vi.fn());
+const searchReviewers = vi.hoisted(() => vi.fn());
 
 vi.mock("@/app/actions/reviews", () => ({
   assignReviewerAction: assignReviewer,
+  searchReviewerCandidatesAction: searchReviewers,
 }));
 
 import { AssignReviewerPanel } from "@/components/workspace/AssignReviewerPanel";
@@ -29,6 +31,8 @@ describe("AssignReviewerPanel", () => {
       globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }
     ).IS_REACT_ACT_ENVIRONMENT = true;
     assignReviewer.mockReset();
+    searchReviewers.mockReset();
+    searchReviewers.mockResolvedValue([]);
     container = document.createElement("div");
     document.body.appendChild(container);
     root = createRoot(container);
@@ -95,5 +99,42 @@ describe("AssignReviewerPanel", () => {
     });
 
     expect(input.value).toBe("missing@example.edu");
+  });
+
+  it("autocompletes registered scholars by prefix and populates the email field", async () => {
+    searchReviewers.mockResolvedValue([
+      {
+        id: "rev-2",
+        name: "Dr. Euphoria",
+        handle: "euphoria",
+        email: "euphoria@example.edu",
+      },
+    ]);
+
+    await act(async () => {
+      root.render(
+        <ToastProvider>
+          <AssignReviewerPanel manuscriptId="ms-1" />
+        </ToastProvider>,
+      );
+    });
+
+    const input = container.querySelector<HTMLInputElement>("#assign-reviewer-email")!;
+    await act(async () => {
+      setValue(input, "eupho");
+      await new Promise((resolve) => setTimeout(resolve, 300));
+    });
+
+    expect(searchReviewers).toHaveBeenCalledWith("eupho", "ms-1");
+    const selectBtn = Array.from(container.querySelectorAll("button")).find((btn) =>
+      btn.textContent?.includes("Dr. Euphoria"),
+    );
+    expect(selectBtn).toBeDefined();
+
+    await act(async () => {
+      selectBtn?.click();
+    });
+
+    expect(input.value).toBe("euphoria@example.edu");
   });
 });

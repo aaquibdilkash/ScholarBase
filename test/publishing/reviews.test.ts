@@ -71,6 +71,7 @@ vi.mock("@/lib/emails/publishing", () => ({
 vi.mock("next/cache", () => ({ revalidatePath: mocks.revalidatePath }));
 
 import {
+  addEditorialNoteAction,
   assignReviewerAction,
   declareEditorialRecusalAction,
   declareReviewConflictAction,
@@ -241,6 +242,46 @@ describe("assignReviewerAction", () => {
     const assignedEvent = mocks.eventCreate.mock.calls[0][0].data;
     expect(assignedEvent.note).not.toContain("@uni.edu");
     expect(assignedEvent.note).not.toContain("editor@");
+  });
+
+  it("sets dueAt on reviewTask when dueDays is provided and records private editorial notes for venue seats", async () => {
+    const res = await assignReviewerAction(
+      EMPTY,
+      formWith({
+        manuscriptId: MANUSCRIPT.id,
+        reviewerEmail: "reader@uni.edu",
+        dueDays: "21",
+      }),
+    );
+    expect(res.success).toBe(true);
+    expect(mocks.taskCreate).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        manuscriptId: MANUSCRIPT.id,
+        reviewerId: reviewer.id,
+        dueAt: expect.any(Date),
+      }),
+    });
+
+    mocks.roleFindMany.mockResolvedValueOnce([]);
+    const denied = await addEditorialNoteAction(
+      EMPTY,
+      formWith({ manuscriptId: MANUSCRIPT.id, note: "Need a third reviewer." }),
+    );
+    expect(denied.success).toBe(false);
+
+    mocks.roleFindMany.mockResolvedValueOnce([{ roleTitle: "ASSOC_EDITOR" }]);
+    const saved = await addEditorialNoteAction(
+      EMPTY,
+      formWith({ manuscriptId: MANUSCRIPT.id, note: "Need a third reviewer." }),
+    );
+    expect(saved.success).toBe(true);
+    expect(mocks.eventCreate).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        manuscriptId: MANUSCRIPT.id,
+        type: "EDITORIAL_NOTE",
+        note: "Need a third reviewer.",
+      }),
+    });
   });
 
   it("does not re-open review when the paper is already under review", async () => {
@@ -584,6 +625,49 @@ describe("decideManuscriptAction", () => {
     );
 
     expect(result.message).toMatch(/another session/i);
+  });
+
+  it("permits desk rejection from under review only when no report has landed", async () => {
+    mocks.roleFindMany.mockResolvedValue([{ roleTitle: "EDITOR_IN_CHIEF" }]);
+    mocks.manuscriptFindUnique.mockResolvedValue({
+      ...MANUSCRIPT,
+      status: "UNDER_REVIEW",
+    });
+
+    mocks.taskCount.mockResolvedValue(1);
+    const blocked = await decideManuscriptAction(
+      EMPTY,
+      formWith({ manuscriptId: MANUSCRIPT.id, toStatus: "DESK_REJECTED", note: "Out of scope." }),
+    );
+    expect(blocked.success).toBe(false);
+    expect(blocked.message).toMatch(/completed review reports/i);
+
+    mocks.taskCount.mockResolvedValue(0);
+    const allowed = await decideManuscriptAction(
+      EMPTY,
+      formWith({ manuscriptId: MANUSCRIPT.id, toStatus: "DESK_REJECTED", note: "Out of scope." }),
+    );
+    expect(allowed.success).toBe(true);
+  });
+
+  it("sends a status update rather than a decision notice when opening review", async () => {
+    mocks.manuscriptFindUnique.mockResolvedValue({
+      ...MANUSCRIPT,
+      status: "SUBMITTED",
+    });
+
+    const result = await decideManuscriptAction(
+      EMPTY,
+      formWith({ manuscriptId: MANUSCRIPT.id, toStatus: "UNDER_REVIEW" }),
+    );
+
+    expect(result.success).toBe(true);
+    expect(mocks.notifyUserById).toHaveBeenCalledWith(
+      expect.objectContaining({
+        recipientId: MANUSCRIPT.authorId,
+        type: "manuscript-status-update",
+      }),
+    );
   });
 });
 

@@ -1,6 +1,6 @@
 import Link from "next/link";
-import Image from "next/image";
 
+import { LightboxImage } from "@/components/ui/LightboxImage";
 import { ArticleList } from "@/components/publishing/ArticleList";
 import { RichContent } from "@/components/content/RichContent";
 import { VenueImprint, VenueMasthead } from "@/components/publishing/VenueMasthead";
@@ -14,8 +14,9 @@ export function JournalIssuePage({ venue, issue, articles, preview }: { venue: P
         <section className="sb-card">
           <p className="text-xs font-semibold uppercase tracking-[0.14em] text-blue-700 dark:text-blue-300">Journal issue</p>
           <h1 className="mt-2 text-2xl font-bold tracking-tight text-slate-950 dark:text-slate-50 sm:text-3xl">Volume {issue.volume}, Issue {issue.number}</h1>
-          {issue.coverImageUrl ? <Image src={issue.coverImageUrl} alt="" width={960} height={320} unoptimized className="mt-4 h-40 w-full rounded-xl object-cover sm:h-52" /> : null}
+          {issue.coverImageUrl ? <LightboxImage src={issue.coverImageUrl} alt={`Volume ${issue.volume}, Issue ${issue.number} cover`} width={960} height={320} label={`Open cover image for Volume ${issue.volume}, Issue ${issue.number}`} className="mt-4 h-40 w-full rounded-xl object-cover transition hover:opacity-95 sm:h-52" /> : null}
           {issue.title ? <p className="mt-2 text-base text-slate-600 dark:text-slate-300 sm:text-lg">{issue.title}</p> : null}
+          {issue.guestEditors ? <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">Guest editors: {issue.guestEditors}</p> : null}
           {issue.description ? <div className="mt-4"><RichContent content={issue.description} /></div> : null}
         </section>
         {issue.editorialHtml ? <section className="sb-card"><h2 className="text-xl font-semibold">Editorial</h2><div className="mt-4"><RichContent content={issue.editorialHtml} /></div></section> : null}

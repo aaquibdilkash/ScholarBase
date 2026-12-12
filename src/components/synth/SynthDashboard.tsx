@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -18,11 +18,13 @@ import {
   createReviewProjectAction,
   deleteReviewProjectAction,
 } from "@/app/actions/synth";
+import { useAuthModal } from "@/components/interactions/AuthModal";
 import { ConfirmationModal } from "@/components/ui/ConfirmationModal";
 import { FieldLabel } from "@/components/ui/FieldLabel";
 import { Select } from "@/components/ui/Select";
 import { TextField } from "@/components/ui/TextField";
 import { useToast } from "@/components/ui/Toast";
+import { useUser } from "@/hooks/useUser";
 import {
   EXTRACTION_PRESETS,
   MAX_SYNTH_PROJECT_TITLE,
@@ -56,6 +58,8 @@ export function SynthDashboard({
 }) {
   const router = useRouter();
   const { toast } = useToast();
+  const { user } = useUser();
+  const { openAuthModal } = useAuthModal();
   const [showCreate, setShowCreate] = useState(projects.length === 0);
   const [creating, setCreating] = useState(false);
   const [title, setTitle] = useState("");
@@ -74,8 +78,24 @@ export function SynthDashboard({
   );
   const [deleting, setDeleting] = useState(false);
 
+  useEffect(() => {
+    const onOpenCreate = () => {
+      setShowCreate(true);
+      setTimeout(() => {
+        document.getElementById("synth-project-title")?.focus();
+      }, 60);
+    };
+    window.addEventListener("scholarsynth:open-create", onOpenCreate);
+    return () =>
+      window.removeEventListener("scholarsynth:open-create", onOpenCreate);
+  }, []);
+
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!user) {
+      openAuthModal("/synth");
+      return;
+    }
     if (!title.trim()) {
       toast("Enter a project title.", "error");
       return;
@@ -130,7 +150,7 @@ export function SynthDashboard({
     <div className="space-y-6">
       {/* Hero Banner */}
       <section className="rounded-3xl border border-slate-200/80 bg-white/85 p-5 shadow-sm backdrop-blur-md sm:p-7 dark:border-slate-800 dark:bg-slate-900/80">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
           <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-sky-500/10 px-3 py-1 text-xs font-semibold text-sky-700 dark:text-sky-300">
@@ -145,26 +165,53 @@ export function SynthDashboard({
             <h1 className="text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl dark:text-white">
               PRISMA 2020 Systematic Literature Reviews
             </h1>
-            <p className="max-w-2xl text-sm text-slate-600 dark:text-slate-300">
-              Journal-quality-aware OpenAlex search, multi-database `.ris`/`.bib` deduplication, blind dual-screening, citation snowballing, local PDF parsing, and verbatim-quote grounded extraction matrices.
+            <p className="max-w-2xl text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+              Journal-quality-aware OpenAlex search, multi-database{" "}
+              <code className="rounded bg-slate-100 px-1 py-0.5 text-xs font-semibold dark:bg-slate-800">
+                .ris
+              </code>
+              {" / "}
+              <code className="rounded bg-slate-100 px-1 py-0.5 text-xs font-semibold dark:bg-slate-800">
+                .bib
+              </code>{" "}
+              deduplication, blind dual-screening, citation snowballing, local PDF parsing, and verbatim-quote grounded extraction matrices.
             </p>
           </div>
 
-          <div className="flex flex-wrap gap-2.5">
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:shrink-0">
             <Link
-              href="/literature-review"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-semibold text-slate-800 hover:bg-slate-50 sm:text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+              href="/journal-finder"
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-semibold text-slate-800 hover:bg-slate-50 sm:text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:hover:bg-slate-900"
             >
-              Free .RIS Tagger &amp; Query Tool
+              Journal Directory
             </Link>
             <button
               type="button"
               onClick={() => setShowCreate((prev) => !prev)}
-              className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-semibold text-white hover:bg-slate-800 sm:text-sm dark:bg-sky-600 dark:hover:bg-sky-500"
+              className={
+                showCreate
+                  ? "inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-semibold text-slate-800 hover:bg-slate-50 sm:text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:hover:bg-slate-900"
+                  : "inline-flex items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-semibold text-white hover:bg-slate-800 sm:text-sm dark:bg-sky-600 dark:hover:bg-sky-500"
+              }
             >
-              <FolderPlus className="h-4 w-4" />
-              New Review Project
+              {showCreate ? (
+                <>
+                  <Layers className="h-4 w-4" />
+                  View Review Projects
+                </>
+              ) : (
+                <>
+                  <FolderPlus className="h-4 w-4" />
+                  New Review Project
+                </>
+              )}
             </button>
+            <a
+              href="#free-tools"
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-semibold text-slate-800 hover:bg-slate-50 sm:col-span-2 sm:text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:hover:bg-slate-900"
+            >
+              Free .RIS Tagger &amp; Query Tool
+            </a>
           </div>
         </div>
       </section>
@@ -179,15 +226,13 @@ export function SynthDashboard({
             <h2 className="text-lg font-bold text-slate-950 dark:text-white">
               Create New Systematic Review
             </h2>
-            {projects.length > 0 && (
-              <button
-                type="button"
-                onClick={() => setShowCreate(false)}
-                className="text-xs font-semibold text-slate-500 hover:text-slate-800"
-              >
-                Close
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={() => setShowCreate(false)}
+              className="text-xs font-semibold text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
+            >
+              Close
+            </button>
           </div>
 
           <div className="grid gap-4 md:grid-cols-2">
@@ -267,25 +312,27 @@ export function SynthDashboard({
           </div>
 
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex flex-wrap items-center gap-4">
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+            <div className="flex min-w-0 flex-wrap items-center gap-4">
+              <div className="flex min-w-0 max-sm:w-full items-center gap-2">
+                <span className="shrink-0 whitespace-nowrap text-xs font-semibold text-slate-600 dark:text-slate-300">
                   Query Framework:
                 </span>
-                {(["PICO", "SPIDER", "PCC", "CUSTOM"] as SynthFramework[]).map((fw) => (
-                  <button
-                    key={fw}
-                    type="button"
-                    onClick={() => setFramework(fw)}
-                    className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
-                      framework === fw
-                        ? "bg-slate-900 text-white dark:bg-sky-600"
-                        : "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300"
-                    }`}
-                  >
-                    {fw}
-                  </button>
-                ))}
+                <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                  {(["PICO", "SPIDER", "PCC", "CUSTOM"] as SynthFramework[]).map((fw) => (
+                    <button
+                      key={fw}
+                      type="button"
+                      onClick={() => setFramework(fw)}
+                      className={`shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ${
+                        framework === fw
+                          ? "bg-slate-900 text-white dark:bg-sky-600"
+                          : "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                      }`}
+                    >
+                      {fw}
+                    </button>
+                  ))}
+                </div>
               </div>
 
               <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-300">
@@ -299,14 +346,24 @@ export function SynthDashboard({
               </label>
             </div>
 
-            <button
-              type="submit"
-              disabled={creating}
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-60 dark:bg-sky-600 dark:hover:bg-sky-500"
-            >
-              {creating && <Loader2 className="h-4 w-4 animate-spin" />}
-              Create &amp; Open Workspace
-            </button>
+            {user ? (
+              <button
+                type="submit"
+                disabled={creating}
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-60 dark:bg-sky-600 dark:hover:bg-sky-500"
+              >
+                {creating && <Loader2 className="h-4 w-4 animate-spin" />}
+                Create &amp; Open Workspace
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => openAuthModal("/synth")}
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 dark:bg-sky-600 dark:hover:bg-sky-500"
+              >
+                Create &amp; Open Workspace
+              </button>
+            )}
           </div>
         </form>
       )}
@@ -393,6 +450,14 @@ export function SynthDashboard({
           <p className="mt-2 text-sm font-semibold text-slate-700 dark:text-slate-300">
             No review projects yet.
           </p>
+          <button
+            type="button"
+            onClick={() => setShowCreate(true)}
+            className="mt-4 inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-sky-600 dark:hover:bg-sky-500"
+          >
+            <FolderPlus className="h-4 w-4" />
+            Create Your First Review Project
+          </button>
         </div>
       )}
 

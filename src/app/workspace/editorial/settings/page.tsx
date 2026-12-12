@@ -33,6 +33,7 @@ export default async function EditorialSettingsPage({
       subjectArea: true,
       medium: true,
       startYear: true,
+      emailSignature: true,
       reviewModel: true,
       aimsAndScope: true,
       authorGuidelines: true,
@@ -44,7 +45,7 @@ export default async function EditorialSettingsPage({
         select: { name: true, roleTitle: true, affiliation: true, country: true, orcid: true },
       },
       editions: { orderBy: [{ year: "desc" }, { slug: "desc" }], select: { id: true, slug: true, label: true, year: true, term: true, status: true, volume: true, isbn: true, isPublished: true, coverImageUrl: true, startsAt: true, endsAt: true, location: true, timezone: true, websiteUrl: true, proceedingsDoi: true, cfpOpenAt: true, submissionDeadline: true, notificationAt: true, cameraReadyAt: true, maxSubmissionsPerAuthor: true, programItems: { orderBy: [{ startsAt: "asc" }, { sortOrder: "asc" }], select: { id: true, title: true, type: true, startsAt: true, room: true, speakers: true } } } },
-      journalIssues: { orderBy: [{ volume: "desc" }, { number: "desc" }], select: { id: true, volume: true, number: true, title: true, description: true, publicationDate: true, coverImageUrl: true, doi: true, status: true, isPublished: true } },
+      journalIssues: { orderBy: [{ volume: "desc" }, { number: "desc" }], select: { id: true, volume: true, number: true, title: true, description: true, publicationDate: true, guestEditors: true, cfpOpenAt: true, submissionDeadline: true, coverImageUrl: true, doi: true, status: true, isPublished: true } },
     },
   });
 
@@ -63,6 +64,7 @@ export default async function EditorialSettingsPage({
     subjectArea: venue.subjectArea ?? "",
     medium: venue.medium ?? "Online",
     startYear: venue.startYear,
+    emailSignature: venue.emailSignature ?? "",
     publishedArticleCount: venue._count.manuscripts,
     reviewModel: venue.reviewModel,
     aimsAndScope: venue.aimsAndScope ?? "",

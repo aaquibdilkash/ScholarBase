@@ -5,6 +5,8 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { ProfileAvatar } from "@/components/ui/ProfileAvatar";
 import ProfileTabs from "@/components/profile/ProfileTabs";
+import { ReviewerCertificateButton } from "@/components/publishing/ReviewerCertificateButton";
+import prisma from "@/lib/db";
 import { MessageButton } from "@/components/interactions/MessageButton";
 import { ReportMenu } from "@/components/cards/ReportMenu";
 import { BadgeCheck, Star } from "lucide-react";
@@ -66,9 +68,25 @@ export default async function ScholarProfile({
 
   const { isFollowing, isOwnProfile } = profile;
 
-  const related = profile.isDeleted
-    ? []
-    : await getRelatedContent("SCHOLAR", profile.id);
+  const [related, completedReviews] = await Promise.all([
+    profile.isDeleted
+      ? Promise.resolve([])
+      : getRelatedContent("SCHOLAR", profile.id),
+    profile.isDeleted
+      ? Promise.resolve([] as Array<{ manuscript: { venueId: string } }>)
+      : prisma.reviewTask.findMany({
+          where: {
+            reviewerId: profile.id,
+            isCompleted: true,
+            conflictDeclaredAt: null,
+          },
+          select: { manuscript: { select: { venueId: true } } },
+        }),
+  ]);
+  const verifiedReviewCount = completedReviews.length;
+  const verifiedVenueCount = new Set(
+    completedReviews.map((review) => review.manuscript.venueId),
+  ).size;
 
   return (
     <main className="mx-auto max-w-5xl px-0 py-3 sm:px-4 sm:py-6">
@@ -141,11 +159,20 @@ export default async function ScholarProfile({
           </div>
         </div>
 
-        <div className="flex items-center justify-center gap-x-3 text-sm text-slate-500 dark:text-slate-400 lg:justify-start">
+        <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2 text-sm text-slate-500 dark:text-slate-400 lg:justify-start">
           <span className="inline-flex items-center gap-1">
             <Star className="h-3.5 w-3.5 text-amber-500" />
             {profile.reputation} reputation
           </span>
+          {verifiedReviewCount > 0 ? (
+            <ReviewerCertificateButton
+              scholarName={profile.name || "Scholar"}
+              handle={profile.handle}
+              orcidUrl={profile.orcidUrl}
+              reviewCount={verifiedReviewCount}
+              venueCount={verifiedVenueCount}
+            />
+          ) : null}
           <span suppressHydrationWarning>
             Joined {formatTimeAgo(profile.createdAt)}
           </span>

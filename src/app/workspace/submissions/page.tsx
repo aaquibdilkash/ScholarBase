@@ -12,6 +12,7 @@ import {
 import { getCurrentUser } from "@/lib/auth";
 import prisma from "@/lib/db";
 import { formatDate } from "@/utils/date";
+import { LocalDate } from "@/components/ui/LocalDate";
 import { listAuthorInvitations } from "@/lib/publishing/invitations";
 import { ManuscriptStatusBadge } from "@/components/workspace/ManuscriptStatusBadge";
 import {
@@ -203,7 +204,8 @@ export default async function SubmissionsPage({
                     <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
                       {manuscript.venue.name}
                       {` · ${VENUE_TYPE_LABELS[manuscript.venue.type]}`}
-                      {` · submitted ${formatDate(manuscript.createdAt)}`}
+                      {" · submitted "}
+                      <LocalDate date={manuscript.createdAt} />
                     </p>
                   </div>
                   <div className="flex items-center gap-2">

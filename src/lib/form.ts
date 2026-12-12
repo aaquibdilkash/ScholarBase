@@ -3,7 +3,7 @@ import { stripHtmlTags } from "@/lib/html";
 export function readFormValue(formData: FormData, key: string): string {
     const value = formData.get(key)
 
-    return typeof value === 'string' ? value.trim() : ''
+    return typeof value === 'string' ? value.replace(/\r\n?/g, '\n').trim() : ''
 }
 
 export function readOptionalFormValue(formData: FormData, key: string): string | null {

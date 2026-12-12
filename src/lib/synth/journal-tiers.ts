@@ -1,6 +1,9 @@
-import type { AbdcTier, Prisma, Quartile, WosIndex } from "@prisma/client";
+import type { Prisma } from "@prisma/client";
 import prisma from "@/lib/db";
 import { normalizeIssn } from "@/lib/journal-identifiers";
+import { JOURNAL_FILTER_SPEC } from "@/lib/list-filters/journal";
+import { andWhereClauses, buildFilterWhere } from "@/lib/list-filters/where";
+import { matchesJournalFilterSpec } from "./filters";
 import type { JournalTierBadge, SynthSearchFilters } from "./types";
 
 const MEMORY_CACHE_TTL_MS = 60 * 60 * 1000; // 1 hour
@@ -47,7 +50,6 @@ function formatHyphenatedIssn(norm8: string): string {
 /**
  * Targeted batch lookup against Postgres indexes (`openAlexId`, `issn`,
  * `printIssn`, `electronicIssn`) plus an in-process bounded TTL cache.
- * Scales to 100k+ journals without ever loading the full catalog into Redis or RAM.
  */
 export async function matchJournalTiersForBatch(params: {
   openAlexSourceIds?: Array<string | null | undefined>;
@@ -119,10 +121,14 @@ export async function matchJournalTiersForBatch(params: {
       electronicIssn: true,
       abdcRanking: true,
       scopusQuartile: true,
+      scopusIndexStatus: true,
+      sjrQuartile: true,
       wosIndex: true,
       wosQuartile: true,
       jcrImpactFactor: true,
       jcrQuartile: true,
+      openAccess: true,
+      openAlexDoajListed: true,
     },
   });
 
@@ -133,10 +139,14 @@ export async function matchJournalTiersForBatch(params: {
       journalTitle: row.title,
       abdcRanking: row.abdcRanking,
       scopusQuartile: row.scopusQuartile,
+      scopusIndexStatus: row.scopusIndexStatus,
+      sjrQuartile: row.sjrQuartile,
       wosIndex: row.wosIndex,
       wosQuartile: row.wosQuartile,
       jcrImpactFactor: row.jcrImpactFactor,
       jcrQuartile: row.jcrQuartile,
+      openAccess: row.openAccess,
+      openAlexDoajListed: row.openAlexDoajListed,
       openAlexSourceId: sourceId,
     };
 
@@ -155,7 +165,6 @@ export async function matchJournalTiersForBatch(params: {
     }
   }
 
-  // Negative-cache misses so repeated unranked ISSNs avoid repeated DB trips
   for (const oaId of missingOaIds) setCached(`oa:${oaId}`, null);
   for (const issn of missingIssnNorms) setCached(`issn:${issn}`, null);
 
@@ -179,65 +188,41 @@ export function resolveJournalTierBadge(
   return null;
 }
 
+/**
+ * Evaluates a `JournalTierBadge` against the exact `JOURNAL_FILTER_SPEC`
+ * shared with `/journal-finder`. Any field/option added to `JOURNAL_FILTER_SPEC`
+ * works here automatically with zero duplicated conditionals.
+ */
 export function matchesJournalTierFilters(
   badge: JournalTierBadge | null,
-  filters: Pick<SynthSearchFilters, "abdcTiers" | "scopusQuartiles" | "wosIndexes" | "journalIds">,
+  filters: Pick<SynthSearchFilters, "journalFilters" | "journalIds">,
 ): boolean {
-  const hasAbdc = Boolean(filters.abdcTiers?.length);
-  const hasScopus = Boolean(filters.scopusQuartiles?.length);
-  const hasWos = Boolean(filters.wosIndexes?.length);
-  const hasJournalIds = Boolean(filters.journalIds?.length);
-
-  if (!hasAbdc && !hasScopus && !hasWos && !hasJournalIds) return true;
-  if (!badge) return false;
-
-  if (hasJournalIds && !filters.journalIds!.includes(badge.journalId)) {
-    return false;
+  if (filters.journalIds?.length) {
+    if (!badge || !filters.journalIds.includes(badge.journalId)) {
+      return false;
+    }
   }
-  if (hasAbdc && !filters.abdcTiers!.includes(badge.abdcRanking)) {
-    return false;
-  }
-  if (hasScopus && !filters.scopusQuartiles!.includes(badge.scopusQuartile)) {
-    return false;
-  }
-  if (hasWos && !filters.wosIndexes!.includes(badge.wosIndex)) {
-    return false;
-  }
-  return true;
+  return filters.journalFilters
+    ? matchesJournalFilterSpec(badge, filters.journalFilters)
+    : true;
 }
 
-/**
- * When the user's journal-quality filters match <= 50 journals with OpenAlex
- * source IDs, push `primary_location.source.id` directly into OpenAlex.
- * Otherwise, post-filter via targeted `matchJournalTiersForBatch`.
- */
 export async function getNarrowOpenAlexSourceIds(
-  filters: Pick<SynthSearchFilters, "abdcTiers" | "scopusQuartiles" | "wosIndexes" | "journalIds">,
+  filters: Pick<SynthSearchFilters, "journalFilters" | "journalIds">,
 ): Promise<string[] | null> {
+  const specWhere = filters.journalFilters
+    ? buildFilterWhere(JOURNAL_FILTER_SPEC, filters.journalFilters)
+    : {};
   const hasFilters =
-    Boolean(filters.abdcTiers?.length) ||
-    Boolean(filters.scopusQuartiles?.length) ||
-    Boolean(filters.wosIndexes?.length) ||
-    Boolean(filters.journalIds?.length);
+    Object.keys(specWhere).length > 0 || Boolean(filters.journalIds?.length);
 
   if (!hasFilters) return null;
 
-  const where: Prisma.JournalWhereInput = {
-    isDeleted: false,
-    openAlexId: { not: null },
-  };
-  if (filters.journalIds?.length) {
-    where.id = { in: filters.journalIds };
-  }
-  if (filters.abdcTiers?.length) {
-    where.abdcRanking = { in: filters.abdcTiers as AbdcTier[] };
-  }
-  if (filters.scopusQuartiles?.length) {
-    where.scopusQuartile = { in: filters.scopusQuartiles as Quartile[] };
-  }
-  if (filters.wosIndexes?.length) {
-    where.wosIndex = { in: filters.wosIndexes as WosIndex[] };
-  }
+  const where = andWhereClauses(
+    { isDeleted: false, openAlexId: { not: null } },
+    filters.journalIds?.length ? { id: { in: filters.journalIds } } : {},
+    specWhere,
+  ) as Prisma.JournalWhereInput;
 
   const matched = await prisma.journal.findMany({
     where,

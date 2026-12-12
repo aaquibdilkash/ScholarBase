@@ -1,5 +1,7 @@
 import { createHash } from "node:crypto";
 import { Redis } from "@upstash/redis";
+import { JOURNAL_FILTER_SPEC } from "@/lib/list-filters/journal";
+import { countActiveFilters, parseFilterValues } from "@/lib/list-filters/parse";
 import {
   getNarrowOpenAlexSourceIds,
   matchJournalTiersForBatch,
@@ -172,11 +174,11 @@ export async function searchOpenAlexPapers(
   const page = Math.max(1, filters.page ?? 1);
   const perPage = Math.min(100, Math.max(10, filters.perPage ?? 25));
 
+  const activeSpecFilters = filters.journalFilters
+    ? countActiveFilters(parseFilterValues(JOURNAL_FILTER_SPEC, filters.journalFilters))
+    : 0;
   const hasJournalFilters =
-    Boolean(filters.abdcTiers?.length) ||
-    Boolean(filters.scopusQuartiles?.length) ||
-    Boolean(filters.wosIndexes?.length) ||
-    Boolean(filters.journalIds?.length);
+    activeSpecFilters > 0 || Boolean(filters.journalIds?.length);
 
   const narrowSourceIds = hasJournalFilters
     ? await getNarrowOpenAlexSourceIds(filters)

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { ArrowLeft, ExternalLink, FileText, Lock } from "lucide-react";
@@ -7,6 +8,7 @@ import { getCurrentUser } from "@/lib/auth";
 import prisma from "@/lib/db";
 import { buildNoindexMetadata } from "@/lib/seo";
 import { formatDate } from "@/utils/date";
+import { LocalDate } from "@/components/ui/LocalDate";
 import { formatFileSize } from "@/lib/format";
 import { buildAuthorList } from "@/lib/publishing/citations";
 import { canAuthorWithdraw } from "@/lib/publishing/transitions";
@@ -35,6 +37,7 @@ const AUTHOR_HIDDEN_EVENT_TYPES = new Set([
   "REVIEW_SUBMITTED",
   "REVIEW_RECUSAL_DECLARED",
   "EDITORIAL_RECUSAL_DECLARED",
+  "EDITORIAL_NOTE",
 ]);
 
 /**
@@ -71,6 +74,7 @@ export default async function SubmissionDetailPage({
       firstPage: true,
       lastPage: true,
       publishedAt: true,
+      proofApprovedAt: true,
       authorId: true,
       venue: {
         select: { slug: true, name: true, type: true, isPublished: true },
@@ -321,7 +325,13 @@ export default async function SubmissionDetailPage({
             />
           ) : null}
 
-          {manuscript.status === "ACCEPTED_PROCEDINGS" || manuscript.status === "ACCEPTED_JOURNAL" ? <CameraReadyUploadPanel manuscriptId={manuscript.id} /> : null}
+          {manuscript.status === "ACCEPTED_PROCEDINGS" || manuscript.status === "ACCEPTED_JOURNAL" ? (
+            <CameraReadyUploadPanel
+              manuscriptId={manuscript.id}
+              hasCameraReady={manuscript.files.some((file) => file.kind === "CAMERA_READY")}
+              proofApprovedAt={manuscript.proofApprovedAt}
+            />
+          ) : null}
 
           <section aria-labelledby="timeline-heading" className="sb-card">
             <h2
@@ -346,15 +356,15 @@ export default async function SubmissionDetailPage({
                         : MANUSCRIPT_EVENT_LABELS[event.type]}
                     </p>
                     <p className="text-xs text-slate-500 dark:text-slate-400">
-                      {formatDate(event.createdAt)}
+                      <LocalDate date={event.createdAt} />
                       {event.type === "STATUS_CHANGED"
                         ? " · Editorial office"
                         : event.actor?.name
                           ? ` · ${event.actor.name}`
-                          : " · System"}
+                          : " · Peer review"}
                     </p>
                     {event.note ? (
-                      <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
+                      <p className="mt-1 whitespace-pre-line text-sm text-slate-600 dark:text-slate-300">
                         {event.note}
                       </p>
                     ) : null}
@@ -386,7 +396,7 @@ export default async function SubmissionDetailPage({
               />
               <DetailRow
                 label="Submitted"
-                value={formatDate(manuscript.createdAt)}
+                value={<LocalDate date={manuscript.createdAt} />}
               />
               <DetailRow
                 label="Round"
@@ -481,7 +491,7 @@ function DetailRow({
   value,
 }: {
   label: string;
-  value: string | null | undefined;
+  value: ReactNode;
 }) {
   if (!value) return null;
 

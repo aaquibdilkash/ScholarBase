@@ -51,14 +51,11 @@ describe("quickBoardMoves", () => {
     ]);
   });
 
-  it("offers the reversible revision step only to seats that can set it", () => {
-    expect(quickBoardMoves(CHAIR, "UNDER_REVIEW", "JOURNAL")).toEqual([
-      "REVISION_REQUIRED",
-    ]);
+  it("reserves decision-letter moves like revision requests for the decision form", () => {
+    expect(quickBoardMoves(CHAIR, "UNDER_REVIEW", "JOURNAL")).toEqual([]);
     expect(quickBoardMoves(EIC, "REVISION_REQUIRED", "JOURNAL")).toEqual([
       "UNDER_REVIEW",
     ]);
-    // An associate editor may assign reviewers but cannot demand a revision.
     expect(quickBoardMoves(ASSOC, "UNDER_REVIEW", "JOURNAL")).toEqual([]);
   });
 
@@ -76,8 +73,8 @@ describe("quickBoardMoves", () => {
     expect(quickBoardMoves(ADMIN, "SUBMITTED", "JOURNAL")).toEqual([
       "UNDER_REVIEW",
     ]);
-    expect(quickBoardMoves(ADMIN, "UNDER_REVIEW", "CONFERENCE")).toEqual([
-      "REVISION_REQUIRED",
+    expect(quickBoardMoves(ADMIN, "REVISION_REQUIRED", "CONFERENCE")).toEqual([
+      "UNDER_REVIEW",
     ]);
   });
 

@@ -7,6 +7,7 @@ import { FileText, Loader2, Upload } from "lucide-react";
 import { submitRevisionAction } from "@/app/actions/manuscripts";
 import { CharacterCounter } from "@/components/ui/CharacterCounter";
 import { FieldLabel } from "@/components/ui/FieldLabel";
+import { useFormDraft } from "@/hooks/useFormDraft";
 import { uploadSignedManuscriptFile } from "@/lib/publishing/client-upload";
 import {
   isPdfUpload,
@@ -31,7 +32,11 @@ export function RevisionUploadPanel({
 }) {
   const router = useRouter();
   const [file, setFile] = useState<File | null>(null);
-  const [responseNote, setResponseNote] = useState("");
+  const [draft, updateDraftField, resetDraft] = useFormDraft<{ responseNote: string }>(
+    `draft_revision_note_${manuscriptId}_${round}`,
+    { responseNote: "" },
+  );
+  const { responseNote } = draft;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
@@ -96,7 +101,7 @@ export function RevisionUploadPanel({
       }
 
       setFile(null);
-      setResponseNote("");
+      resetDraft();
       setSuccessMessage(result.message);
       router.refresh();
     } catch {
@@ -176,7 +181,7 @@ export function RevisionUploadPanel({
           <textarea
             id="revision-response-note"
             value={responseNote}
-            onChange={(event) => setResponseNote(event.target.value)}
+            onChange={(event) => updateDraftField("responseNote", event.target.value)}
             maxLength={MAX_DECISION_NOTE}
             rows={4}
             disabled={busy}

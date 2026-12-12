@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { JOURNAL_FILTER_SPEC } from "@/lib/list-filters/journal";
+import { countActiveFilters, parseFilterParams } from "@/lib/list-filters/parse";
 import {
   checkRateLimit,
   getRequestIpKey,
@@ -13,31 +15,13 @@ export const runtime = "nodejs";
 
 const searchQuerySchema = z.object({
   q: z.string().trim().max(400).default(""),
-  abdc: z.string().optional(),
-  scopus: z.string().optional(),
-  wos: z.string().optional(),
   yearFrom: z.coerce.number().int().min(1900).max(2100).optional(),
   yearTo: z.coerce.number().int().min(1900).max(2100).optional(),
-  oa: z.enum(["true", "false"]).optional(),
+  oaPdf: z.enum(["true", "false"]).optional(),
   journalId: z.string().trim().max(64).optional(),
   page: z.coerce.number().int().min(1).max(50).default(1),
   perPage: z.coerce.number().int().min(10).max(100).default(25),
 });
-
-const VALID_ABDC = new Set(["A_STAR", "A", "B", "C"]);
-const VALID_QUARTILE = new Set(["Q1", "Q2", "Q3", "Q4"]);
-const VALID_WOS = new Set(["SCIE", "SSCI", "AHCI", "ESCI"]);
-
-function splitCsvValid<T extends string>(
-  raw: string | undefined,
-  allowed: Set<string>,
-): T[] {
-  if (!raw) return [];
-  return raw
-    .split(",")
-    .map((s) => s.trim().toUpperCase())
-    .filter((s) => allowed.has(s)) as T[];
-}
 
 export async function GET(request: Request) {
   const supabase = await createClient();
@@ -64,12 +48,9 @@ export async function GET(request: Request) {
   const url = new URL(request.url);
   const parsed = searchQuerySchema.safeParse({
     q: url.searchParams.get("q") ?? "",
-    abdc: url.searchParams.get("abdc") ?? undefined,
-    scopus: url.searchParams.get("scopus") ?? undefined,
-    wos: url.searchParams.get("wos") ?? undefined,
     yearFrom: url.searchParams.get("yearFrom") || undefined,
     yearTo: url.searchParams.get("yearTo") || undefined,
-    oa: url.searchParams.get("oa") || undefined,
+    oaPdf: url.searchParams.get("oaPdf") || undefined,
     journalId: url.searchParams.get("journalId") || undefined,
     page: url.searchParams.get("page") || 1,
     perPage: url.searchParams.get("perPage") || 25,
@@ -82,10 +63,11 @@ export async function GET(request: Request) {
     );
   }
 
-  const { q, abdc, scopus, wos, yearFrom, yearTo, oa, journalId, page, perPage } =
-    parsed.data;
+  const journalFilters = parseFilterParams(JOURNAL_FILTER_SPEC, url.searchParams);
+  const activeFilterCount = countActiveFilters(journalFilters);
+  const { q, yearFrom, yearTo, oaPdf, journalId, page, perPage } = parsed.data;
 
-  if (!q && !journalId && !abdc && !scopus && !wos) {
+  if (!q && !journalId && activeFilterCount === 0) {
     return NextResponse.json(
       { error: "Enter search keywords or select a journal quality filter." },
       { status: 400 },
@@ -94,12 +76,10 @@ export async function GET(request: Request) {
 
   try {
     const data = await searchOpenAlexPapers(q, {
-      abdcTiers: splitCsvValid(abdc, VALID_ABDC),
-      scopusQuartiles: splitCsvValid(scopus, VALID_QUARTILE),
-      wosIndexes: splitCsvValid(wos, VALID_WOS),
+      journalFilters,
       yearFrom,
       yearTo,
-      openAccessOnly: oa === "true",
+      openAccessOnly: oaPdf === "true",
       journalIds: journalId ? [journalId] : undefined,
       page,
       perPage,

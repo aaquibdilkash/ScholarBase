@@ -282,17 +282,24 @@ export async function createJournalIssueAction(
   const title = readFormValue(formData, "title").trim();
   const description = sanitizeRichHtml(readFormValue(formData, "description"));
   const publicationDate = readOptionalIsoDate(formData, "publicationDate");
+  const guestEditors = readFormValue(formData, "guestEditors").trim();
+  const cfpOpenAt = readOptionalIsoDate(formData, "cfpOpenAt");
+  const submissionDeadline = readOptionalIsoDate(formData, "submissionDeadline");
   const coverImageUrl = readOptionalUrl(formData, "coverImageUrl");
   const doi = readFormValue(formData, "doi").trim() || null;
   if (!Number.isInteger(volume) || volume < 1 || !Number.isInteger(number) || number < 1) return fail("Volume and issue number must be positive whole numbers.");
   if (title.length > 160) return fail("Issue title must be 160 characters or fewer.");
+  if (guestEditors.length > 240) return fail("Guest editors must be 240 characters or fewer.");
+  if (cfpOpenAt && submissionDeadline && submissionDeadline < cfpOpenAt) {
+    return fail("Special issue deadline must be after the open date.");
+  }
   try { assertRichTextWithinLimit(description, 4000, "Issue description"); } catch (error) { return fail(error instanceof Error ? error.message : "Issue description is too long."); }
   if (readFormValue(formData, "coverImageUrl").trim() && !coverImageUrl) return fail("The cover image must be a valid HTTPS URL.");
   if (doi && !/^10\.\d{4,9}\/\S+$/i.test(doi)) return fail("Enter a valid issue DOI.");
   const promoted = await promoteContentImages({ coverKind: "journal-cover", imageUrl: coverImageUrl, html: description, userId: auth.user.id });
   if (!promoted.ok) return fail(promoted.error);
   try {
-    await prisma.journalIssue.create({ data: { venueId, volume, number, title: title || null, description: description || null, publicationDate, coverImageUrl: promoted.coverUrl, doi, status: "DRAFT" } });
+    await prisma.journalIssue.create({ data: { venueId, volume, number, title: title || null, description: description || null, publicationDate, ...(guestEditors ? { guestEditors } : {}), ...(cfpOpenAt ? { cfpOpenAt } : {}), ...(submissionDeadline ? { submissionDeadline } : {}), coverImageUrl: promoted.coverUrl, doi, status: "DRAFT" } });
   } catch (error) {
     if (typeof error === "object" && error !== null && "code" in error && (error as { code?: string }).code === "P2002") return fail("That journal issue already exists.");
     throw error;
@@ -324,14 +331,35 @@ export async function updateJournalIssueAction(
   const title = readFormValue(formData, "title").trim();
   const description = sanitizeRichHtml(readFormValue(formData, "description"));
   const publicationDate = readOptionalIsoDate(formData, "publicationDate");
+  const guestEditors = readFormValue(formData, "guestEditors").trim();
+  const cfpOpenAt = readOptionalIsoDate(formData, "cfpOpenAt");
+  const submissionDeadline = readOptionalIsoDate(formData, "submissionDeadline");
   const coverImageUrl = readOptionalUrl(formData, "coverImageUrl");
   const doi = readFormValue(formData, "doi").trim() || null;
+  if (guestEditors.length > 240) return fail("Guest editors must be 240 characters or fewer.");
+  if (cfpOpenAt && submissionDeadline && submissionDeadline < cfpOpenAt) {
+    return fail("Special issue deadline must be after the open date.");
+  }
   try { assertRichTextWithinLimit(description, 4000, "Issue description"); } catch (error) { return fail(error instanceof Error ? error.message : "Issue description is too long."); }
   if (readFormValue(formData, "coverImageUrl").trim() && !coverImageUrl) return fail("The cover image must be a valid HTTPS URL.");
   if (doi && !/^10\.\d{4,9}\/\S+$/i.test(doi)) return fail("Enter a valid issue DOI.");
   const promoted = await promoteContentImages({ coverKind: "journal-cover", imageUrl: coverImageUrl, html: description, userId: auth.user.id, storedImageUrl: issue.coverImageUrl });
   if (!promoted.ok) return fail(promoted.error);
-  await prisma.journalIssue.update({ where: { id: issue.id }, data: { status: status as (typeof allowed)[number], isPublished, title: title || null, description: description || null, publicationDate, coverImageUrl: promoted.coverUrl, doi } });
+  await prisma.journalIssue.update({
+    where: { id: issue.id },
+    data: {
+      status: status as (typeof allowed)[number],
+      isPublished,
+      title: title || null,
+      description: description || null,
+      publicationDate,
+      ...(formData.has("guestEditors") ? { guestEditors: guestEditors || null } : {}),
+      ...(formData.has("cfpOpenAt") ? { cfpOpenAt } : {}),
+      ...(formData.has("submissionDeadline") ? { submissionDeadline } : {}),
+      coverImageUrl: promoted.coverUrl,
+      doi,
+    },
+  });
   revalidatePath("/workspace/editorial/settings");
   revalidatePath(`/sbj/${issue.venue.slug}`);
   revalidatePath(`/sbj/${issue.venue.slug}/archive`);
@@ -801,6 +829,7 @@ export async function updateVenueSettingsAction(
   let country: string | null;
   let language: string | null;
   let subjectArea: string | null;
+  let emailSignature: string | null;
   try {
     editorName = readBounded(formData, "editorName", MAX_VENUE_EDITOR_NAME, "Editor name");
     editorAffiliation = readBounded(
@@ -825,6 +854,7 @@ export async function updateVenueSettingsAction(
     country = readBounded(formData, "country", MAX_VENUE_COUNTRY, "Country of publication");
     language = readBounded(formData, "language", MAX_VENUE_LANGUAGE, "Publication language");
     subjectArea = readBounded(formData, "subjectArea", MAX_VENUE_SUBJECT_AREA, "Subject area");
+    emailSignature = readBounded(formData, "emailSignature", 500, "Email signature");
   } catch (error) {
     return fail(error instanceof Error ? error.message : "Invalid venue profile.");
   }
@@ -950,6 +980,7 @@ export async function updateVenueSettingsAction(
           ...(formData.has("country") ? { country } : {}),
           ...(formData.has("language") ? { language } : {}),
           ...(formData.has("subjectArea") ? { subjectArea } : {}),
+          ...(formData.has("emailSignature") ? { emailSignature } : {}),
           ...(hasMediumField ? { medium: mediumRaw || null } : {}),
           ...(startYear !== undefined ? { startYear } : {}),
           ...(reviewModel ? { reviewModel } : {}),

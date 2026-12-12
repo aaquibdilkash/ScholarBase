@@ -177,11 +177,11 @@ export const SEO_PAGES = {
         path: "/shield",
         section: "Scholar Shield",
     },
-    literatureReview: {
+    synth: {
         title: "ScholarSynth — PRISMA 2020 Literature Review & Journal Tagger | ScholarBase",
         description:
             "Free PRISMA 2020 systematic literature review workspace with ABDC, Scopus Q1, and WoS filtering, RIS/BibTeX tier tagging, blind screening, and grounded extraction.",
-        path: "/literature-review",
+        path: "/synth",
         section: "ScholarSynth",
     },
     scholars: {

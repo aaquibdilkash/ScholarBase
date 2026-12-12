@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { MANUSCRIPT_BUCKET } from "@/lib/publishing/constants";
-import { getPublishedPdfPath } from "@/lib/publishing/public";
+import { getPublishedPdfPath, recordArticleDownload } from "@/lib/publishing/public";
 import { createServiceClient } from "@/utils/supabase/service";
 
 /**
@@ -54,6 +54,8 @@ export async function GET(
       headers: { "Cache-Control": "private, no-store" },
     });
   }
+
+  await recordArticleDownload(id);
 
   return NextResponse.redirect(signedUrl, {
     status: 302,

@@ -10,10 +10,12 @@ import {
 import { ActionResultMessage } from "@/components/workspace/ActionResultMessage";
 import { TextField } from "@/components/ui/TextField";
 import { SubmitBtn } from "@/components/ui/SubmitBtn";
+import { useFormDraft, useResetDraftOnSuccess } from "@/hooks/useFormDraft";
 import { MAX_DECISION_NOTE } from "@/lib/publishing/constants";
 import { MANUSCRIPT_STATUS_LABELS } from "@/lib/publishing/labels";
 
 const EMPTY: ReviewActionResult = { success: false, message: "" };
+type DecisionDraft = { note: string };
 
 /**
  * The editorial decision.
@@ -26,13 +28,20 @@ const EMPTY: ReviewActionResult = { success: false, message: "" };
 export function DecisionPanel({
   manuscriptId,
   options,
+  reviewSnippets = [],
 }: {
   manuscriptId: string;
   options: ManuscriptStatus[];
+  reviewSnippets?: string[];
 }) {
   const [state, formAction] = useActionState(decideManuscriptAction, EMPTY);
   const [pending, setPending] = useState<ManuscriptStatus | null>(null);
-  const [note, setNote] = useState("");
+  const [draft, updateDraftField, resetDraft] = useFormDraft<DecisionDraft>(
+    `draft_decision_letter_${manuscriptId}`,
+    { note: "" },
+  );
+  useResetDraftOnSuccess(state, resetDraft);
+  const { note } = draft;
 
   useEffect(() => {
     if (state.success) setPending(null);
@@ -59,10 +68,26 @@ export function DecisionPanel({
         tip="Shared with the author in their submission timeline. Required for a rejection, optional otherwise."
         maxLength={MAX_DECISION_NOTE}
         className="mt-1 min-h-24"
-        onValueChange={setNote}
+        onValueChange={(value) => updateDraftField("note", value)}
         placeholder="Summarise the decision and, for a revision, list the required changes."
         value={note}
       />
+
+      {reviewSnippets.length > 0 ? (
+        <div>
+          <button
+            type="button"
+            className="text-xs font-medium text-blue-700 underline-offset-2 hover:underline dark:text-blue-300"
+            onClick={() => {
+              const joined = reviewSnippets.join("\n\n---\n\n");
+              const next = note.trim() ? `${note.trim()}\n\n${joined}` : joined;
+              updateDraftField("note", next.slice(0, MAX_DECISION_NOTE));
+            }}
+          >
+            Insert anonymized reviewer feedback ({reviewSnippets.length})
+          </button>
+        </div>
+      ) : null}
 
       {pending ? (
         <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 dark:border-amber-500/30 dark:bg-amber-900/20">

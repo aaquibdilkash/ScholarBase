@@ -56,8 +56,7 @@ Before testing live against a local, staging, or production database:
 
 | Surface | URL | Who Can Access |
 | --- | --- | --- |
-| Public Landing + Free Tools | `/literature-review` | Anyone (no login) |
-| Workspace Dashboard | `/synth` | Logged-in users (shows login prompt if logged out) |
+| Public Landing + Free Tools + Dashboard | `/synth` (`/literature-review` redirects here) | Anyone (creates open AuthModal if logged out) |
 | Project Cockpit | `/synth/[projectId]` | Project Owner + Invited Collaborators |
 | Public Protocol Page | `/synth/protocol/[slug]` | Anyone (only when `isPublicProtocol = true`) |
 | Paper Methodology Page | `/synth/papers/[slug]` | Anyone (indexed only when `isIndexable = true`) |
@@ -143,18 +142,18 @@ Save as `sample-library-paper.txt` (Note: the local dropzone accepts `.pdf`, `.d
 
 ## 5. Step-by-Step End-to-End Test Scenarios
 
-### Suite 1: Public Landing & Zero-Login Free Toolkit (`/literature-review`)
+### Suite 1: Unified Landing & Zero-Login Free Toolkit (`/synth`)
 
-1. **Open `/literature-review` in an incognito/logged-out browser.**
-   - **Expect:** Hero section loads cleanly, **Launch ScholarSynth Workspace** and **Explore Journal Directory** buttons work, 6 feature cards render cleanly.
-   - **Check Sidebar:** Confirm **ScholarSynth** appears in the left sidebar (desktop) and mobile drawer, right below Scholar Shield.
+1. **Open `/synth` in an incognito/logged-out browser (also verify `/literature-review` redirects permanently to `/synth`).**
+   - **Expect:** Hero section, creation form, and **Instant PRISMA Prep Tools** (`#free-tools`) load cleanly.
+   - **Check Sidebar:** Confirm **ScholarSynth** points directly to `/synth` in the left sidebar (desktop) and mobile drawer, right below Scholar Shield.
 2. **Test `.RIS / .BIB Tier Tagger` (Default Tab in Free Toolkit):**
    - Click the upload dropzone and upload `sample-scopus.ris` + `sample-wos.bib` together.
    - **Expect:**
      - Toast reports **5 records parsed, 4 unique, 1 duplicate removed** (it detects that the second `sample-scopus.ris` entry has the same DOI despite `https://doi.org/` and uppercase letters).
      - Stat tiles show: `Unique Records = 4`, `Duplicates Removed = 1`.
-     - Records whose ISSN (`0929-1199`, `0148-2963`, `1544-6123`) matches your seeded `Journal` table display colored **ABDC / Scopus / WoS / JCR IF** badges.
-     - Click filter pills (`ABDC A* / A`, `Scopus Q1`, `WoS Indexed`, `All`) → list updates immediately.
+     - Records whose ISSN (`0929-1199`, `0148-2963`, `1544-6123`) matches your seeded `Journal` table display colored **ABDC / SJR / JCR / Scopus / WoS / Open Access** badges.
+     - Use the Journal Finder multi-select checkbox filter chips (**Scopus** `Indexed`/`Formerly indexed`, **Web of Science** `Indexed`, **JCR** `Q1–Q4`, **SJR** `Q1–Q4`, **ABDC** `A*–C`, **Open access** `Open access`/`Diamond`/`Closed`) → list updates immediately and **Clear** resets filters.
      - Click **Export .xlsx**, **.RIS**, and **.BIB** → verify all 3 files download cleanly and open without errors (open `.xlsx` in Excel/LibreOffice/Google Sheets to check columns).
 3. **Test `Boolean Query Translator` Tab:**
    - Switch to **Boolean Query Translator**.
@@ -162,13 +161,13 @@ Save as `sample-library-paper.txt` (Note: the local dropzone accepts `.pdf`, `.d
    - Type `"carbon pricing"` into one block and press `Enter` → pill appears; click trash icon on a pill → removes it.
    - Verify the 5 syntax boxes (**OpenAlex**, **Scopus**, **Web of Science**, **PubMed**, **IEEE Xplore**) update live with database-specific operators (`TITLE-ABS-KEY(...)`, `TS=(...)`, `[Title/Abstract]`, `"All Metadata":...`).
    - Click **Copy** on Scopus → verify clipboard holds the exact string.
-   - Select **ABDC A* & A** (or **Any**) and click **Preview OpenAlex Hits** → verify up to 10 real OpenAlex papers render with journal badges and citation counts.
+   - Toggle any combination of checkboxes in the Journal Finder quality bar (**Scopus**, **Web of Science**, **JCR**, **SJR**, **ABDC**, **Open access**) and click **Preview OpenAlex Hits** → verify up to 10 real OpenAlex papers render with matching journal badges and citation counts.
 
 ---
 
 ### Suite 2: Auth Gate & Project Dashboard (`/synth`)
 
-1. **Logged-Out Guard:** Visit `/synth` while logged out → **Expect:** clean sign-in card with **Sign In to Continue** (`/login?next=/synth`) and **Use Free .RIS Tagger & Query Tool** link.
+1. **Logged-Out Auth Guard Modal:** On `/synth` while logged out, fill in a title and click **Create & Open Workspace** → **Expect:** ScholarBase's `AuthModal` opens prompting sign-in (with callback to `/synth`).
 2. **Log in as Account A** and navigate to `/synth`.
    - **Expect:** Header displays `AI Quota Today: 0 / 15 Free (+ Unlimited BYOK)`.
 3. **Create Review Project Form Validation:**
@@ -194,7 +193,7 @@ Inside your project (`/synth/[projectId]`):
 1. **PICO Search & Quality Filtering:**
    - Add terms to Concept Blocks (e.g., Block 1: `ESG disclosure`, `green bonds`; Block 2: `firm value`, `cost of capital`) OR type `"green finance" AND "firm performance"` directly in the search input.
    - Set **Year:** `2020` – `2026`.
-   - Test **1) Unfiltered Search**, **2) Narrow Filter** (e.g., `ABDC A* Only`), **3) Broad Filter** (e.g., `Scopus Q1`), and **4) `OA PDFs Only` checkbox**.
+   - Test **1) Unfiltered Search**, **2) Narrow Filter** using multi-select checkboxes (e.g., **ABDC** `A*` + **SJR** `Q1`), **3) Broad/Indexing Filter** (e.g., **Scopus** `Indexed` + **Web of Science** `Indexed` + **Open access** `Diamond`), and **4) `OA PDFs Only` checkbox**.
    - Click **Search OpenAlex** → verify results appear with `OpenAlex total hits`, checkboxes, `Legal OA PDF` tags, and ABDC/Scopus/WoS badges.
    - Uncheck 2 papers, leave 8 checked, click **Add 8 to Screening Queue**.
    - **Expect:** Toast confirms imported count (`8`), workspace auto-switches to **2. Screening**, and **PRISMA-S Search Audit Log** (back on Tab 1) now lists the exact query string, date, hits, and imported count.
@@ -322,7 +321,7 @@ Switch to **4. PRISMA & Exports**:
    - Visit `/synth/papers/<slug>`:
      - **Expect:** ABDC/Scopus/WoS badges, clickable link back to `/journal-finder/[id]`, **Structured Methodology & Evidence Breakdown** cards with verbatim quotes, and **Extract & Add to ScholarSynth Matrix** CTA.
      - View Page Source (`Ctrl+U`): confirm `<meta name="robots" content="index, follow" />` when `isIndexable = true` (and `noindex, nofollow` if tested on an abstract-only/non-indexable `slug`).
-   - Visit `/sitemap.xml` → verify `/literature-review` and indexable `/synth/papers/...` URLs appear.
+   - Visit `/sitemap.xml` → verify `/synth` and indexable `/synth/papers/...` URLs appear.
 3. **Journal Finder Cross-Link:**
    - Open any journal at `/journal-finder/[id]` → confirm **"Screen papers from this journal in ScholarSynth →"** link appears under the journal title and navigates to `/synth`.
 
@@ -331,7 +330,7 @@ Switch to **4. PRISMA & Exports**:
 ### Suite 8: Mobile Responsiveness, Security & Edge Cases
 
 1. **Mobile Viewport Testing (`360px × 800px` and `340px` min width):**
-   - Check `/literature-review`, `/synth`, `/synth/[projectId]`, `/synth/protocol/[slug]`, `/synth/papers/[slug]`:
+   - Check `/synth`, `/synth/[projectId]`, `/synth/protocol/[slug]`, `/synth/papers/[slug]`:
      - Zero horizontal page scrollbar (`scrollWidth <= innerWidth`).
      - Tabs in workspace header scroll cleanly horizontally.
      - In **2. Screening**, confirm the **sticky bottom 4-button triage bar** (`Exclude`, `Maybe`, `Include`, `Snowball`) stays pinned at the bottom without hiding card text (`pb-24`).
@@ -395,7 +394,7 @@ curl -i -H "Authorization: Bearer YOUR_CRON_SECRET" \
 
 ## 6. Final QA Sign-Off Checklist
 
-- [ ] `/literature-review` free `.ris`/`.bib` tagger + Boolean translator work while logged out.
+- [ ] `/synth` free `.ris`/`.bib` tagger + Boolean translator work while logged out, and `Create & Open Workspace` triggers AuthModal when logged out.
 - [ ] `/synth` creates projects, enforces field limits/counters, and deletes cleanly.
 - [ ] OpenAlex search filters (`ABDC`, `Scopus`, `WoS`, `Years`, `OA Only`) and `.ris`/`.bib` DOI backfill import cleanly and log PRISMA-S audit records.
 - [ ] Screening supports `I/E/M/Z/J/K/S`, keyword highlighting, `AI Priority` active-learning re-ranking, Snowballing, and Blind Dual-Screening + Cohen's $\kappa$.

@@ -24,15 +24,19 @@ import { REVIEW_MODEL_LABELS } from "@/lib/publishing/labels";
 import { formatDate } from "@/utils/date";
 import {
   getConferenceEditionsPage,
+  getOpenSpecialIssues,
   getPublishedArticles,
+  getVenueEditorialMetrics,
   getVenuePage,
   groupIntoIssues,
   issueStats,
   type IssueGroup,
   type PublicConferenceEdition,
+  type PublicJournalIssue,
   type PublicVenue,
   type VenueType,
 } from "@/lib/publishing/public";
+import type { VenueEditorialMetrics } from "@/lib/publishing/review-metrics";
 
 /**
  * Public home page for a research journal (`/sbj/[slug]`) or conference (`/sbc/[slug]`).
@@ -109,10 +113,12 @@ function BoardList({ venue }: { venue: PublicVenue }) {
 function Facts({
   venue,
   issues,
+  metrics,
   compact = false,
 }: {
   venue: PublicVenue;
   issues: IssueGroup[];
+  metrics?: VenueEditorialMetrics;
   compact?: boolean;
 }) {
   const stats = issueStats(issues);
@@ -134,6 +140,15 @@ function Facts({
     ["Licence", licenceLabel(venue.licenseUrl)],
     ["Editor-in-chief", venue.editorName],
     ["Published items", String(stats.articleCount)],
+    ...(metrics?.medianDecisionDays
+      ? [["Median decision", `${metrics.medianDecisionDays} days`] as [string, string]]
+      : []),
+    ...(metrics?.medianPublishDays
+      ? [["Median to publish", `${metrics.medianPublishDays} days`] as [string, string]]
+      : []),
+    ...(metrics?.acceptanceRatePercent !== null && metrics?.acceptanceRatePercent !== undefined
+      ? [["Acceptance rate", `${metrics.acceptanceRatePercent}%`] as [string, string]]
+      : []),
   ];
 
   const rows = facts.filter(([, value]) => Boolean(value));
@@ -207,15 +222,55 @@ function IssueBlock({
 function JournalBody({
   venue,
   issues,
+  openSpecialIssues,
 }: {
   venue: PublicVenue;
   issues: IssueGroup[];
+  openSpecialIssues: PublicJournalIssue[];
 }) {
   const currentIssue = issues.find((group) => group.volume !== null) ?? null;
   const onlineFirst = issues.find((group) => group.volume === null) ?? null;
 
   return (
     <div className="space-y-6">
+      {openSpecialIssues.length > 0 ? (
+        <section className="sb-card border-blue-200 dark:border-blue-500/30">
+          <span className="text-xs font-semibold uppercase tracking-[0.14em] text-blue-700 dark:text-blue-300">
+            Open calls &amp; special issues
+          </span>
+          <ul className="mt-3 space-y-3">
+            {openSpecialIssues.map((special) => (
+              <li
+                key={special.id}
+                className="rounded-xl border border-[var(--card-border)] p-3.5"
+              >
+                <Link
+                  href={`/sbj/${venue.slug}/issues/${special.volume}/${special.number}`}
+                  className="text-base font-semibold text-slate-950 underline-offset-2 hover:text-blue-700 hover:underline dark:text-slate-50 dark:hover:text-blue-300"
+                >
+                  Volume {special.volume}, Issue {special.number}
+                  {special.title ? ` — ${special.title}` : ""}
+                </Link>
+                {special.guestEditors ? (
+                  <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
+                    Guest editors: {special.guestEditors}
+                  </p>
+                ) : null}
+                {special.cfpOpenAt || special.submissionDeadline ? (
+                  <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                    {special.cfpOpenAt ? `Opens ${formatDate(special.cfpOpenAt)}` : ""}
+                    {special.cfpOpenAt && special.submissionDeadline ? " · " : ""}
+                    {special.submissionDeadline
+                      ? `Deadline ${formatDate(special.submissionDeadline)}`
+                      : ""}
+                  </p>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
       {onlineFirst ? (
         <IssueBlock venue={venue} group={onlineFirst} title="Online first" />
       ) : null}
@@ -444,11 +499,15 @@ export async function PublicVenuePage({
   if (!result) notFound();
 
   const { venue, preview } = result;
-  const [articles, editionsPage] = await Promise.all([
+  const [articles, editionsPage, metrics, openSpecialIssues] = await Promise.all([
     getPublishedArticles(venue.id),
     venue.type === "CONFERENCE"
       ? getConferenceEditionsPage(venue.id, preview)
       : Promise.resolve({ items: [] as PublicConferenceEdition[], nextCursor: null }),
+    getVenueEditorialMetrics(venue.id),
+    venue.type === "JOURNAL"
+      ? getOpenSpecialIssues(venue.id, preview)
+      : Promise.resolve([] as PublicJournalIssue[]),
   ]);
   const issues = groupIntoIssues(articles);
   const isJournal = venue.type === "JOURNAL";
@@ -527,7 +586,7 @@ export async function PublicVenuePage({
           </Link>
         </div>
         <div className="mt-3">
-          <Facts venue={venue} issues={issues} compact />
+          <Facts venue={venue} issues={issues} metrics={metrics} compact />
         </div>
       </section>
 
@@ -542,7 +601,11 @@ export async function PublicVenuePage({
           ) : null}
 
           {isJournal ? (
-            <JournalBody venue={venue} issues={issues} />
+            <JournalBody
+              venue={venue}
+              issues={issues}
+              openSpecialIssues={openSpecialIssues}
+            />
           ) : (
             <ConferenceBody
               venue={venue}
@@ -566,7 +629,7 @@ export async function PublicVenuePage({
               {isJournal ? "Journal information" : "Conference information"}
             </h2>
             <div className="mt-4">
-              <Facts venue={venue} issues={issues} />
+              <Facts venue={venue} issues={issues} metrics={metrics} />
             </div>
             <div className="mt-4 space-y-2 border-t border-[var(--card-border)] pt-4 text-sm">
               <Link

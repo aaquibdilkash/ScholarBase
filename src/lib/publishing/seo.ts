@@ -55,12 +55,23 @@ export function venueMetadata(
 
   if (!result.indexable) return buildNoindexMetadata(title);
 
-  return buildMetadata({
+  const baseMeta = buildMetadata({
     title,
     description,
     path: options.path,
     section: options.section,
   });
+
+  const basePath = result.venue.type === "JOURNAL" ? "/sbj" : "/sbc";
+  return {
+    ...baseMeta,
+    alternates: {
+      ...baseMeta.alternates,
+      types: {
+        "application/rss+xml": `${SITE_URL}${basePath}/${result.venue.slug}/feed.xml`,
+      },
+    },
+  };
 }
 
 export function articleMetadata({

@@ -30,6 +30,9 @@ export type PublishCandidate = {
   editionId: string | null;
   editionLabel: string | null;
   editionVolume: number | null;
+  hasCameraReady: boolean;
+  hasProductionSource: boolean;
+  proofApproved: boolean;
   availableIssues: readonly { id: string; volume: number; number: number; title: string | null }[];
 };
 
@@ -66,9 +69,24 @@ function PublishForm({ candidate }: { candidate: PublishCandidate }) {
   const [state, formAction] = useActionState(publishManuscriptAction, EMPTY_RESULT);
   const [firstPage, setFirstPage] = useState("");
   const [lastPage, setLastPage] = useState("");
+  const productionReady = candidate.hasCameraReady && candidate.hasProductionSource;
 
   return (
     <form action={formAction} className="mt-3 space-y-3">
+      {!productionReady ? (
+        <div className="rounded-xl border border-amber-300/70 bg-amber-50/70 p-3 text-xs text-amber-900 dark:border-amber-500/30 dark:bg-amber-950/30 dark:text-amber-200">
+          <p className="font-semibold">
+            Waiting for author production package
+          </p>
+          <p className="mt-1">
+            Before publication, the author must upload both the{" "}
+            {candidate.hasCameraReady ? "✓ final non-anonymous PDF" : "final non-anonymous PDF (missing)"}{" "}
+            and{" "}
+            {candidate.hasProductionSource ? "✓ DOCX production source" : "DOCX production source (missing)"}{" "}
+            from their submission page.
+          </p>
+        </div>
+      ) : null}
       <input type="hidden" name="manuscriptId" value={candidate.id} />
       {candidate.editionId ? <input type="hidden" name="editionId" value={candidate.editionId} /> : null}
 
@@ -161,11 +179,17 @@ function PublishForm({ candidate }: { candidate: PublishCandidate }) {
       {candidate.venueType === "CONFERENCE" && candidate.editionId ? <p className="text-xs text-slate-500 dark:text-slate-400">The edition owns the ISBN; this paper receives it automatically when published.</p> : null}
 
       <div className="flex flex-wrap items-center gap-3">
-        <SubmitBtn className="sb-button-primary" loadingText="Publishing…">
+        <SubmitBtn
+          className="sb-button-primary"
+          disabled={!productionReady}
+          loadingText="Publishing…"
+        >
           Publish
         </SubmitBtn>
         <span className="text-xs text-slate-500 dark:text-slate-400">
-          Publishes immediately and appears in the public archive.
+          {productionReady
+            ? "Publishes immediately and appears in the public archive."
+            : "Publish enables once the author uploads the final PDF and DOCX source."}
         </span>
       </div>
 
@@ -202,17 +226,28 @@ export function PublishManuscriptPanel({
         {candidates.map((candidate) => (
           <li key={candidate.id} className="py-3 first:pt-0 last:pb-0">
             <details>
-              <summary className="cursor-pointer list-none">
-                <span className="text-sm font-medium text-slate-900 dark:text-slate-100">
-                  {candidate.title}
+              <summary className="flex cursor-pointer list-none flex-wrap items-start justify-between gap-2">
+                <span className="min-w-0">
+                  <span className="text-sm font-medium text-slate-900 dark:text-slate-100">
+                    {candidate.title}
+                  </span>
+                  <span className="mt-0.5 block text-xs text-slate-500 dark:text-slate-400">
+                    {candidate.authorName ?? "Author not listed"} ·{" "}
+                    {candidate.venueName} ·{" "}
+                    {candidate.status === "ACCEPTED_JOURNAL"
+                      ? "accepted"
+                      : "accepted for proceedings"}
+                  </span>
                 </span>
-                <span className="mt-0.5 block text-xs text-slate-500 dark:text-slate-400">
-                  {candidate.authorName ?? "Author not listed"} ·{" "}
-                  {candidate.venueName} ·{" "}
-                  {candidate.status === "ACCEPTED_JOURNAL"
-                    ? "accepted"
-                    : "accepted for proceedings"}
-                </span>
+                {candidate.hasCameraReady && candidate.hasProductionSource ? (
+                  <span className="shrink-0 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                    {candidate.proofApproved ? "Production & proof approved" : "Production files ready"}
+                  </span>
+                ) : (
+                  <span className="shrink-0 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800 dark:text-amber-300">
+                    Waiting on author PDF/DOCX
+                  </span>
+                )}
               </summary>
               <PublishForm candidate={candidate} />
             </details>

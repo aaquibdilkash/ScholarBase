@@ -10,6 +10,7 @@ import {
 import { getNotificationLink } from "@/lib/notification-links";
 import { formatPublishedContentTitle, canonicalizeActorPrefix, formatNotificationPreview } from "@/lib/notification-text";
 import { formatTimeAgo } from "@/utils/time-ago";
+import { Building2 } from "lucide-react";
 import { CacheBackedList } from "@/components/layout/CacheBackedList";
 import { UserAvatar } from "@/components/ui/UserAvatar";
 import Link from "next/link";
@@ -84,6 +85,8 @@ function typeLabel(type: string) {
       return "Revision";
     case "manuscript-decision":
       return "Decision";
+    case "manuscript-status-update":
+      return "Status update";
     case "manuscript-withdrawn":
       return "Withdrawn";
     case "editorial-role-granted":
@@ -113,12 +116,22 @@ function typeLabel(type: string) {
   }
 }
 
+const EDITORIAL_OFFICE_NOTICE_TYPES = new Set([
+  "manuscript-decision",
+  "manuscript-status-update",
+  "manuscript-review-assigned",
+  "manuscript-published",
+  "manuscript-doi",
+  "manuscript-transfer-invited",
+]);
+
 export function NotificationCard({
   notification,
 }: {
   notification: NotificationWithActor;
 }) {
   const link = getNotificationLink(notification);
+  const useEditorialBadge = EDITORIAL_OFFICE_NOTICE_TYPES.has(notification.type);
   const actorName = notification.actor.handle || notification.actor.name || "A researcher";
   const displayTitle = notification.type === "content-published"
     ? formatPublishedContentTitle(notification.title, actorName, notification.targetType)
@@ -141,7 +154,9 @@ export function NotificationCard({
   const content = (
     <div className="flex items-start gap-4">
       <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-slate-950 text-sm font-semibold text-white dark:bg-slate-800 dark:text-slate-200">
-        {notification.actor.avatarUrl ? (
+        {useEditorialBadge ? (
+          <Building2 className="h-5 w-5" aria-hidden="true" />
+        ) : notification.actor.avatarUrl ? (
           <UserAvatar
             src={notification.actor.avatarUrl}
             name={notification.actor.name}

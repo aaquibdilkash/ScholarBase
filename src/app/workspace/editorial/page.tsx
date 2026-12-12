@@ -5,6 +5,7 @@ import type { EditorialRoleTitle } from "@prisma/client";
 import { getCurrentUser } from "@/lib/auth";
 import prisma from "@/lib/db";
 import { formatDate } from "@/utils/date";
+import { LocalDate } from "@/components/ui/LocalDate";
 import { EDITORIAL_ROLE_LABELS } from "@/lib/publishing/labels";
 import {
   INVITATION_EVENT_TYPES,
@@ -40,9 +41,15 @@ const TRANSFER_ROLES: readonly EditorialRoleTitle[] = [
  * There is deliberately no chair-side "move" control: provenance and consent
  * are preserved by making the author the actor.
  */
-export default async function EditorialPage() {
+export default async function EditorialPage({
+  searchParams,
+}: {
+  searchParams?: Promise<{ tab?: string | string[] }>;
+} = {}) {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
+  const resolvedParams = searchParams ? await searchParams : {};
+  const requestedTab = typeof resolvedParams.tab === "string" ? resolvedParams.tab : undefined;
 
   const roles = await prisma.editorialRole.findMany({
     where: { userId: user.id },
@@ -66,6 +73,7 @@ export default async function EditorialPage() {
     select: {
       id: true,
       assignedAt: true,
+      dueAt: true,
       invitationStatus: true,
       manuscript: {
         select: {
@@ -145,9 +153,14 @@ export default async function EditorialPage() {
               title: true,
               status: true,
               venueId: true,
+              proofApprovedAt: true,
               author: { select: { name: true } },
               venue: { select: { name: true, type: true } },
               edition: { select: { id: true, slug: true, label: true, volume: true } },
+              files: {
+                where: { kind: { in: ["CAMERA_READY", "PRODUCTION_SOURCE"] } },
+                select: { kind: true },
+              },
             },
           })
         : Promise.resolve([]),
@@ -165,7 +178,9 @@ export default async function EditorialPage() {
               id: true,
               title: true,
               status: true,
+              round: true,
               createdAt: true,
+              updatedAt: true,
               author: { select: { name: true, email: true } },
               venue: { select: { name: true } },
             },
@@ -265,6 +280,11 @@ export default async function EditorialPage() {
     editionId: manuscript.edition?.id ?? null,
     editionLabel: manuscript.edition?.label ?? null,
     editionVolume: manuscript.edition?.volume ?? null,
+    hasCameraReady: manuscript.files.some((file) => file.kind === "CAMERA_READY"),
+    hasProductionSource: manuscript.files.some(
+      (file) => file.kind === "PRODUCTION_SOURCE",
+    ),
+    proofApproved: Boolean(manuscript.proofApprovedAt),
     availableIssues: issuesByVenue.get(manuscript.venueId) ?? [],
   }));
 
@@ -286,19 +306,56 @@ export default async function EditorialPage() {
     );
   }
 
+  type DeskTabKey = "reviews" | "desk" | "publish" | "published" | "transfers";
+  const availableTabs: { key: DeskTabKey; label: string; count?: number }[] = [];
+  if (reviewQueue.length > 0) {
+    availableTabs.push({ key: "reviews", label: "My reviews", count: reviewQueue.length });
+  }
+  if (roles.length > 0) {
+    availableTabs.push({ key: "desk", label: "At your desk", count: inbox.length });
+  }
+  if (publisherVenueIds.length > 0) {
+    availableTabs.push({
+      key: "publish",
+      label: "Awaiting publication",
+      count: publishCandidates.length,
+    });
+  }
+  if (publisherVenueIds.length > 0 && recentPublished.length > 0) {
+    availableTabs.push({
+      key: "published",
+      label: "Recently published",
+      count: recentPublished.length,
+    });
+  }
+  if (conferenceIds.length > 0) {
+    availableTabs.push({
+      key: "transfers",
+      label: "Conference transfers",
+      count: transferCandidates.length,
+    });
+  }
+
+  const defaultTab: DeskTabKey =
+    availableTabs.find((tab) => (tab.count ?? 0) > 0)?.key ??
+    availableTabs[0]?.key ??
+    "desk";
+  const activeTab: DeskTabKey = availableTabs.some((tab) => tab.key === requestedTab)
+    ? (requestedTab as DeskTabKey)
+    : defaultTab;
+
   return (
     <main className="space-y-6">
       <header>
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h1 className="sb-heading text-2xl">Editorial</h1>
+            <h1 className="sb-heading text-2xl">Editorial desk</h1>
             <p className="sb-subtitle mt-2 text-sm">
-              Review, decide, publish, and invite conference authors to submit an
-              extended version to a journal.
+              Review, triage, publish, and transfer manuscripts across your assigned venues.
             </p>
           </div>
           {roles.length > 0 ? (
-            <Link className="sb-button-soft" href="/workspace/editorial/board">
+            <Link className="sb-button-primary text-sm" href="/workspace/editorial/board">
               Open decision board
             </Link>
           ) : null}
@@ -322,7 +379,43 @@ export default async function EditorialPage() {
         ) : null}
       </header>
 
-      {reviewQueue.length > 0 ? (
+      {availableTabs.length > 1 ? (
+        <nav
+          aria-label="Editorial queues"
+          className="flex items-center gap-1.5 overflow-x-auto rounded-2xl border border-[var(--card-border)] bg-[var(--surface)] p-1.5 shadow-sm"
+        >
+          {availableTabs.map((tab) => {
+            const isActive = tab.key === activeTab;
+            return (
+              <Link
+                key={tab.key}
+                href={`/workspace/editorial?tab=${tab.key}`}
+                aria-current={isActive ? "page" : undefined}
+                className={`inline-flex shrink-0 items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-medium transition sm:text-sm ${
+                  isActive
+                    ? "bg-slate-900 text-white shadow-sm dark:bg-slate-100 dark:text-slate-950"
+                    : "text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-slate-50"
+                }`}
+              >
+                <span>{tab.label}</span>
+                {typeof tab.count === "number" ? (
+                  <span
+                    className={`rounded-full px-1.5 py-0.5 text-[11px] font-semibold ${
+                      isActive
+                        ? "bg-white/20 text-white dark:bg-slate-900/15 dark:text-slate-950"
+                        : "bg-slate-200/70 text-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                    }`}
+                  >
+                    {tab.count}
+                  </span>
+                ) : null}
+              </Link>
+            );
+          })}
+        </nav>
+      ) : null}
+
+      {activeTab === "reviews" && reviewQueue.length > 0 ? (
         <section aria-labelledby="review-queue-heading">
           <h2 id="review-queue-heading" className="sb-heading text-lg">
             Reviews requested
@@ -347,7 +440,14 @@ export default async function EditorialPage() {
                       {task.invitationStatus === "INVITED"
                         ? " · Invitation awaiting response"
                         : " · Accepted · awaiting report"}
-                      {` · invited ${formatDate(task.assignedAt)}`}
+                      {" · invited "}
+                      <LocalDate date={task.assignedAt} />
+                      {task.dueAt ? (
+                        <>
+                          {" · due "}
+                          <LocalDate date={task.dueAt} />
+                        </>
+                      ) : null}
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
@@ -365,7 +465,7 @@ export default async function EditorialPage() {
         </section>
       ) : null}
 
-      {inbox.length > 0 ? (
+      {activeTab === "desk" && roles.length > 0 ? (
         <section aria-labelledby="inbox-heading">
           <h2 id="inbox-heading" className="sb-heading text-lg">
             At your desk
@@ -374,36 +474,56 @@ export default async function EditorialPage() {
             Submitted, under review, or awaiting a revision — open one to assign
             reviewers and record the decision.
           </p>
-          <ul className="mt-3 space-y-3">
-            {inbox.map((manuscript) => (
-              <li key={manuscript.id}>
-                <Link
-                  href={`/workspace/editorial/manuscripts/${manuscript.id}`}
-                  className="sb-card flex flex-wrap items-start justify-between gap-3 transition hover:border-slate-400 dark:hover:border-slate-600"
-                >
-                  <div className="min-w-0">
-                    <p className="font-semibold text-slate-950 dark:text-slate-50">
-                      {manuscript.title}
-                    </p>
-                    <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-                      {manuscript.author.name ?? manuscript.author.email}
-                      {` · ${manuscript.venue.name}`}
-                      {` · ${formatDate(manuscript.createdAt)}`}
-                    </p>
-                  </div>
-                  <ManuscriptStatusBadge status={manuscript.status} />
-                </Link>
-              </li>
-            ))}
-          </ul>
+          {inbox.length === 0 ? (
+            <p className="sb-card mt-3 text-sm text-slate-500 dark:text-slate-400">
+              No manuscripts are currently awaiting triage or active review at your desk.
+            </p>
+          ) : (
+            <ul className="mt-3 space-y-3">
+              {inbox.map((manuscript) => (
+                <li key={manuscript.id}>
+                  <Link
+                    href={`/workspace/editorial/manuscripts/${manuscript.id}`}
+                    className="sb-card flex flex-wrap items-start justify-between gap-3 transition hover:border-slate-400 dark:hover:border-slate-600"
+                  >
+                    <div className="min-w-0">
+                      <p className="font-semibold text-slate-950 dark:text-slate-50">
+                        {manuscript.title}
+                      </p>
+                      <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+                        {manuscript.author.name ?? manuscript.author.email}
+                        {` · ${manuscript.venue.name}`}
+                        {" · submitted "}
+                        <LocalDate date={manuscript.createdAt} />
+                        {manuscript.round > 0 ? (
+                          <>
+                            {" · updated "}
+                            <LocalDate date={manuscript.updatedAt} />
+                          </>
+                        ) : null}
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {manuscript.round > 0 ? (
+                        <span className="rounded-full border border-indigo-500/30 bg-indigo-500/10 px-2 py-0.5 text-[11px] font-semibold text-indigo-700 dark:text-indigo-300">
+                          Revision {manuscript.round}
+                        </span>
+                      ) : null}
+                      <ManuscriptStatusBadge status={manuscript.status} />
+                    </div>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
       ) : null}
 
-      {publisherVenueIds.length > 0 ? (
+      {activeTab === "publish" && publisherVenueIds.length > 0 ? (
         <PublishManuscriptPanel candidates={publishCandidates} />
       ) : null}
 
-      {publisherVenueIds.length > 0 && recentPublished.length > 0 ? (
+      {activeTab === "published" && publisherVenueIds.length > 0 && recentPublished.length > 0 ? (
         <section className="sb-card">
           <h2 className="text-lg font-semibold tracking-tight text-slate-950 dark:text-slate-50">
             Recently published
@@ -458,16 +578,11 @@ export default async function EditorialPage() {
         </section>
       ) : null}
 
-      {conferenceIds.length > 0 ? (
+      {activeTab === "transfers" && conferenceIds.length > 0 ? (
         <TransferInvitePanel
           candidates={transferCandidates}
           journals={journals}
         />
-      ) : publisherVenueIds.length === 0 && roles.length > 0 ? (
-        <p className="sb-card text-sm text-slate-500 dark:text-slate-400">
-          You do not hold an Editor-in-Chief or Track Chair seat at a conference,
-          so there is no accepted paper to invite to a journal.
-        </p>
       ) : null}
     </main>
   );

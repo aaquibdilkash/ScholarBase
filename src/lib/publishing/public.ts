@@ -18,6 +18,10 @@ import {
   groupIssueArticles,
   type IssueGroupOf,
 } from "@/lib/publishing/issues";
+import {
+  computeVenueEditorialMetrics,
+  type VenueEditorialMetrics,
+} from "@/lib/publishing/review-metrics";
 import { editionTermLabel } from "@/lib/publishing/editions";
 
 /**
@@ -63,6 +67,7 @@ const VENUE_SELECT = {
   editorOrcid: true,
   reviewModel: true,
   licenseUrl: true,
+  emailSignature: true,
   createdAt: true,
   board: {
     orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
@@ -105,6 +110,7 @@ export type PublicVenue = {
   editorOrcid: string | null;
   reviewModel: ReviewModel;
   licenseUrl: string | null;
+  emailSignature?: string | null;
   createdAt: Date;
   board: Array<{
     name: string;
@@ -147,6 +153,8 @@ export type ArticleSummary = {
   /** File name of the version of record, when one exists. */
   fileName: string | null;
   sizeBytes: number | null;
+  viewCount?: number;
+  downloadCount?: number;
   publicationNotices: Array<{
     id: string;
     type: string;
@@ -206,6 +214,9 @@ export type PublicJournalIssue = {
   coverImageUrl: string | null;
   doi: string | null;
   editorialHtml: string | null;
+  guestEditors?: string | null;
+  cfpOpenAt?: Date | null;
+  submissionDeadline?: Date | null;
 };
 
 const EDITION_SELECT = {
@@ -245,6 +256,9 @@ const JOURNAL_ISSUE_SELECT = {
   coverImageUrl: true,
   doi: true,
   editorialHtml: true,
+  guestEditors: true,
+  cfpOpenAt: true,
+  submissionDeadline: true,
 } satisfies Prisma.JournalIssueSelect;
 
 const ARTICLE_SELECT = {
@@ -266,6 +280,8 @@ const ARTICLE_SELECT = {
   lastPage: true,
   createdAt: true,
   publishedAt: true,
+  viewCount: true,
+  downloadCount: true,
   coAuthors: true,
   author: { select: { name: true, orcidUrl: true } },
   files: {
@@ -299,6 +315,8 @@ type ArticleRow = {
   lastPage: string | null;
   createdAt: Date;
   publishedAt: Date | null;
+  viewCount: number;
+  downloadCount: number;
   coAuthors: unknown;
   author: { name: string | null; orcidUrl: string | null };
   files: Array<{ fileName: string; sizeBytes: number }>;
@@ -329,6 +347,8 @@ function toArticleSummary(row: ArticleRow): ArticleSummary {
     authors: buildAuthorList(row.author, row.coAuthors),
     fileName: row.files[0]?.fileName ?? null,
     sizeBytes: row.files[0]?.sizeBytes ?? null,
+    viewCount: row.viewCount,
+    downloadCount: row.downloadCount,
     publicationNotices: row.publicationNotices,
   };
 }
@@ -715,4 +735,144 @@ export async function getPublishedPdfPath(id: string): Promise<string | null> {
   });
 
   return row?.files[0]?.filePath ?? null;
+}
+
+/** Increments materialized public article view counter without failing renders. */
+export async function recordArticleView(id: string): Promise<void> {
+  await prisma.manuscript
+    .updateMany({
+      where: { id, status: "PUBLISHED", venue: { isPublished: true, isDemo: false } },
+      data: { viewCount: { increment: 1 } },
+    })
+    .catch(() => {});
+}
+
+/** Increments materialized PDF download counter for published non-demo papers. */
+export async function recordArticleDownload(id: string): Promise<void> {
+  await prisma.manuscript
+    .updateMany({
+      where: { id, status: "PUBLISHED", venue: { isPublished: true, isDemo: false } },
+      data: { downloadCount: { increment: 1 } },
+    })
+    .catch(() => {});
+}
+
+export async function listOaiSets(): Promise<Array<{ id: string; slug: string; name: string; type: VenueType }>> {
+  return prisma.venue.findMany({
+    where: { isPublished: true, isDemo: false },
+    orderBy: [{ type: "asc" }, { name: "asc" }],
+    select: { id: true, slug: true, name: true, type: true },
+  });
+}
+
+export async function getOaiArticleRecord(
+  articleId: string,
+): Promise<{ venue: PublicVenue; article: ArticleSummary; updatedAt: Date } | null> {
+  const row = await prisma.manuscript.findFirst({
+    where: { id: articleId, status: "PUBLISHED", venue: { isPublished: true, isDemo: false } },
+    select: {
+      ...ARTICLE_SELECT,
+      updatedAt: true,
+      venue: { select: VENUE_SELECT },
+    },
+  });
+  if (!row) return null;
+  const { venue, updatedAt, ...article } = row;
+  return { venue, updatedAt, article: toArticleSummary(article) };
+}
+
+export async function listOaiArticleRecords(options: {
+  venueSlug?: string;
+  venueType?: VenueType;
+  from?: Date;
+  until?: Date;
+  offset: number;
+  limit: number;
+}): Promise<{
+  total: number;
+  items: Array<{ venue: PublicVenue; article: ArticleSummary; updatedAt: Date }>;
+}> {
+  const where: Prisma.ManuscriptWhereInput = {
+    status: "PUBLISHED",
+    venue: {
+      isPublished: true,
+      isDemo: false,
+      ...(options.venueType ? { type: options.venueType } : {}),
+      ...(options.venueSlug ? { slug: options.venueSlug } : {}),
+    },
+    ...(options.from || options.until
+      ? {
+          updatedAt: {
+            ...(options.from ? { gte: options.from } : {}),
+            ...(options.until ? { lte: options.until } : {}),
+          },
+        }
+      : {}),
+  };
+
+  const [total, rows] = await Promise.all([
+    prisma.manuscript.count({ where }),
+    prisma.manuscript.findMany({
+      where,
+      orderBy: [{ updatedAt: "asc" }, { id: "asc" }],
+      skip: options.offset,
+      take: options.limit,
+      select: {
+        ...ARTICLE_SELECT,
+        updatedAt: true,
+        venue: { select: VENUE_SELECT },
+      },
+    }),
+  ]);
+
+  return {
+    total,
+    items: rows.map(({ venue, updatedAt, ...article }) => ({
+      venue,
+      updatedAt,
+      article: toArticleSummary(article),
+    })),
+  };
+}
+
+export async function getVenueEditorialMetrics(
+  venueId: string,
+): Promise<VenueEditorialMetrics> {
+  const samples = await prisma.manuscript.findMany({
+    where: {
+      venueId,
+      status: {
+        in: [
+          "REVISION_REQUIRED",
+          "ACCEPTED_JOURNAL",
+          "ACCEPTED_PROCEDINGS",
+          "PUBLISHED",
+          "REJECTED",
+          "DESK_REJECTED",
+        ],
+      },
+    },
+    select: {
+      status: true,
+      createdAt: true,
+      updatedAt: true,
+      publishedAt: true,
+    },
+  });
+  return computeVenueEditorialMetrics(samples);
+}
+
+export async function getOpenSpecialIssues(
+  venueId: string,
+  preview = false,
+): Promise<PublicJournalIssue[]> {
+  return prisma.journalIssue.findMany({
+    where: {
+      venueId,
+      status: "OPEN",
+      ...(preview ? {} : { isPublished: true }),
+    },
+    orderBy: [{ volume: "desc" }, { number: "desc" }],
+    select: JOURNAL_ISSUE_SELECT,
+  });
 }

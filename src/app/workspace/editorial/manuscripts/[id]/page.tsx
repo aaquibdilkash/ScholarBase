@@ -1,12 +1,15 @@
 import type { Metadata } from "next";
+import type { ReactNode } from "react";
+import type { ReviewDecision } from "@prisma/client";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { ArrowLeft, ExternalLink, FileText } from "lucide-react";
+import { ArrowLeft, ChevronDown, ExternalLink, FileText } from "lucide-react";
 
 import { getCurrentUser } from "@/lib/auth";
 import prisma from "@/lib/db";
 import { buildNoindexMetadata } from "@/lib/seo";
 import { formatDate } from "@/utils/date";
+import { LocalDate } from "@/components/ui/LocalDate";
 import { formatFileSize } from "@/lib/format";
 import { buildAuthorList } from "@/lib/publishing/citations";
 import {
@@ -22,6 +25,7 @@ import {
   REVIEW_MODEL_LABELS,
 } from "@/lib/publishing/labels";
 import { reviewReportBody } from "@/lib/publishing/review-reports";
+import { findBlindFilenameLeaks } from "@/lib/publishing/anonymity-check";
 import { findReviewerCandidates } from "@/lib/publishing/reviewer-suggestions";
 import {
   canEditorSetStatus,
@@ -30,12 +34,17 @@ import {
 import { isZenodoConfigured } from "@/lib/publishing/zenodo";
 import { nextStatuses } from "@/lib/publishing/transitions";
 import { ManuscriptStatusBadge } from "@/components/workspace/ManuscriptStatusBadge";
-import { AssignReviewerPanel } from "@/components/workspace/AssignReviewerPanel";
+import {
+  AssignReviewerPanel,
+  type PriorRoundReviewer,
+} from "@/components/workspace/AssignReviewerPanel";
 import { ReviewReportForm } from "@/components/workspace/ReviewReportForm";
 import { ReviewConflictForm } from "@/components/workspace/ReviewConflictForm";
 import { ReviewInvitationCard } from "@/components/workspace/ReviewInvitationCard";
 import { EditorialRecusalForm } from "@/components/workspace/EditorialRecusalForm";
 import { DecisionPanel } from "@/components/workspace/DecisionPanel";
+import { EditorialNotesPanel } from "@/components/workspace/EditorialNotesPanel";
+import { CameraReadyUploadPanel } from "@/components/workspace/CameraReadyUploadPanel";
 import { DoiPanel } from "@/components/workspace/DoiPanel";
 import { PublicationNoticeForm } from "@/components/workspace/PublicationNoticeForm";
 
@@ -45,6 +54,17 @@ export const metadata: Metadata = buildNoindexMetadata(
 
 const ASSIGNABLE = ["SUBMITTED", "UNDER_REVIEW"] as const;
 const REPORTABLE = ["UNDER_REVIEW", "REVISION_REQUIRED"] as const;
+
+const RECOMMENDATION_BADGE_CLASSES: Record<ReviewDecision, string> = {
+  ACCEPT:
+    "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
+  MINOR_REVISION:
+    "border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-300",
+  MAJOR_REVISION:
+    "border-amber-500/30 bg-amber-500/10 text-amber-800 dark:text-amber-300",
+  REJECT:
+    "border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300",
+};
 
 /**
  * One paper's review workspace.
@@ -91,6 +111,7 @@ export default async function EditorialManuscriptPage({
       firstPage: true,
       lastPage: true,
       publishedAt: true,
+      proofApprovedAt: true,
       doi: true,
       doiStatus: true,
       venue: {
@@ -129,6 +150,7 @@ export default async function EditorialManuscriptPage({
           conflictDeclaredAt: true,
           conflictReason: true,
           assignedAt: true,
+          dueAt: true,
           completedAt: true,
           reviewer: { select: { id: true, name: true, handle: true, email: true } },
         },
@@ -181,12 +203,47 @@ export default async function EditorialManuscriptPage({
   const actor = { roles: permissions.roles, isAdmin: permissions.isAdmin };
   const canMintDoi = !hasEditorialRecusal && canEditorSetStatus(actor, "PUBLISHED");
   const zenodoConfigured = isZenodoConfigured();
+  const completedReports = manuscript.reviews.filter(
+    (review) => review.isCompleted,
+  ).length;
+
+  const reviewSnippets = manuscript.reviews
+    .filter((review) => review.isCompleted && !review.conflictDeclaredAt)
+    .map((review, index) => {
+      const body = reviewReportBody(review.inlineComments);
+      const header = `Reviewer ${index + 1}${
+        review.decision ? ` (${REVIEW_DECISION_LABELS[review.decision]})` : ""
+      }:`;
+      return body ? `${header}\n${body}` : header;
+    });
+
+  const editorialNotes = manuscript.events
+    .filter((event) => event.type === "EDITORIAL_NOTE")
+    .map((event) => ({
+      id: event.id,
+      note: event.note,
+      createdAt: event.createdAt,
+      authorName: event.actor?.name ?? null,
+    }));
+
+  const blindLeaks =
+    permissions.isEditor && manuscript.venue.reviewModel === "DOUBLE_BLIND"
+      ? findBlindFilenameLeaks(
+          manuscript.files
+            .filter((file) => file.kind === "MANUSCRIPT")
+            .map((file) => file.fileName),
+          authors.map((author) => author.name),
+        )
+      : [];
+
   const decisionOptions = nextStatuses(manuscript.status).filter(
     (status) =>
       // Publishing records the citation locator; withdrawal belongs to the
-      // author. Neither is an editorial decision.
+      // author. Neither is an editorial decision. Desk rejection applies only
+      // before peer-review reports land.
       status !== "PUBLISHED" &&
       status !== "WITHDRAWN" &&
+      !(status === "DESK_REJECTED" && completedReports > 0) &&
       !hasEditorialRecusal &&
       canEditorSetStatus(actor, status) &&
       isStatusAllowedForVenue(status, manuscript.venue.type),
@@ -195,20 +252,59 @@ export default async function EditorialManuscriptPage({
   const ownTask = manuscript.reviews.find(
     (review) => review.reviewer.id === user.id && review.round === manuscript.round,
   );
+  const priorTask = ownTask
+    ? undefined
+    : manuscript.reviews.find(
+        (review) =>
+          review.reviewer.id === user.id &&
+          review.round < manuscript.round &&
+          !review.conflictDeclaredAt,
+      );
   // A reviewer reads their own report; the desk reads every report.
   const visibleReviews = permissions.isEditor
     ? manuscript.reviews
     : manuscript.reviews.filter((review) => review.reviewer.id === user.id);
-
-  const completedReports = manuscript.reviews.filter(
-    (review) => review.isCompleted,
-  ).length;
   const canAssign = !hasEditorialRecusal && ASSIGNABLE.includes(
     manuscript.status as (typeof ASSIGNABLE)[number],
   );
   const canReport = !hasEditorialRecusal && REPORTABLE.includes(
     manuscript.status as (typeof REPORTABLE)[number],
   );
+
+  const currentRoundReviewerIds = new Set(
+    manuscript.reviews
+      .filter((review) => review.round === manuscript.round)
+      .map((review) => review.reviewer.id),
+  );
+  const conflictedReviewerIds = new Set(
+    manuscript.reviews
+      .filter((review) => Boolean(review.conflictDeclaredAt))
+      .map((review) => review.reviewer.id),
+  );
+  const priorRoundMap = new Map<string, PriorRoundReviewer>();
+  if (permissions.isEditor && canAssign && manuscript.round > 0) {
+    for (const review of manuscript.reviews) {
+      if (
+        review.round >= manuscript.round ||
+        currentRoundReviewerIds.has(review.reviewer.id) ||
+        conflictedReviewerIds.has(review.reviewer.id) ||
+        review.invitationStatus === "DECLINED"
+      ) {
+        continue;
+      }
+      const existing = priorRoundMap.get(review.reviewer.id);
+      if (!existing || review.round > existing.lastRound) {
+        priorRoundMap.set(review.reviewer.id, {
+          id: review.reviewer.id,
+          name: review.reviewer.name,
+          handle: review.reviewer.handle,
+          email: review.reviewer.email,
+          lastRound: review.round,
+        });
+      }
+    }
+  }
+  const priorRoundReviewers = Array.from(priorRoundMap.values());
 
   const reviewerSuggestions =
     permissions.isEditor && canAssign
@@ -255,7 +351,8 @@ export default async function EditorialManuscriptPage({
           {showAuthors
             ? manuscript.author.name ?? manuscript.author.email
             : `Anonymous submission (${REVIEW_MODEL_LABELS[manuscript.venue.reviewModel]})`}
-          {` · submitted ${formatDate(manuscript.createdAt)}`}
+          {" · submitted "}
+          <LocalDate date={manuscript.createdAt} />
           {` · ${manuscript.round === 0 ? "initial submission" : `revision round ${manuscript.round}`}`}
           {` · ${completedReports} completed ${completedReports === 1 ? "report" : "reports"}`}
         </p>
@@ -352,6 +449,23 @@ export default async function EditorialManuscriptPage({
                 />
               </div>
               <ReviewConflictForm manuscriptId={manuscript.id} />
+            </section>
+          ) : null}
+
+          {permissions.isReviewer && !ownTask && priorTask ? (
+            <section aria-labelledby="prior-round-heading" className="sb-card">
+              <h2
+                id="prior-round-heading"
+                className="text-base font-semibold text-slate-950 dark:text-slate-50"
+              >
+                Prior-round review record
+              </h2>
+              <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+                You reviewed {priorTask.round === 0 ? "the initial submission" : `round ${priorTask.round}`}.
+                {manuscript.round > priorTask.round
+                  ? ` The author has submitted revision round ${manuscript.round}; an editor will send a new invitation if another report is requested.`
+                  : ""}
+              </p>
             </section>
           ) : null}
 
@@ -468,6 +582,17 @@ export default async function EditorialManuscriptPage({
             >
               Files
             </h2>
+            {blindLeaks.length > 0 ? (
+              <div
+                role="alert"
+                className="mt-3 rounded-xl border border-amber-300/70 bg-amber-50/70 p-3 text-xs text-amber-900 dark:border-amber-500/30 dark:bg-amber-950/30 dark:text-amber-200"
+              >
+                <p className="font-semibold">Blind-check warning</p>
+                <p className="mt-0.5">
+                  The filename {blindLeaks.join(", ")} may reveal an author&apos;s identity under double-blind review. Request an anonymized filename before sharing with reviewers.
+                </p>
+              </div>
+            ) : null}
             {!showFiles ? (
               <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
                 {ownTask?.conflictDeclaredAt
@@ -550,15 +675,33 @@ export default async function EditorialManuscriptPage({
                             ) : null}
                           </p>
                           <span className="text-xs text-slate-500 dark:text-slate-400">
-                            {review.conflictDeclaredAt
-                              ? `Recused ${formatDate(review.conflictDeclaredAt)}`
-                              : review.invitationStatus === "DECLINED"
-                                ? `Declined ${review.respondedAt ? formatDate(review.respondedAt) : ""}`
-                                : review.isCompleted
-                                  ? `Reported ${review.completedAt ? formatDate(review.completedAt) : ""}`
-                                  : review.invitationStatus === "ACCEPTED"
-                                    ? `Accepted ${review.respondedAt ? formatDate(review.respondedAt) : ""} · awaiting report`
-                                    : `Invited ${formatDate(review.assignedAt)} · awaiting response`}
+                            {review.conflictDeclaredAt ? (
+                              <>Recused <LocalDate date={review.conflictDeclaredAt} /></>
+                            ) : review.invitationStatus === "DECLINED" ? (
+                              <>Declined {review.respondedAt ? <LocalDate date={review.respondedAt} /> : ""}</>
+                            ) : review.isCompleted ? (
+                              <>Reported {review.completedAt ? <LocalDate date={review.completedAt} /> : ""}</>
+                            ) : review.invitationStatus === "ACCEPTED" ? (
+                              <>
+                                Accepted {review.respondedAt ? <LocalDate date={review.respondedAt} /> : ""}
+                                {review.dueAt ? (
+                                  <>
+                                    {" · due "}
+                                    <LocalDate date={review.dueAt} />
+                                  </>
+                                ) : " · awaiting report"}
+                              </>
+                            ) : (
+                              <>
+                                Invited <LocalDate date={review.assignedAt} />
+                                {review.dueAt ? (
+                                  <>
+                                    {" · due "}
+                                    <LocalDate date={review.dueAt} />
+                                  </>
+                                ) : " · awaiting response"}
+                              </>
+                            )}
                           </span>
                         </div>
                         {review.conflictDeclaredAt ? (
@@ -572,18 +715,42 @@ export default async function EditorialManuscriptPage({
                           </p>
                         ) : null}
                         {review.isCompleted && !review.conflictDeclaredAt ? (
-                          <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
-                            Score {review.score ?? "—"}/10
-                            {review.decision
-                              ? ` · ${REVIEW_DECISION_LABELS[review.decision]}`
-                              : ""}
-                            {review.round > 0 ? ` · round ${review.round}` : ""}
-                          </p>
+                          <div className="mt-2 flex flex-wrap items-center gap-2">
+                            <span className="inline-flex items-center rounded-full border border-slate-300 bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                              Score {review.score ?? "—"}/10
+                            </span>
+                            {review.decision ? (
+                              <span
+                                className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${RECOMMENDATION_BADGE_CLASSES[review.decision]}`}
+                              >
+                                {REVIEW_DECISION_LABELS[review.decision]}
+                              </span>
+                            ) : null}
+                            {review.round > 0 ? (
+                              <span className="inline-flex items-center rounded-full border border-indigo-500/30 bg-indigo-500/10 px-2 py-0.5 text-[11px] font-medium text-indigo-700 dark:text-indigo-300">
+                                Round {review.round}
+                              </span>
+                            ) : null}
+                          </div>
                         ) : null}
                         {body ? (
-                          <p className="mt-2 whitespace-pre-line text-sm leading-6 text-slate-700 dark:text-slate-300">
-                            {body}
-                          </p>
+                          <details
+                            className="group mt-2.5 rounded-xl border border-[var(--card-border)] bg-slate-50/50 p-3 dark:bg-slate-900/40"
+                            open={completedReports <= 1}
+                          >
+                            <summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-xs font-semibold text-slate-700 dark:text-slate-200">
+                              <span>
+                                Review report ({body.length.toLocaleString()} characters)
+                              </span>
+                              <ChevronDown
+                                className="h-4 w-4 text-slate-500 transition-transform group-open:rotate-180"
+                                aria-hidden="true"
+                              />
+                            </summary>
+                            <p className="mt-2 whitespace-pre-line border-t border-[var(--card-border)] pt-2.5 text-sm leading-6 text-slate-700 dark:text-slate-300">
+                              {body}
+                            </p>
+                          </details>
                         ) : null}
                       </li>
                     );
@@ -609,9 +776,26 @@ export default async function EditorialManuscriptPage({
                 <DecisionPanel
                   manuscriptId={manuscript.id}
                   options={decisionOptions}
+                  reviewSnippets={reviewSnippets}
                 />
               </div>
             </section>
+          ) : null}
+
+          {permissions.isEditor &&
+          !hasEditorialRecusal &&
+          (manuscript.status === "ACCEPTED_JOURNAL" ||
+            manuscript.status === "ACCEPTED_PROCEDINGS") ? (
+            <CameraReadyUploadPanel
+              manuscriptId={manuscript.id}
+              mode="editor"
+              hasCameraReady={manuscript.files.some((file) => file.kind === "CAMERA_READY")}
+              proofApprovedAt={manuscript.proofApprovedAt}
+            />
+          ) : null}
+
+          {permissions.isEditor ? (
+            <EditorialNotesPanel manuscriptId={manuscript.id} notes={editorialNotes} />
           ) : null}
 
           {permissions.isEditor && manuscript.status === "PUBLISHED" ? (
@@ -634,15 +818,16 @@ export default async function EditorialManuscriptPage({
               {manuscript.events
                 .filter(
                   (event) =>
-                    permissions.isEditor ||
-                    ![
-                      "REVIEW_ASSIGNED",
-                      "REVIEW_INVITATION_ACCEPTED",
-                      "REVIEW_INVITATION_DECLINED",
-                      "REVIEW_SUBMITTED",
-                      "REVIEW_RECUSAL_DECLARED",
-                      "EDITORIAL_RECUSAL_DECLARED",
-                    ].includes(event.type),
+                    event.type !== "EDITORIAL_NOTE" &&
+                    (permissions.isEditor ||
+                      ![
+                        "REVIEW_ASSIGNED",
+                        "REVIEW_INVITATION_ACCEPTED",
+                        "REVIEW_INVITATION_DECLINED",
+                        "REVIEW_SUBMITTED",
+                        "REVIEW_RECUSAL_DECLARED",
+                        "EDITORIAL_RECUSAL_DECLARED",
+                      ].includes(event.type)),
                 )
                 .map((event) => (
                 <li className="flex gap-3" key={event.id}>
@@ -657,11 +842,11 @@ export default async function EditorialManuscriptPage({
                         : MANUSCRIPT_EVENT_LABELS[event.type]}
                     </p>
                     <p className="text-xs text-slate-500 dark:text-slate-400">
-                      {formatDate(event.createdAt)}
-                      {event.actor?.name ? ` · ${event.actor.name}` : " · System"}
+                      <LocalDate date={event.createdAt} />
+                      {event.actor?.name ? ` · ${event.actor.name}` : " · Peer review"}
                     </p>
                     {event.note ? (
-                      <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
+                      <p className="mt-1 whitespace-pre-line text-sm text-slate-600 dark:text-slate-300">
                         {event.note}
                       </p>
                     ) : null}
@@ -680,7 +865,7 @@ export default async function EditorialManuscriptPage({
               </h2>
               {hasEditorialRecusal ? (
                 <p className="mt-2 text-sm text-amber-700 dark:text-amber-300">
-                  You recused from this manuscript on {formatDate(manuscript.editorialRecusals[0].createdAt)}. Assignment, decision, and publication controls are disabled for your seat.
+                  You recused from this manuscript on <LocalDate date={manuscript.editorialRecusals[0].createdAt} />. Assignment, decision, and publication controls are disabled for your seat.
                 </p>
               ) : (
                 <EditorialRecusalForm manuscriptId={manuscript.id} />
@@ -711,6 +896,8 @@ export default async function EditorialManuscriptPage({
                       : `A ${MANUSCRIPT_STATUS_LABELS[manuscript.status].toLowerCase()} manuscript cannot take a new reviewer.`
                   }
                   manuscriptId={manuscript.id}
+                  priorRoundReviewers={priorRoundReviewers}
+                  currentRound={manuscript.round}
                   suggestions={reviewerSuggestions}
                 />
               </div>
@@ -740,7 +927,7 @@ export default async function EditorialManuscriptPage({
                 label="Type"
                 value={manuscript.venue.type === "JOURNAL" ? "Journal" : "Conference"}
               />
-              <DetailRow label="Submitted" value={formatDate(manuscript.createdAt)} />
+              <DetailRow label="Submitted" value={<LocalDate date={manuscript.createdAt} />} />
               <DetailRow
                 label="Round"
                 value={manuscript.round === 0 ? "Initial" : String(manuscript.round)}
@@ -782,7 +969,7 @@ export default async function EditorialManuscriptPage({
   );
 }
 
-function DetailRow({ label, value }: { label: string; value: string | null }) {
+function DetailRow({ label, value }: { label: string; value: ReactNode }) {
   if (!value) return null;
 
   return (

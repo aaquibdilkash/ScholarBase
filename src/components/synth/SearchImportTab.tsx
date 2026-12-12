@@ -13,10 +13,16 @@ import {
   UploadCloud,
 } from "lucide-react";
 import { importPapersToProjectAction } from "@/app/actions/synth";
-import { Select } from "@/components/ui/Select";
+import { ListFilterBar } from "@/components/ui/filters/ListFilterBar";
 import { useToast } from "@/components/ui/Toast";
+import { JOURNAL_FILTER_SPEC } from "@/lib/list-filters/journal";
+import type { FilterValues } from "@/lib/list-filters/types";
 import { compileAllDatabaseQueries } from "@/lib/synth/boolean";
 import { FRAMEWORK_ROLES } from "@/lib/synth/constants";
+import {
+  appendJournalFiltersToSearchParams,
+  toggleSynthJournalFilter,
+} from "@/lib/synth/filters";
 import { deduplicateRecords, parseBibliographicFile } from "@/lib/synth/parsers";
 import type {
   ConceptBlock,
@@ -57,9 +63,7 @@ export function SearchImportTab({
   );
   const [termDrafts, setTermDrafts] = useState<Record<string, string>>({});
   const [rawQuery, setRawQuery] = useState("");
-  const [abdcFilter, setAbdcFilter] = useState("");
-  const [scopusFilter, setScopusFilter] = useState("");
-  const [wosFilter, setWosFilter] = useState("");
+  const [journalFilters, setJournalFilters] = useState<FilterValues>({});
   const [yearFrom, setYearFrom] = useState("2018");
   const [yearTo, setYearTo] = useState("2026");
   const [openAccessOnly, setOpenAccessOnly] = useState(false);
@@ -87,8 +91,13 @@ export function SearchImportTab({
     setTermDrafts((prev) => ({ ...prev, [blockId]: "" }));
   };
 
+  const hasActiveJournalFilter = useMemo(
+    () => Object.values(journalFilters).some((vals) => Array.isArray(vals) && vals.length > 0),
+    [journalFilters],
+  );
+
   const runSearch = async () => {
-    if (!effectiveQuery && !abdcFilter && !scopusFilter && !wosFilter) {
+    if (!effectiveQuery && !hasActiveJournalFilter) {
       toast("Enter search terms or select a journal quality filter.", "error");
       return;
     }
@@ -98,12 +107,10 @@ export function SearchImportTab({
         q: effectiveQuery,
         perPage: "40",
       });
-      if (abdcFilter) params.set("abdc", abdcFilter);
-      if (scopusFilter) params.set("scopus", scopusFilter);
-      if (wosFilter) params.set("wos", wosFilter);
+      appendJournalFiltersToSearchParams(params, journalFilters);
       if (yearFrom) params.set("yearFrom", yearFrom);
       if (yearTo) params.set("yearTo", yearTo);
-      if (openAccessOnly) params.set("oa", "true");
+      if (openAccessOnly) params.set("oaPdf", "true");
 
       const res = await fetch(`/api/synth/search?${params.toString()}`);
       const data = (await res.json()) as {
@@ -140,9 +147,7 @@ export function SearchImportTab({
         addedVia: "SEARCH",
         queryString: effectiveQuery || "Journal tier filtered search",
         filtersJson: {
-          abdcFilter,
-          scopusFilter,
-          wosFilter,
+          journalFilters,
           yearFrom,
           yearTo,
           openAccessOnly,
@@ -430,74 +435,48 @@ export function SearchImportTab({
             </button>
           </div>
 
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
-            <Select
-              value={abdcFilter}
-              onChange={(e) => setAbdcFilter(e.target.value)}
-              aria-label="ABDC Tier Filter"
-              containerClassName="min-w-0 w-full"
-              className="!py-2 !text-xs"
-            >
-              <option value="">ABDC: Any</option>
-              <option value="A_STAR">ABDC A* Only</option>
-              <option value="A_STAR,A">ABDC A* &amp; A</option>
-              <option value="A_STAR,A,B">ABDC A*, A &amp; B</option>
-            </Select>
+          <div className="space-y-3 rounded-2xl border border-slate-200/70 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-950/60">
+            <ListFilterBar
+              spec={JOURNAL_FILTER_SPEC}
+              values={journalFilters}
+              onToggle={(key, value) =>
+                setJournalFilters((prev) => toggleSynthJournalFilter(prev, key, value))
+              }
+              onClearAll={() => setJournalFilters({})}
+            />
 
-            <Select
-              value={scopusFilter}
-              onChange={(e) => setScopusFilter(e.target.value)}
-              aria-label="Scopus Quartile Filter"
-              containerClassName="min-w-0 w-full"
-              className="!py-2 !text-xs"
-            >
-              <option value="">Scopus: Any</option>
-              <option value="Q1">Scopus Q1</option>
-              <option value="Q1,Q2">Scopus Q1 &amp; Q2</option>
-            </Select>
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/70 pt-2.5 dark:border-slate-800">
+              <div className="flex items-center gap-1.5">
+                <span className="text-xs font-medium text-slate-500">Years:</span>
+                <input
+                  type="number"
+                  value={yearFrom}
+                  onChange={(e) => setYearFrom(e.target.value)}
+                  aria-label="From Year"
+                  placeholder="From"
+                  className="sb-input !w-24 !py-1.5 !text-xs"
+                />
+                <span className="text-xs text-slate-400">–</span>
+                <input
+                  type="number"
+                  value={yearTo}
+                  onChange={(e) => setYearTo(e.target.value)}
+                  aria-label="To Year"
+                  placeholder="To"
+                  className="sb-input !w-24 !py-1.5 !text-xs"
+                />
+              </div>
 
-            <Select
-              value={wosFilter}
-              onChange={(e) => setWosFilter(e.target.value)}
-              aria-label="WoS Index Filter"
-              containerClassName="min-w-0 w-full"
-              className="!py-2 !text-xs"
-            >
-              <option value="">WoS: Any</option>
-              <option value="SSCI">WoS SSCI</option>
-              <option value="SCIE">WoS SCIE</option>
-              <option value="SSCI,SCIE">SSCI + SCIE</option>
-            </Select>
-
-            <div className="flex items-center gap-1">
-              <input
-                type="number"
-                value={yearFrom}
-                onChange={(e) => setYearFrom(e.target.value)}
-                aria-label="From Year"
-                placeholder="From"
-                className="sb-input !py-2 !text-xs"
-              />
-              <span className="text-xs text-slate-400">–</span>
-              <input
-                type="number"
-                value={yearTo}
-                onChange={(e) => setYearTo(e.target.value)}
-                aria-label="To Year"
-                placeholder="To"
-                className="sb-input !py-2 !text-xs"
-              />
+              <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300">
+                <input
+                  type="checkbox"
+                  checked={openAccessOnly}
+                  onChange={(e) => setOpenAccessOnly(e.target.checked)}
+                  className="h-4 w-4 rounded"
+                />
+                OA PDFs Only
+              </label>
             </div>
-
-            <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300">
-              <input
-                type="checkbox"
-                checked={openAccessOnly}
-                onChange={(e) => setOpenAccessOnly(e.target.checked)}
-                className="h-4 w-4 rounded"
-              />
-              OA PDFs Only
-            </label>
           </div>
         </div>
       </div>
@@ -576,8 +555,13 @@ export function SearchImportTab({
                         <JournalTierBadges
                           abdcRanking={paper.journalTier?.abdcRanking}
                           scopusQuartile={paper.journalTier?.scopusQuartile}
+                          scopusIndexStatus={paper.journalTier?.scopusIndexStatus}
+                          sjrQuartile={paper.journalTier?.sjrQuartile}
+                          jcrQuartile={paper.journalTier?.jcrQuartile}
                           wosIndex={paper.journalTier?.wosIndex}
                           jcrImpactFactor={paper.journalTier?.jcrImpactFactor}
+                          openAccess={paper.journalTier?.openAccess}
+                          openAlexDoajListed={paper.journalTier?.openAlexDoajListed}
                           compact
                         />
                       </div>

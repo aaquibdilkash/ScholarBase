@@ -167,8 +167,8 @@ const DOMAIN_TTL_SECONDS = 24 * 60 * 60;
  * invocation from sending. The daily/domain caps provide a second safety
  * layer, while eligible contacts are retried on later runs.
  */
-const DAILY_LIMIT = 40;
-const SEND_PROBABILITY = 0.4;
+const DAILY_LIMIT = 50;
+const SEND_PROBABILITY = 0.6;
 const WINDOW_START_UTC = 7;
 const WINDOW_END_UTC = 23;
 // A contact explicitly added by an admin is already intentional. The cron

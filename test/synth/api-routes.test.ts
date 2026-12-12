@@ -55,17 +55,20 @@ describe("ScholarSynth API Routes", () => {
     expect(res.status).toBe(429);
   });
 
-  it("GET /api/synth/search forwards parsed tier filters", async () => {
+  it("GET /api/synth/search forwards parsed Journal Finder tier filters", async () => {
     searchOpenAlexPapersMock.mockResolvedValue({ results: [], totalOpenAlexHits: 0 });
     const req = new Request(
-      "https://scholarbase.app/api/synth/search?q=esg&abdc=A_STAR,A&scopus=Q1&oa=true",
+      "https://scholarbase.app/api/synth/search?q=esg&abdc=A_STAR,A&scopus=VERIFIED&sjr=Q1&oa=DIAMOND&oaPdf=true",
     );
     const res = await searchGet(req);
     expect(res.status).toBe(200);
     expect(searchOpenAlexPapersMock).toHaveBeenCalledWith("esg", {
-      abdcTiers: ["A_STAR", "A"],
-      scopusQuartiles: ["Q1"],
-      wosIndexes: [],
+      journalFilters: {
+        abdc: ["A_STAR", "A"],
+        scopus: ["VERIFIED"],
+        sjr: ["Q1"],
+        oa: ["DIAMOND"],
+      },
       yearFrom: undefined,
       yearTo: undefined,
       openAccessOnly: true,
