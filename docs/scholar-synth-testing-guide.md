@@ -316,14 +316,14 @@ Switch to **4. PRISMA & Exports**:
    - Open **Settings**, check **Public Read-Only PRISMA Protocol Page**, click **Save Settings**.
    - Click the green **Public Protocol** button in the header → paste URL into an incognito window.
    - **Expect:** Read-only page loads with eligibility criteria, PRISMA 2020 diagram, search audit log, and included studies list (zero private notes or unscreened papers leaked!).
-2. **Enriched Paper Methodology Page (`/synth/papers/[slug]`):**
-   - Find a paper you extracted using **OA PDF** or **Local PDF** from a ranked journal (so `isIndexable = true` and `slug` is populated).
-   - Visit `/synth/papers/<slug>`:
-     - **Expect:** ABDC/Scopus/WoS badges, clickable link back to `/journal-finder/[id]`, **Structured Methodology & Evidence Breakdown** cards with verbatim quotes, and **Extract & Add to ScholarSynth Matrix** CTA.
-     - View Page Source (`Ctrl+U`): confirm `<meta name="robots" content="index, follow" />` when `isIndexable = true` (and `noindex, nofollow` if tested on an abstract-only/non-indexable `slug`).
-   - Visit `/sitemap.xml` → verify `/synth` and indexable `/synth/papers/...` URLs appear.
+2. **Public Analyzed Papers Hub & Methodology Pages (`/synth/papers` & `/synth/papers/[slug]`):**
+   - Visit `/synth/papers` → **Expect:** browseable directory with Journal Finder multi-select filters (`Scopus`, `Web of Science`, `JCR`, `SJR`, `ABDC`, `Open access`), keyword search (`?q=` automatically marked `noindex, follow`), sort (`Recently Analyzed` / `Most Cited`), and quick tier links (`ABDC A*`, `SJR Q1`, `JCR Q1`, `Web of Science Indexed`, `Diamond OA`).
+   - Find a paper you extracted using **OA PDF** or **Local PDF** from a ranked journal (so `isIndexable = true` and `slug` is populated), or click any paper card on `/synth/papers`:
+     - **Expect:** Complete ABDC/SJR/JCR/Scopus/WoS badges, **Copy BibTeX / Copy APA / .BIB / .RIS** citation tools, quick **Review Dimension | Extracted Evidence** comparison table, **Structured Methodology & Evidence Breakdown** cards with verbatim quotes, clickable **Journal Profile** bridge back to `/journal-finder/[id]`, **More Analyzed Top-Tier Papers**, and **Extract & Add to ScholarSynth Matrix** CTA.
+     - View Page Source (`Ctrl+U`): confirm `<meta name="robots" content="index, follow" />` and `<script type="application/ld+json">` (`ScholarlyArticle` + `BreadcrumbList`) when `isIndexable = true`.
+   - Visit `/sitemap-index.xml` and `/synth/papers/sitemap/0.xml` → verify indexable `/synth/papers/...` URLs appear cleanly in the dedicated paper sitemap shard (and `/synth/papers` appears in `/sitemap.xml`).
 3. **Journal Finder Cross-Link:**
-   - Open any journal at `/journal-finder/[id]` → confirm **"Screen papers from this journal in ScholarSynth →"** link appears under the journal title and navigates to `/synth`.
+   - Open any journal at `/journal-finder/[id]` → confirm **"Screen papers from this journal in ScholarSynth →"** link appears under the journal title, and **"Analyzed Top-Tier Papers in [Journal]"** lists any indexed papers belonging to that journal.
 
 ---
 
@@ -351,7 +351,7 @@ Only this optional SEO enrichment endpoint (`GET /api/cron/enrich-synth-papers`)
 
 1. **Security & Quota Check:** Validates `Authorization: Bearer <CRON_SECRET>` (`verifyCronSecret()`), checks `GEMINI_API_KEY`, and checks Redis cooldown (`synth:seo-enrich:cooldown`, 6h backoff if Gemini previously returned `429` so live users and `generate-journal-about` are never starved).
 2. **Distributed Lock:** Acquires `synth:seo-enrich:lock` (10-minute Redis TTL) so overlapping schedules return `409 locked` instead of racing.
-3. **Rotating Journal Cursor:** Reads `synth:seo-enrich:cursor` and selects 10 top-ranked journals (`ABDC A*/A` or `Scopus Q1` with `openAlexId`), advancing the cursor for the next invocation.
+3. **Rotating Journal Cursor:** Reads `synth:seo-enrich:cursor` and selects 10 top-ranked journals (`ABDC A*/A`, `SJR Q1`, `JCR Q1`, or `Scopus Q1` with `openAlexId`), advancing the cursor for the next invocation.
 4. **In-Memory OA PDF Extraction & SEO Gate:** Pulls recent Open Access papers (`2020+`) from those journals, streams each OA PDF strictly in memory (`15 MB` cap, DNS/redirect SSRF-blocked, `%PDF-` checked, buffer discarded immediately), extracts the 5 default columns via `gemini-3.5-flash-lite`, runs deterministic verbatim-quote verification, and **only** sets `isIndexable = true` when **at least 3 of 5** cells have verified quotes on a ranked journal.
 
 #### Coolify Scheduled Task Configuration

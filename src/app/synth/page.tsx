@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import {
+  ArrowRight,
   BookOpenCheck,
   CheckCircle2,
   FileCheck2,
@@ -124,6 +126,24 @@ export default async function SynthPage() {
       <div id="free-tools" className="scroll-mt-20">
         <FreeToolsSuite />
       </div>
+
+      <section className="flex flex-col justify-between gap-4 rounded-3xl border border-sky-500/25 bg-sky-500/5 p-5 sm:flex-row sm:items-center sm:p-6">
+        <div className="space-y-1">
+          <h2 className="text-base font-bold text-slate-950 sm:text-lg dark:text-white">
+            Browse Analyzed Top-Tier Papers
+          </h2>
+          <p className="text-xs text-slate-600 sm:text-sm dark:text-slate-300">
+            Explore full-text verified methodology breakdowns, datasets, tools, and research gaps across ABDC, SJR Q1, JCR Q1, and WoS journals.
+          </p>
+        </div>
+        <Link
+          href="/synth/papers"
+          className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-semibold text-white hover:bg-slate-800 sm:text-sm dark:bg-sky-600 dark:hover:bg-sky-500"
+        >
+          Explore Paper Directory
+          <ArrowRight className="h-4 w-4" />
+        </Link>
+      </section>
 
       <section className="space-y-4">
         <h2 className="text-xl font-bold text-slate-950 sm:text-2xl dark:text-white">

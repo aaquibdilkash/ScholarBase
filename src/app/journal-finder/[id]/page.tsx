@@ -27,7 +27,9 @@ import { SafeExternalLink } from "@/components/ui/SafeExternalLink";
 import { buildMetadata, buildNoindexMetadata } from "@/lib/seo";
 import type { Metadata } from "next";
 import RelatedContent from "@/components/content/RelatedContent";
+import { AnalyzedPaperCardItem } from "@/components/synth/AnalyzedPaperCardItem";
 import { getRelatedContent } from "@/lib/semantic/related";
+import { getTopAnalyzedPapersForJournal } from "@/lib/synth/papers";
 import { getModeratorDeletedContent } from "@/lib/deleted-content";
 import { RemovedContentNotice } from "@/components/moderation/RemovedContentNotice";
 import { formatIssn } from "@/lib/publishing/identifiers";
@@ -90,8 +92,12 @@ const JournalDetailPage = async ({
   // are materialized on the Journal; the meta call adds the per-star split and
   // the viewer's own review id + rating (for the "+ Review" / "Edit Review" CTA).
   // ONE review is fetched: the carousel pages the rest in through the arrow.
-  const reviewMeta = await getJournalReviewMeta(id);
-  const initialReviews = await getJournalReviews(id, 0, 1);
+  const [reviewMeta, initialReviews, related, analyzedPapers] = await Promise.all([
+    getJournalReviewMeta(id),
+    getJournalReviews(id, 0, 1),
+    getRelatedContent("JOURNAL", id),
+    getTopAnalyzedPapersForJournal(id, 6),
+  ]);
 
   const j = journal;
   const hasImportedJournalDetails = Boolean(
@@ -139,8 +145,6 @@ const JournalDetailPage = async ({
   );
   const userVote =
     (j.votes?.[0]?.voteType as "UPVOTE" | "DOWNVOTE" | null) ?? null;
-
-  const related = await getRelatedContent("JOURNAL", j.id);
 
   async function handleDelete() {
     "use server";
@@ -196,7 +200,37 @@ const JournalDetailPage = async ({
           ]}
         />
       }
-      relatedContent={<RelatedContent key="related-journals" title="Related journals" items={related} />}
+      relatedContent={
+        <>
+          {analyzedPapers.length > 0 && (
+            <section
+              aria-labelledby="journal-analyzed-papers-heading"
+              className="mb-8 space-y-3"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2
+                  id="journal-analyzed-papers-heading"
+                  className="text-lg font-bold text-slate-950 dark:text-slate-50"
+                >
+                  Analyzed Top-Tier Papers in {j.title}
+                </h2>
+                <Link
+                  href="/synth/papers"
+                  className="text-xs font-semibold text-sky-700 hover:underline dark:text-sky-400"
+                >
+                  Browse all analyzed papers &rarr;
+                </Link>
+              </div>
+              <div className="space-y-3">
+                {analyzedPapers.map((paper) => (
+                  <AnalyzedPaperCardItem key={paper.id} paper={paper} compact />
+                ))}
+              </div>
+            </section>
+          )}
+          <RelatedContent key="related-journals" title="Related journals" items={related} />
+        </>
+      }
       preservedContent={
         <>
           <JournalRatingSection

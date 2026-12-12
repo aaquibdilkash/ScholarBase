@@ -6,20 +6,29 @@ import {
   BookOpen,
   CheckCircle2,
   ExternalLink,
+  Library,
   ShieldAlert,
   Sparkles,
 } from "lucide-react";
+import { JsonLd } from "@/components/seo/JsonLd";
+import { AnalyzedPaperCardItem } from "@/components/synth/AnalyzedPaperCardItem";
 import { JournalTierBadges } from "@/components/synth/JournalTierBadges";
+import { PaperCitationTools } from "@/components/synth/PaperCitationTools";
+import { SITE_URL } from "@/constants/seo";
 import prisma from "@/lib/db";
+import {
+  buildBreadcrumbList,
+  buildContentJsonLd,
+  CONTENT_SCHEMA,
+} from "@/lib/schema";
 import { buildMetadata, buildNoindexMetadata } from "@/lib/seo";
+import {
+  formatSummaryFieldLabel,
+  parseStructuredSummary,
+} from "@/lib/synth/paper-seo";
+import { getRelatedAnalyzedPapers } from "@/lib/synth/papers";
 
 export const dynamic = "force-dynamic";
-
-type SummaryEntry = {
-  value?: string;
-  verbatimQuote?: string | null;
-  isQuoteVerified?: boolean;
-};
 
 export async function generateMetadata({
   params,
@@ -35,6 +44,16 @@ export async function generateMetadata({
       journalName: true,
       publicationYear: true,
       isIndexable: true,
+      structuredSummary: true,
+      journal: {
+        select: {
+          title: true,
+          abdcRanking: true,
+          sjrQuartile: true,
+          jcrQuartile: true,
+          wosIndex: true,
+        },
+      },
     },
   });
 
@@ -46,18 +65,56 @@ export async function generateMetadata({
     return buildNoindexMetadata(`${work.title} | ScholarSynth`);
   }
 
-  const desc =
-    work.abstract?.slice(0, 155) ||
-    `Structured methodology breakdown and verified findings for ${work.title}${
-      work.journalName ? ` (${work.journalName})` : ""
-    }.`;
+  const summary = parseStructuredSummary(work.structuredSummary);
+  const methodSnippet = summary.methodology?.value;
+  const toolsSnippet = summary.tools_software?.value;
+  const datasetSnippet = summary.dataset_sample?.value;
+  const findingsSnippet = summary.key_findings?.value;
+
+  const richDescription = [
+    methodSnippet ? `Method: ${methodSnippet}` : null,
+    toolsSnippet ? `Tools: ${toolsSnippet}` : null,
+    datasetSnippet ? `Sample: ${datasetSnippet}` : null,
+    findingsSnippet ? `Findings: ${findingsSnippet}` : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
+  const journalTitle = work.journal?.title ?? work.journalName ?? "";
+  const desc = (
+    richDescription ||
+    work.abstract ||
+    `Methodology, dataset, software tools, and verified findings for ${work.title}${
+      journalTitle ? ` (${journalTitle})` : ""
+    }.`
+  ).slice(0, 160);
+
+  const keywords = [
+    work.title,
+    journalTitle,
+    toolsSnippet,
+    methodSnippet,
+    work.journal?.abdcRanking && work.journal.abdcRanking !== "NONE"
+      ? `ABDC ${work.journal.abdcRanking.replace("_STAR", "*")}`
+      : null,
+    work.journal?.sjrQuartile && work.journal.sjrQuartile !== "NONE"
+      ? `SJR ${work.journal.sjrQuartile}`
+      : null,
+    work.journal?.jcrQuartile && work.journal.jcrQuartile !== "NONE"
+      ? `JCR ${work.journal.jcrQuartile}`
+      : null,
+    "methodology breakdown",
+    "research gap",
+    "bibtex",
+  ].filter((v): v is string => Boolean(v));
 
   return buildMetadata({
-    title: `${work.title} — Methodology Breakdown`,
+    title: `${work.title} — Methodology, Dataset & Findings`,
     description: desc,
     path: `/synth/papers/${slug}`,
     type: "article",
     section: "ScholarSynth Literature",
+    keywords,
   });
 }
 
@@ -70,7 +127,23 @@ export default async function SynthPaperDetailPage({
   const work = await prisma.literatureWork.findUnique({
     where: { slug },
     include: {
-      journal: { select: { id: true, title: true } },
+      journal: {
+        select: {
+          id: true,
+          title: true,
+          issn: true,
+          publisher: true,
+          abdcRanking: true,
+          scopusQuartile: true,
+          scopusIndexStatus: true,
+          sjrQuartile: true,
+          wosIndex: true,
+          jcrImpactFactor: true,
+          jcrQuartile: true,
+          openAccess: true,
+          openAlexDoajListed: true,
+        },
+      },
     },
   });
 
@@ -81,25 +154,128 @@ export default async function SynthPaperDetailPage({
   const authors = Array.isArray(work.authorsJson)
     ? (work.authorsJson as string[])
     : [];
-  const summary =
-    work.structuredSummary && typeof work.structuredSummary === "object"
-      ? (work.structuredSummary as Record<string, SummaryEntry>)
-      : {};
+  const summary = parseStructuredSummary(work.structuredSummary);
   const entries = Object.entries(summary);
+
+  const relatedPapers = work.isIndexable
+    ? await getRelatedAnalyzedPapers({
+        workId: work.id,
+        journalId: work.journalId,
+        publicationYear: work.publicationYear,
+        take: 4,
+      })
+    : [];
+
+  const journalTitle = work.journal?.title ?? work.journalName ?? null;
+  const doiUrl = work.doi
+    ? `https://doi.org/${work.doi.replace(/^https?:\/\/(dx\.)?doi\.org\//i, "").trim()}`
+    : null;
+
+  const scholarlyJsonLd = work.isIndexable
+    ? buildContentJsonLd({
+        type: CONTENT_SCHEMA.publication,
+        path: `/synth/papers/${slug}`,
+        name: work.title,
+        description:
+          entries
+            .slice(0, 3)
+            .map(([k, v]) => `${formatSummaryFieldLabel(k)}: ${v.value}`)
+            .join(" | ") ||
+          work.abstract ||
+          work.title,
+        datePublished: work.publicationYear
+          ? `${work.publicationYear}-01-01`
+          : work.createdAt,
+        dateModified: work.enrichedAt ?? work.createdAt,
+        keywords: [
+          summary.tools_software?.value,
+          summary.methodology?.value,
+          journalTitle,
+        ].filter((v): v is string => Boolean(v)),
+        extra: {
+          ...(authors.length > 0
+            ? {
+                author: authors.slice(0, 10).map((name) => ({
+                  "@type": "Person",
+                  name,
+                })),
+              }
+            : {}),
+          ...(journalTitle
+            ? {
+                isPartOf: {
+                  "@type": "Periodical",
+                  name: journalTitle,
+                  ...(work.journal?.issn || work.journalIssn
+                    ? { issn: work.journal?.issn ?? work.journalIssn }
+                    : {}),
+                },
+              }
+            : {}),
+          ...(doiUrl ? { sameAs: doiUrl } : {}),
+        },
+      })
+    : null;
+
+  const breadcrumbJsonLd = buildBreadcrumbList([
+    { name: "Home", path: "/" },
+    { name: "ScholarSynth", path: "/synth" },
+    { name: "Analyzed Papers", path: "/synth/papers" },
+    { name: work.title, path: `/synth/papers/${slug}` },
+  ]);
 
   return (
     <main className="mx-auto w-full max-w-4xl space-y-6 px-3 py-6 sm:px-6 sm:py-10">
+      <JsonLd
+        data={scholarlyJsonLd ? [scholarlyJsonLd, breadcrumbJsonLd] : [breadcrumbJsonLd]}
+      />
+
       <article className="space-y-5 rounded-3xl border border-slate-200/80 bg-white/90 p-5 shadow-sm sm:p-8 dark:border-slate-800 dark:bg-slate-900/85">
+        <nav
+          aria-label="Breadcrumb"
+          className="flex flex-wrap items-center gap-1.5 text-xs text-slate-500"
+        >
+          <Link href="/synth" className="font-medium hover:text-sky-700 dark:hover:text-sky-400">
+            ScholarSynth
+          </Link>
+          <span>/</span>
+          <Link
+            href="/synth/papers"
+            className="font-medium hover:text-sky-700 dark:hover:text-sky-400"
+          >
+            Analyzed Papers
+          </Link>
+          {work.journal && (
+            <>
+              <span>/</span>
+              <Link
+                href={`/journal-finder/${work.journal.id}`}
+                className="max-w-[220px] truncate font-medium hover:text-sky-700 dark:hover:text-sky-400"
+              >
+                {work.journal.title}
+              </Link>
+            </>
+          )}
+        </nav>
+
         <div className="flex flex-wrap items-center justify-between gap-2">
           <JournalTierBadges
-            abdcRanking={work.abdcSnapshot}
-            scopusQuartile={work.scopusSnapshot}
-            wosIndex={work.wosSnapshot}
-            jcrImpactFactor={work.jcrIfSnapshot}
+            abdcRanking={work.journal?.abdcRanking ?? work.abdcSnapshot}
+            scopusQuartile={work.journal?.scopusQuartile ?? work.scopusSnapshot}
+            scopusIndexStatus={work.journal?.scopusIndexStatus}
+            sjrQuartile={work.journal?.sjrQuartile}
+            jcrQuartile={work.journal?.jcrQuartile}
+            wosIndex={work.journal?.wosIndex ?? work.wosSnapshot}
+            jcrImpactFactor={work.journal?.jcrImpactFactor ?? work.jcrIfSnapshot}
+            openAccess={work.journal?.openAccess}
+            openAlexDoajListed={work.journal?.openAlexDoajListed}
           />
           {work.publicationYear && (
             <span className="text-xs font-semibold text-slate-500">
               Published {work.publicationYear}
+              {work.citationCount > 0
+                ? ` · ${work.citationCount.toLocaleString()} Citations`
+                : ""}
             </span>
           )}
         </div>
@@ -109,8 +285,8 @@ export default async function SynthPaperDetailPage({
         </h1>
 
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600 dark:text-slate-300">
-          <span>{authors.slice(0, 6).join(", ") || "Authors indexed via OpenAlex"}</span>
-          {work.journalName && (
+          <span>{authors.slice(0, 8).join(", ") || "Authors indexed via OpenAlex"}</span>
+          {journalTitle && (
             <>
               <span>·</span>
               {work.journal ? (
@@ -121,7 +297,7 @@ export default async function SynthPaperDetailPage({
                   {work.journal.title}
                 </Link>
               ) : (
-                <span className="font-semibold">{work.journalName}</span>
+                <span className="font-semibold">{journalTitle}</span>
               )}
             </>
           )}
@@ -133,11 +309,11 @@ export default async function SynthPaperDetailPage({
           )}
         </div>
 
-        {/* Actions */}
+        {/* Primary CTAs */}
         <div className="flex flex-wrap gap-2.5 pt-1">
           <Link
             href="/synth"
-            className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-sky-600"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-sky-600 dark:hover:bg-sky-500"
           >
             <Sparkles className="h-3.5 w-3.5" />
             Extract &amp; Add to ScholarSynth Matrix
@@ -165,23 +341,63 @@ export default async function SynthPaperDetailPage({
           )}
         </div>
 
-        {/* Structured Methodology Breakdown */}
+        <PaperCitationTools
+          title={work.title}
+          authors={authors}
+          publicationYear={work.publicationYear}
+          journalName={journalTitle}
+          journalIssn={work.journal?.issn ?? work.journalIssn}
+          doi={work.doi}
+          abstract={work.abstract}
+          landingUrl={work.landingUrl ?? `${SITE_URL}/synth/papers/${slug}`}
+          slug={slug}
+          abdcRanking={work.journal?.abdcRanking ?? work.abdcSnapshot}
+          scopusQuartile={work.journal?.scopusQuartile ?? work.scopusSnapshot}
+          wosIndex={work.journal?.wosIndex ?? work.wosSnapshot}
+          jcrImpactFactor={work.journal?.jcrImpactFactor ?? work.jcrIfSnapshot}
+        />
+
+        {/* Quick Methodology At-a-Glance Snapshot Table */}
         {entries.length > 0 && (
           <section className="space-y-3 border-t border-slate-200 pt-5 dark:border-slate-800">
             <h2 className="flex items-center gap-2 text-base font-bold text-slate-950 dark:text-white">
               <BookOpen className="h-4 w-4 text-sky-600" />
               Structured Methodology &amp; Evidence Breakdown
             </h2>
-            <div className="grid gap-3 sm:grid-cols-2">
+
+            <div className="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-100/80 text-[11px] font-bold uppercase tracking-wide text-slate-600 dark:bg-slate-800/80 dark:text-slate-300">
+                  <tr>
+                    <th className="w-44 px-3.5 py-2.5">Review Dimension</th>
+                    <th className="px-3.5 py-2.5">Extracted Evidence</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 bg-white dark:divide-slate-800 dark:bg-slate-950/60">
+                  {entries.map(([key, item]) => (
+                    <tr key={`row-${key}`}>
+                      <th className="px-3.5 py-2.5 align-top font-semibold text-slate-700 dark:text-slate-300">
+                        {formatSummaryFieldLabel(key)}
+                      </th>
+                      <td className="px-3.5 py-2.5 text-slate-900 dark:text-slate-100">
+                        {item.value}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="grid gap-3 pt-1 sm:grid-cols-2">
               {entries.map(([key, item]) => (
                 <div
                   key={key}
                   className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-950/70"
                 >
                   <div className="mb-1 flex items-center justify-between gap-2">
-                    <span className="text-xs font-bold uppercase tracking-wide text-slate-600 dark:text-slate-400">
-                      {key.replace(/_/g, " ")}
-                    </span>
+                    <h3 className="text-xs font-bold uppercase tracking-wide text-slate-600 dark:text-slate-400">
+                      {formatSummaryFieldLabel(key)}
+                    </h3>
                     {item.isQuoteVerified ? (
                       <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600">
                         <CheckCircle2 className="h-3 w-3" />
@@ -218,7 +434,59 @@ export default async function SynthPaperDetailPage({
             </p>
           </section>
         )}
+
+        {/* Journal Authority Bridge */}
+        {work.journal && (
+          <section className="flex flex-col justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50/80 p-4 sm:flex-row sm:items-center dark:border-slate-800 dark:bg-slate-950/70">
+            <div className="space-y-1">
+              <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-slate-500">
+                <Library className="h-3.5 w-3.5 text-sky-600" />
+                Journal Profile
+              </div>
+              <p className="text-sm font-bold text-slate-950 dark:text-white">
+                {work.journal.title}
+              </p>
+              <p className="text-xs text-slate-600 dark:text-slate-400">
+                {[work.journal.publisher, work.journal.issn ? `ISSN ${work.journal.issn}` : null]
+                  .filter(Boolean)
+                  .join(" · ") || "Indexed in ScholarBase Journal Directory"}
+              </p>
+            </div>
+            <Link
+              href={`/journal-finder/${work.journal.id}`}
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+            >
+              View Journal Rankings &amp; Reviews
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </section>
+        )}
       </article>
+
+      {/* Lateral Related Papers Graph */}
+      {relatedPapers.length > 0 && (
+        <section aria-labelledby="related-papers-heading" className="space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <h2
+              id="related-papers-heading"
+              className="text-lg font-bold text-slate-950 dark:text-white"
+            >
+              More Analyzed Top-Tier Papers
+            </h2>
+            <Link
+              href="/synth/papers"
+              className="text-xs font-semibold text-sky-700 hover:underline dark:text-sky-400"
+            >
+              Browse all &rarr;
+            </Link>
+          </div>
+          <div className="grid gap-3">
+            {relatedPapers.map((rel) => (
+              <AnalyzedPaperCardItem key={rel.id} paper={rel} compact />
+            ))}
+          </div>
+        </section>
+      )}
     </main>
   );
 }

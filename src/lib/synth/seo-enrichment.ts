@@ -6,6 +6,7 @@ import { EXTRACTION_PRESETS } from "./constants";
 import { extractGroundedMatrixCells } from "./extractor";
 import { extractOaPdfInMemory } from "./oa-resolver";
 import { searchOpenAlexPapers } from "./openalex";
+import { hasRankedJournalQuality, mergeStructuredSummaries } from "./paper-seo";
 import type { ExtractedCellPayload, PaperCandidate } from "./types";
 
 const LOCK_KEY = "synth:seo-enrich:lock";
@@ -40,13 +41,7 @@ export function shouldPromoteWorkIndexable(
   candidate: PaperCandidate,
   cells: ExtractedCellPayload[],
 ): boolean {
-  const hasTier = Boolean(
-    candidate.journalTier &&
-      (candidate.journalTier.abdcRanking !== "NONE" ||
-        candidate.journalTier.scopusQuartile !== "NONE" ||
-        candidate.journalTier.wosIndex !== "NONE"),
-  );
-  if (!hasTier) return false;
+  if (!hasRankedJournalQuality(candidate.journalTier)) return false;
   const verifiedCount = cells.filter((c) => c.isQuoteVerified).length;
   return verifiedCount >= 3;
 }
@@ -95,13 +90,16 @@ export async function runSynthSeoEnrichment(options?: {
     const cursorRaw = await redis.get<number>(CURSOR_KEY).catch(() => 0);
     const offset = Number.isFinite(cursorRaw) && (cursorRaw ?? 0) >= 0 ? Number(cursorRaw) : 0;
 
-    // Select a small window of top-ranked journals with OpenAlex IDs
+    // Select top-ranked journals with OpenAlex IDs using populated /data tiers
+    // (ABDC A*/A, SJR Q1, JCR Q1, plus Scopus Q1 when added in future).
     const topJournals = await prisma.journal.findMany({
       where: {
         isDeleted: false,
         openAlexId: { not: null },
         OR: [
           { abdcRanking: { in: ["A_STAR", "A"] } },
+          { sjrQuartile: "Q1" },
+          { jcrQuartile: "Q1" },
           { scopusQuartile: "Q1" },
         ],
       },
@@ -203,6 +201,15 @@ export async function runSynthSeoEnrichment(options?: {
         return acc;
       }, {});
 
+      const existingWork = await prisma.literatureWork.findUnique({
+        where: { openAlexId: candidate.openAlexId },
+        select: { structuredSummary: true, slug: true },
+      });
+      const mergedSummary = mergeStructuredSummaries(
+        existingWork?.structuredSummary,
+        summarySnapshot,
+      );
+
       await prisma.literatureWork.upsert({
         where: { openAlexId: candidate.openAlexId },
         create: {
@@ -227,13 +234,14 @@ export async function runSynthSeoEnrichment(options?: {
           referencedWorks: candidate.referencedWorks,
           isEnriched: true,
           isIndexable,
-          structuredSummary: summarySnapshot,
+          structuredSummary: mergedSummary,
           enrichedAt: new Date(),
         },
         update: {
           isEnriched: true,
           isIndexable,
-          structuredSummary: summarySnapshot,
+          slug: existingWork?.slug ?? createSynthSlug(candidate.title),
+          structuredSummary: mergedSummary,
           enrichedAt: new Date(),
         },
       });

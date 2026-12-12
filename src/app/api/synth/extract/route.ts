@@ -18,6 +18,10 @@ import {
   getUtcDateKey,
   resolveGeminiApiKey,
 } from "@/lib/synth/extractor";
+import {
+  hasRankedJournalQuality,
+  mergeStructuredSummaries,
+} from "@/lib/synth/paper-seo";
 import { createClient } from "@/utils/supabase/server";
 
 export const runtime = "nodejs";
@@ -114,7 +118,22 @@ export async function POST(request: Request) {
   const [reviewPaper, columns] = await Promise.all([
     prisma.reviewPaper.findFirst({
       where: { id: reviewPaperId, projectId },
-      include: { work: true },
+      include: {
+        work: {
+          include: {
+            journal: {
+              select: {
+                abdcRanking: true,
+                sjrQuartile: true,
+                jcrQuartile: true,
+                scopusQuartile: true,
+                scopusIndexStatus: true,
+                wosIndex: true,
+              },
+            },
+          },
+        },
+      },
     }),
     prisma.extractionColumn.findMany({
       where: { projectId },
@@ -199,13 +218,19 @@ export async function POST(request: Request) {
       // or if not yet enriched; keep `isIndexable` strictly conservative until
       // full-text verified and journal-tier badged.
       const hasVerifiedQuote = extracted.some((c) => c.isQuoteVerified);
-      const hasQualityBadge = Boolean(
-        reviewPaper.work.abdcSnapshot ||
-          reviewPaper.work.scopusSnapshot ||
-          reviewPaper.work.wosSnapshot,
-      );
+      const hasQualityBadge =
+        hasRankedJournalQuality(reviewPaper.work.journal) ||
+        hasRankedJournalQuality({
+          abdcRanking: reviewPaper.work.abdcSnapshot,
+          scopusQuartile: reviewPaper.work.scopusSnapshot,
+          wosIndex: reviewPaper.work.wosSnapshot,
+        });
       const canPromoteIndexable =
         sourceBasis !== "ABSTRACT_ONLY" && hasVerifiedQuote && hasQualityBadge;
+      const mergedSummary = mergeStructuredSummaries(
+        reviewPaper.work.structuredSummary,
+        summarySnapshot,
+      );
 
       await tx.literatureWork.update({
         where: { id: reviewPaper.workId },
@@ -213,7 +238,7 @@ export async function POST(request: Request) {
           isEnriched: true,
           enrichedAt: new Date(),
           slug: reviewPaper.work.slug ?? createSynthSlug(reviewPaper.work.title),
-          structuredSummary: summarySnapshot,
+          structuredSummary: mergedSummary,
           ...(canPromoteIndexable ? { isIndexable: true } : {}),
         },
       });

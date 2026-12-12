@@ -40,6 +40,12 @@ export const SITEMAP_WARN_THRESHOLD = 45_000;
 export const JOURNAL_SITEMAP_SHARDS = 4;
 
 /**
+ * Shards for `/synth/papers/sitemap/[id].xml` — covers up to 100k indexed
+ * methodology breakdowns outside the root sitemap budget.
+ */
+export const PAPER_SITEMAP_SHARDS = 2;
+
+/**
  * Number of 50k files needed for `total` URLs.
  *
  * Kept here so the sitemap route and the sitemap-index route agree on shard
@@ -67,6 +73,14 @@ export function journalSitemapUrls(shardCount: number): string[] {
   );
 }
 
+/** Shard URLs for the ScholarSynth analyzed papers sitemap. */
+export function paperSitemapUrls(shardCount: number): string[] {
+  return Array.from(
+    { length: shardCount },
+    (_, id) => `${SITE_URL}/synth/papers/sitemap/${id}.xml`,
+  );
+}
+
 /** Indexable marketing and listing pages; the homepage is the empty string. */
 export const STATIC_PATHS = [
   "",
@@ -90,6 +104,7 @@ export const STATIC_PATHS = [
   "/help",
   "/shield",
   "/synth",
+  "/synth/papers",
   "/contact",
   "/about",
   "/careers",
