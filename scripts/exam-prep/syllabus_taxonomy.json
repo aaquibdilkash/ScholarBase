@@ -3194,6 +3194,238 @@
           ]
         }
       ]
+    },
+    {
+      "examType": "GATE",
+      "paperKind": "COMBINED",
+      "code": "CS",
+      "name": "Computer Science & Information Technology",
+      "slug": "gate-cs",
+      "units": [
+        {
+          "unitNumber": 1,
+          "code": "UNIT_1",
+          "title": "General Aptitude",
+          "slug": "unit-1-general-aptitude",
+          "topics": [
+            "Verbal aptitude: grammar, vocabulary and reading comprehension",
+            "Quantitative aptitude: numerical reasoning and data interpretation",
+            "Analytical aptitude: logical reasoning and spatial patterns"
+          ]
+        },
+        {
+          "unitNumber": 2,
+          "code": "UNIT_2",
+          "title": "Engineering Mathematics",
+          "slug": "unit-2-engineering-mathematics",
+          "topics": [
+            "Discrete mathematics: logic, sets, relations, functions, lattices and graph theory",
+            "Linear algebra: matrices, determinants, rank, eigenvalues and eigenvectors",
+            "Calculus: limits, continuity, differentiability, maxima-minima and integration",
+            "Probability: random variables, distributions, conditional probability and Bayes theorem"
+          ]
+        },
+        {
+          "unitNumber": 3,
+          "code": "UNIT_3",
+          "title": "Digital Logic",
+          "slug": "unit-3-digital-logic",
+          "topics": [
+            "Number representations and computer arithmetic",
+            "Boolean algebra, logic gates and minimisation",
+            "Combinational and sequential circuits, flip-flops and counters"
+          ]
+        },
+        {
+          "unitNumber": 4,
+          "code": "UNIT_4",
+          "title": "Computer Organization and Architecture",
+          "slug": "unit-4-computer-organization-and-architecture",
+          "topics": [
+            "Machine instructions, addressing modes and ALU design",
+            "Processor organisation, control unit and pipelining",
+            "Memory hierarchy, cache and virtual memory",
+            "I/O interface and interrupts"
+          ]
+        },
+        {
+          "unitNumber": 5,
+          "code": "UNIT_5",
+          "title": "Programming and Data Structures",
+          "slug": "unit-5-programming-and-data-structures",
+          "topics": [
+            "Programming in C: pointers, arrays, structures and recursion",
+            "Stacks, queues, linked lists and trees",
+            "Heaps, graphs and hashing"
+          ]
+        },
+        {
+          "unitNumber": 6,
+          "code": "UNIT_6",
+          "title": "Algorithms",
+          "slug": "unit-6-algorithms",
+          "topics": [
+            "Asymptotic complexity and recurrences",
+            "Searching, sorting and divide-and-conquer",
+            "Greedy and dynamic programming",
+            "Graph algorithms, shortest paths and minimum spanning trees"
+          ]
+        },
+        {
+          "unitNumber": 7,
+          "code": "UNIT_7",
+          "title": "Theory of Computation",
+          "slug": "unit-7-theory-of-computation",
+          "topics": [
+            "Finite automata, regular languages and expressions",
+            "Context-free grammars, pushdown automata and parsing",
+            "Turing machines, decidability and undecidability"
+          ]
+        },
+        {
+          "unitNumber": 8,
+          "code": "UNIT_8",
+          "title": "Compiler Design",
+          "slug": "unit-8-compiler-design",
+          "topics": [
+            "Lexical analysis and parsing techniques",
+            "Syntax-directed translation and intermediate code",
+            "Runtime environments, code generation and optimisation"
+          ]
+        },
+        {
+          "unitNumber": 9,
+          "code": "UNIT_9",
+          "title": "Operating Systems",
+          "slug": "unit-9-operating-systems",
+          "topics": [
+            "Processes, threads, scheduling and synchronisation",
+            "Deadlocks, memory management and virtual memory",
+            "File systems, disk scheduling and I/O"
+          ]
+        },
+        {
+          "unitNumber": 10,
+          "code": "UNIT_10",
+          "title": "Databases",
+          "slug": "unit-10-databases",
+          "topics": [
+            "ER model, relational algebra and SQL",
+            "Normal forms, functional dependencies and transactions",
+            "Concurrency control, recovery and indexing"
+          ]
+        },
+        {
+          "unitNumber": 11,
+          "code": "UNIT_11",
+          "title": "Computer Networks",
+          "slug": "unit-11-computer-networks",
+          "topics": [
+            "Layered architecture, OSI and TCP/IP models",
+            "Data link layer, MAC protocols and Ethernet",
+            "Network layer, routing algorithms and IP addressing",
+            "Transport layer, TCP/UDP and application protocols"
+          ]
+        }
+      ]
+    },
+    {
+      "examType": "GATE",
+      "paperKind": "COMBINED",
+      "code": "DA",
+      "name": "Data Science & Artificial Intelligence",
+      "slug": "gate-da",
+      "units": [
+        {
+          "unitNumber": 1,
+          "code": "UNIT_1",
+          "title": "General Aptitude",
+          "slug": "unit-1-general-aptitude",
+          "topics": [
+            "Verbal aptitude: grammar, vocabulary and reading comprehension",
+            "Quantitative aptitude: numerical reasoning and data interpretation",
+            "Analytical aptitude: logical reasoning and spatial patterns"
+          ]
+        },
+        {
+          "unitNumber": 2,
+          "code": "UNIT_2",
+          "title": "Probability and Statistics",
+          "slug": "unit-2-probability-and-statistics",
+          "topics": [
+            "Random variables, distributions and expectation",
+            "Joint, marginal and conditional distributions",
+            "Estimation, confidence intervals and hypothesis testing"
+          ]
+        },
+        {
+          "unitNumber": 3,
+          "code": "UNIT_3",
+          "title": "Linear Algebra",
+          "slug": "unit-3-linear-algebra",
+          "topics": [
+            "Vector spaces, linear transformations and matrices",
+            "Determinants, rank and systems of linear equations",
+            "Eigenvalues, eigenvectors, orthogonality and projection"
+          ]
+        },
+        {
+          "unitNumber": 4,
+          "code": "UNIT_4",
+          "title": "Calculus and Optimization",
+          "slug": "unit-4-calculus-and-optimization",
+          "topics": [
+            "Limits, continuity, differentiation and integration",
+            "Partial derivatives, gradients and maxima-minima",
+            "Linear programming, convex optimisation and gradient methods"
+          ]
+        },
+        {
+          "unitNumber": 5,
+          "code": "UNIT_5",
+          "title": "Programming, Data Structures and Algorithms",
+          "slug": "unit-5-programming-data-structures-and-algorithms",
+          "topics": [
+            "Programming constructs, recursion and complexity",
+            "Linear and nonlinear data structures",
+            "Sorting, searching, dynamic programming and graph algorithms"
+          ]
+        },
+        {
+          "unitNumber": 6,
+          "code": "UNIT_6",
+          "title": "Database Management and Warehousing",
+          "slug": "unit-6-database-management-and-warehousing",
+          "topics": [
+            "ER modelling, relational algebra and SQL",
+            "Normalisation, transactions and concurrency control",
+            "Data warehousing, OLAP and dimensional modelling"
+          ]
+        },
+        {
+          "unitNumber": 7,
+          "code": "UNIT_7",
+          "title": "Machine Learning",
+          "slug": "unit-7-machine-learning",
+          "topics": [
+            "Regression, classification and regularisation",
+            "Bayesian learning, decision trees and ensembles",
+            "Neural networks, SVM and unsupervised learning",
+            "Model evaluation, bias-variance and feature engineering"
+          ]
+        },
+        {
+          "unitNumber": 8,
+          "code": "UNIT_8",
+          "title": "Artificial Intelligence",
+          "slug": "unit-8-artificial-intelligence",
+          "topics": [
+            "Search algorithms, heuristics and game playing",
+            "Logic, knowledge representation and inference",
+            "Planning, probabilistic reasoning and NLP basics"
+          ]
+        }
+      ]
     }
   ]
 }

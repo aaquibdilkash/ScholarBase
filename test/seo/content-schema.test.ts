@@ -13,7 +13,7 @@ import {
   buildContentJsonLd,
   plainText,
 } from "@/lib/schema";
-import { serializeJsonLd } from "@/lib/seo";
+import { buildMetadata, serializeJsonLd } from "@/lib/seo";
 import { SITE_URL } from "@/constants/seo";
 
 describe("CONTENT_SCHEMA", () => {
@@ -191,6 +191,30 @@ describe("plainText", () => {
     expect(plainText("   ")).toBeUndefined();
     expect(plainText(null)).toBeUndefined();
     expect(plainText(undefined)).toBeUndefined();
+  });
+
+  it("turns LaTeX into readable plain text for titles and descriptions", () => {
+    const formula = String.raw`Let $A = \left(I_n - \frac{1}{n}\mathbf{1}\mathbf{1}^T\right)$. Find $\max_{x \in S} x^T A x$.`;
+    const text = plainText(formula);
+    expect(text).toContain("I_n - 1/n11^T");
+    expect(text).toContain("max_x ∈ S x^T A x");
+    expect(text).not.toContain("\\");
+    expect(text).not.toContain("$");
+  });
+});
+
+describe("buildMetadata math cleanup", () => {
+  it("cleans LaTeX from browser, social, and search metadata", () => {
+    const metadata = buildMetadata({
+      title: String.raw`$\frac{1}{n}$ question`,
+      description: String.raw`Solve $\max_{x \in S} x^T A x$.`,
+      keywords: [String.raw`$\mathbb{R}^n$`],
+    });
+    expect(metadata.title).toBe("1/n question | ScholarBase");
+    expect(metadata.description).toBe("Solve max_x ∈ S x^T A x.");
+    expect(metadata.keywords).toEqual(["R^n"]);
+    expect(metadata.openGraph?.title).toBe(metadata.title);
+    expect(metadata.twitter?.description).toBe(metadata.description);
   });
 });
 

@@ -279,6 +279,7 @@ describe("exam-prep server actions", () => {
           OR: [
             { answerStatus: "DROPPED" },
             { correctOptionIds: { isEmpty: false } },
+            { questionType: "NUMERIC_ENTRY", correctAnswerText: { not: null } },
           ],
         }),
       }),

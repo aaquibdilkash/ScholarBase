@@ -46,6 +46,9 @@ interface ResultProps {
         stem: string;
         options: unknown;
         correctOptionIds: string[];
+        questionType?: string;
+        correctAnswerText?: string | null;
+        acceptedAnswers?: unknown;
         answerStatus: string;
         explanation?: string | null;
         marks: number;
@@ -331,7 +334,12 @@ export function MockResultView({ attempt, rankSummary, leaderboard }: ResultProp
 
                 <RichContent content={q.stem} compact={true} className="text-sm" />
 
-                <div className="grid gap-1.5 text-xs sm:grid-cols-2">
+                {q.questionType === "NUMERIC_ENTRY" ? (
+                  <div className="grid gap-2 rounded-lg border border-slate-200 p-3 text-sm dark:border-slate-700 sm:grid-cols-2">
+                    <p><strong>Your answer:</strong> {resp.selectedOptionIds[0] || "Unanswered"}</p>
+                    <p><strong>Official answer:</strong> {q.correctAnswerText || "Pending"}</p>
+                  </div>
+                ) : <div className="grid gap-1.5 text-xs sm:grid-cols-2">
                   {opts.map((opt) => {
                     const picked = resp.selectedOptionIds.includes(opt.id);
                     const right = q.correctOptionIds.includes(opt.id);
@@ -346,11 +354,22 @@ export function MockResultView({ attempt, rankSummary, leaderboard }: ResultProp
                               : "border-slate-200 dark:border-slate-700"
                         }`}
                       >
-                        <strong>({opt.label})</strong> {opt.text}
+                        <div>
+                          <strong>({opt.label})</strong> {opt.text}
+                          {opt.imageUrl ? (
+                            // eslint-disable-next-line @next/next/no-img-element -- remote option content; project images are unoptimized.
+                            <img
+                              src={opt.imageUrl}
+                              alt={`Option ${opt.label}`}
+                              loading="lazy"
+                              className="mt-1 max-h-36 w-auto rounded border border-slate-200 bg-white object-contain dark:border-slate-700"
+                            />
+                          ) : null}
+                        </div>
                       </div>
                     );
                   })}
-                </div>
+                </div>}
 
                 {q.explanation ? (
                   <div className="rounded-xl bg-slate-50 p-3 text-xs dark:bg-slate-800/60">

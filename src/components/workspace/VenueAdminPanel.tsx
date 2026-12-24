@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
 import Image from "next/image";
 import { Image as ImageIcon, Loader2, Pencil, Search, Trash2, X } from "lucide-react";
@@ -11,17 +11,22 @@ import {
   deleteVenueAction,
   grantEditorialRoleAction,
   revokeEditorialRoleAction,
+  searchEditorialRoleAccountsAction,
   setVenuePublishedAction,
   type VenueActionResult,
+  type EditorialAccountCandidate,
 } from "@/app/actions/publishing";
 import { ActionResultMessage } from "@/components/workspace/ActionResultMessage";
 import { CharacterCounter } from "@/components/ui/CharacterCounter";
 import { FieldLabel } from "@/components/ui/FieldLabel";
 import { Select } from "@/components/ui/Select";
+import { TextField } from "@/components/ui/TextField";
+import { ConfirmationModal } from "@/components/ui/ConfirmationModal";
 import { ContentImageUploadField } from "@/components/upload/ContentImageUploadField";
 import { SetupProgress, type SetupProgressStep } from "@/components/workspace/SetupProgress";
 import { useToast } from "@/components/ui/Toast";
 import { useFormDraft, useResetDraftOnSuccess } from "@/hooks/useFormDraft";
+import { useDebouncedTerm } from "@/hooks/useDebouncedTerm";
 import { formatDateTime } from "@/utils/date";
 import {
   MAX_VENUE_NAME,
@@ -218,11 +223,48 @@ function VenueCard({ venue }: { venue: VenueAdminRow }) {
   const [revokeState, revokeAction] = useActionState(revokeEditorialRoleAction, EMPTY_RESULT);
   const [deleteState, deleteAction] = useActionState(deleteVenueAction, EMPTY_RESULT);
   const [roles, setRoles] = useState(venue.roles);
+  const [accountQuery, setAccountQuery] = useState("");
+  const [selectedAccount, setSelectedAccount] = useState<EditorialAccountCandidate | null>(null);
+  const [accountMatches, setAccountMatches] = useState<EditorialAccountCandidate[]>([]);
+  const [searchingAccounts, setSearchingAccounts] = useState(false);
+  const { appliedQuery } = useDebouncedTerm(accountQuery, { minLength: 3 });
   const [removed, setRemoved] = useState(false);
+  const [confirmation, setConfirmation] = useState<"publish" | "delete" | null>(null);
+  const publishFormRef = useRef<HTMLFormElement>(null);
+  const deleteFormRef = useRef<HTMLFormElement>(null);
+  const confirmationAccepted = useRef(false);
   const { toast } = useToast();
 
   useEffect(() => {
-    if (roleState.success) setRoles(venue.roles);
+    if (!appliedQuery || selectedAccount?.email.toLowerCase() === appliedQuery.toLowerCase()) {
+      setAccountMatches([]);
+      setSearchingAccounts(false);
+      return;
+    }
+    let cancelled = false;
+    setSearchingAccounts(true);
+    searchEditorialRoleAccountsAction(appliedQuery)
+      .then((results) => {
+        if (!cancelled) setAccountMatches(results);
+      })
+      .catch(() => {
+        if (!cancelled) setAccountMatches([]);
+      })
+      .finally(() => {
+        if (!cancelled) setSearchingAccounts(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [appliedQuery, selectedAccount?.email]);
+
+  useEffect(() => {
+    if (roleState.success) {
+      setRoles(venue.roles);
+      setAccountQuery("");
+      setSelectedAccount(null);
+      setAccountMatches([]);
+    }
     if (!roleState.success && roleState.message) setRoles(venue.roles);
     if (revokeState.success) setRoles(venue.roles);
     if (!revokeState.success && revokeState.message) setRoles(venue.roles);
@@ -347,12 +389,15 @@ function VenueCard({ venue }: { venue: VenueAdminRow }) {
       )}
 
       <form
+        ref={publishFormRef}
         action={publishAction}
         className="mt-4 mb-4"
         onSubmit={(event) => {
-          if (!venue.isPublished && !window.confirm(`Publish ${venue.name}? It will become visible to authors and search.`)) {
+          if (!venue.isPublished && !confirmationAccepted.current) {
             event.preventDefault();
+            setConfirmation("publish");
           }
+          confirmationAccepted.current = false;
         }}
       >
         <input type="hidden" name="venueId" value={venue.id} />
@@ -368,12 +413,15 @@ function VenueCard({ venue }: { venue: VenueAdminRow }) {
 
       {!venue.isPublished && (
         <form
+          ref={deleteFormRef}
           action={deleteAction}
           className="mt-3"
           onSubmit={(event) => {
-            if (!window.confirm(`Delete the empty draft venue “${venue.name}”? This cannot be undone.`)) {
+            if (!confirmationAccepted.current) {
               event.preventDefault();
+              setConfirmation("delete");
             }
+            confirmationAccepted.current = false;
           }}
         >
           <input type="hidden" name="venueId" value={venue.id} />
@@ -442,34 +490,72 @@ function VenueCard({ venue }: { venue: VenueAdminRow }) {
           onSubmit={(event) => {
             const data = new FormData(event.currentTarget);
             const email = String(data.get("email") ?? "").trim().toLowerCase();
+            const userId = String(data.get("userId") ?? "");
             const roleTitle = String(data.get("roleTitle") ?? "");
             if (!email || !roleTitle) return;
             setRoles((current) => [
               ...current.filter((role) => !(role.userEmail === email && role.roleTitle === roleTitle)),
               {
-                id: `optimistic-${venue.id}-${email}-${roleTitle}`,
+                id: `optimistic-${venue.id}-${userId || email}-${roleTitle}`,
                 roleTitle,
-                userName: null,
-                userHandle: null,
-                userEmail: email,
+                userName: selectedAccount?.name ?? null,
+                userHandle: selectedAccount?.handle ?? null,
+                userEmail: selectedAccount?.email ?? email,
               },
             ]);
           }}
           className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-[1fr_auto_auto]"
         >
           <input type="hidden" name="venueId" value={venue.id} />
+          <input type="hidden" name="userId" value={selectedAccount?.id ?? ""} />
           <div>
-            <label htmlFor={`role-email-${venue.id}`} className="sb-label">
-              Account email
-            </label>
-            <input
+            <TextField
               id={`role-email-${venue.id}`}
               name="email"
-              type="email"
+              type="text"
               required
-              className="sb-input"
-              placeholder="editor@institution.ac.in"
+              maxLength={320}
+              label="Scholar or account email"
+              tip="Search by account name, @username, or email. Select an existing account, or type its exact email."
+              autoComplete="off"
+              value={accountQuery}
+              onValueChange={(value) => {
+                setAccountQuery(value);
+                if (selectedAccount && value.toLowerCase() !== selectedAccount.email.toLowerCase()) {
+                  setSelectedAccount(null);
+                }
+              }}
+              placeholder="Name, @username, or editor@institution.edu"
             />
+            {searchingAccounts || accountMatches.length > 0 ? (
+              <div className="mt-1.5 rounded-xl border border-(--card-border) bg-(--card-bg) p-2 shadow-sm">
+                {searchingAccounts ? (
+                  <p className="px-2 py-1 text-xs text-slate-500 dark:text-slate-400">Searching accounts…</p>
+                ) : (
+                  <ul role="listbox" aria-label="Matching ScholarBase accounts" className="space-y-1">
+                    {accountMatches.map((candidate) => (
+                      <li key={candidate.id}>
+                        <button
+                          type="button"
+                          role="option"
+                          aria-selected={selectedAccount?.id === candidate.id}
+                          onClick={() => {
+                            setSelectedAccount(candidate);
+                            setAccountQuery(candidate.email);
+                            setAccountMatches([]);
+                          }}
+                          className="w-full rounded-lg px-2.5 py-1.5 text-left text-xs hover:bg-slate-100 dark:hover:bg-slate-800"
+                        >
+                          <span className="font-medium text-slate-900 dark:text-slate-100">{candidate.name ?? candidate.handle ?? candidate.email}</span>
+                          {candidate.handle ? <span className="ml-1 text-slate-500 dark:text-slate-400">@{candidate.handle}</span> : null}
+                          <span className="block text-slate-500 dark:text-slate-400">{candidate.email}</span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            ) : null}
           </div>
           <div>
             <label htmlFor={`role-title-${venue.id}`} className="sb-label">
@@ -496,6 +582,24 @@ function VenueCard({ venue }: { venue: VenueAdminRow }) {
         </form>
         <ActionResultMessage state={roleState} />
       </div>
+      <ConfirmationModal
+        isOpen={confirmation !== null}
+        onClose={() => setConfirmation(null)}
+        onConfirm={() => {
+          confirmationAccepted.current = true;
+          if (confirmation === "publish") publishFormRef.current?.requestSubmit();
+          if (confirmation === "delete") deleteFormRef.current?.requestSubmit();
+          setConfirmation(null);
+        }}
+        title={confirmation === "delete" ? "Delete draft venue?" : "Publish venue?"}
+        message={confirmation === "delete"
+          ? `Delete the empty draft venue “${venue.name}”? This cannot be undone.`
+          : `Publish ${venue.name}? It will become visible to authors and search.`}
+        isConfirming={false}
+        confirmLabel={confirmation === "delete" ? "Delete draft" : "Publish venue"}
+        confirmVariant="destructive"
+        confirmingLabel={confirmation === "delete" ? "Deleting…" : "Publishing…"}
+      />
     </article>
   );
 }

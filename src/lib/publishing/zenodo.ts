@@ -1,7 +1,5 @@
 import "server-only";
 
-import { MANUSCRIPT_PDF_MIME } from "@/lib/publishing/constants";
-
 /**
  * Zenodo deposit client.
  *
@@ -209,7 +207,9 @@ export async function uploadZenodoFile(
     `${bucketUrl.replace(/\/+$/, "")}/${encodeURIComponent(fileName)}`,
     {
       method: "PUT",
-      headers: { "Content-Type": MANUSCRIPT_PDF_MIME },
+      // Zenodo's pre-signed bucket endpoint requires generic binary bytes,
+      // even though the deposited record describes the file as a PDF.
+      headers: { "Content-Type": "application/octet-stream" },
       body: pdf,
     },
   );

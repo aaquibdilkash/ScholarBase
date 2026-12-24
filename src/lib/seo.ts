@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { stripHtmlTags } from "@/lib/html";
+import { stripHtmlTags, stripLatexMarkup } from "@/lib/html";
 import {
   DEFAULT_SEO_IMAGE,
   SEO_SITE,
@@ -25,7 +25,7 @@ const absoluteUrl = (value: string): string =>
  * Pages that already strip manually are unaffected (stripping is idempotent).
  */
 const truncate = (text: string, max = 158): string => {
-  const clean = stripHtmlTags(text || "").replace(/\s+/g, " ").trim();
+  const clean = stripLatexMarkup(stripHtmlTags(text || ""));
   if (!clean) return "";
   if (clean.length <= max) return clean;
   return `${clean.slice(0, max).trimEnd()}…`;
@@ -48,7 +48,8 @@ export function buildMetadata(options: BuildMetadataOptions): Metadata {
   const url = options.path ? absoluteUrl(options.path) : SITE_URL;
   const image = options.image && options.image.trim() ? absoluteUrl(options.image) : absoluteUrl(DEFAULT_SEO_IMAGE);
   const description = truncate(options.description);
-  const title = formatPageTitle(options.title);
+  const cleanTitle = stripLatexMarkup(stripHtmlTags(options.title));
+  const title = formatPageTitle(cleanTitle);
   const type = options.type ?? "website";
   const publishedTime = options.publishedTime ? new Date(options.publishedTime).toISOString() : undefined;
   const modifiedTime = options.modifiedTime ? new Date(options.modifiedTime).toISOString() : undefined;
@@ -56,7 +57,9 @@ export function buildMetadata(options: BuildMetadataOptions): Metadata {
   return {
     title,
     description,
-    ...(options.keywords && options.keywords.length ? { keywords: options.keywords } : {}),
+    ...(options.keywords && options.keywords.length
+      ? { keywords: options.keywords.map((keyword) => stripLatexMarkup(stripHtmlTags(keyword))) }
+      : {}),
     alternates: { canonical: url },
     openGraph: {
       type,
@@ -69,7 +72,7 @@ export function buildMetadata(options: BuildMetadataOptions): Metadata {
       ...(modifiedTime ? { modifiedTime } : {}),
       ...(options.section ? { section: options.section } : {}),
       ...(options.author ? { authors: [options.author] } : {}),
-      images: [{ url: image, width: 1200, height: 630, alt: options.title }],
+      images: [{ url: image, width: 1200, height: 630, alt: cleanTitle }],
     },
     twitter: {
       card: "summary_large_image",
@@ -154,7 +157,7 @@ export const SITE_JSON_LD = buildSiteJsonLd();
 /** Metadata for private / auth-gated / form pages that should never be indexed. */
 export function buildNoindexMetadata(title = SITE_NAME): Metadata {
   return {
-    title,
+    title: stripLatexMarkup(stripHtmlTags(title)),
     robots: {
       index: false,
       follow: false,

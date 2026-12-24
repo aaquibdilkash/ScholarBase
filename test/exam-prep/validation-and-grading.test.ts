@@ -4,10 +4,12 @@ import {
   detectQuestionOptionCorruption,
   gradeMockAttempt,
   gradeSingleResponse,
+  isNumericAnswerCorrect,
   isQuestionIndexable,
   normalizeQuestionOptions,
   stripOptionNumberPrefix,
   validateQuestionOptionsAndKey,
+  validateQuestionAnswerKey,
 } from "@/lib/exam-prep/validation";
 import {
   getSubjectDefBySlug,
@@ -404,5 +406,54 @@ describe("exam-prep CBT grading", () => {
     );
     expect(res.isCorrect).toBe(false);
     expect(res.awardedMarks).toBe(0);
+  });
+
+  it("grades numeric exact values and accepted ranges, including range text", () => {
+    expect(isNumericAnswerCorrect("1", "1 to 1", [{ min: 1, max: 1 }])).toBe(true);
+    expect(isNumericAnswerCorrect("1.25", null, [{ min: 1, max: 1.5 }])).toBe(true);
+    expect(isNumericAnswerCorrect("1.51", null, [{ min: 1, max: 1.5 }])).toBe(false);
+    expect(isNumericAnswerCorrect("1 to 1", "1 to 1")).toBe(false);
+    expect(isNumericAnswerCorrect("", "1", null)).toBe(false);
+  });
+
+  it("grades numeric mock responses from the server answer key", () => {
+    const q = {
+      id: "nat-1",
+      questionType: "NUMERIC_ENTRY",
+      correctOptionIds: [],
+      correctAnswerText: "1 to 1",
+      acceptedAnswers: [{ min: 1, max: 1 }],
+      answerStatus: "SINGLE" as const,
+      marks: 2,
+      negativeMarks: 0,
+    };
+    expect(gradeSingleResponse(q, ["1"])).toMatchObject({ isCorrect: true, awardedMarks: 2 });
+    expect(gradeSingleResponse(q, ["2"])).toMatchObject({ isCorrect: false, awardedMarks: 0 });
+    expect(gradeSingleResponse({ ...q, negativeMarks: 0.5 }, ["2"]).awardedMarks).toBe(-0.5);
+  });
+
+  it("validates NAT keys without choice options and keeps unkeyed NAT questions unanswered", () => {
+    expect(validateQuestionAnswerKey({
+      questionType: "NUMERIC_ENTRY", options: [], correctOptionIds: [],
+      correctAnswerText: "1 to 1", answerStatus: "SINGLE",
+    })).toMatchObject({ ok: true, correctAnswerText: "1 to 1", acceptedAnswers: [{ min: 1, max: 1 }], options: [] });
+    expect(validateQuestionAnswerKey({
+      questionType: "NUMERIC_ENTRY", options: [], correctOptionIds: [],
+      correctAnswerText: null, answerStatus: "SINGLE",
+    })).toMatchObject({ ok: true, answerStatus: "UNANSWERED" });
+    expect(validateQuestionAnswerKey({
+      questionType: "NUMERIC_ENTRY", options: [], correctOptionIds: [],
+      acceptedAnswers: [{ min: -1, max: 1 }], answerStatus: "UNANSWERED",
+    })).toMatchObject({ ok: true, answerStatus: "SINGLE", correctAnswerText: "-1 to 1" });
+  });
+
+  it("requires an exact option set for GATE multiple-answer questions", () => {
+    const question = {
+      id: "msq-1", questionType: "MULTIPLE_ANSWER", correctOptionIds: ["A", "C"],
+      answerStatus: "MULTIPLE" as const, marks: 2, negativeMarks: 0,
+    };
+    expect(gradeSingleResponse(question, ["A", "C"]).isCorrect).toBe(true);
+    expect(gradeSingleResponse(question, ["A"]).isCorrect).toBe(false);
+    expect(gradeSingleResponse(question, ["A", "B", "C"]).isCorrect).toBe(false);
   });
 });

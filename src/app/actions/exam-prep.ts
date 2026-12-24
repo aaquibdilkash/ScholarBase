@@ -48,7 +48,7 @@ import {
   submitMockAttemptSchema,
   updateExamQuestionSchema,
   updateQuestionAnswerSchema,
-  validateQuestionOptionsAndKey,
+  validateQuestionAnswerKey,
 } from "@/lib/exam-prep/validation";
 import { INITIAL_SYLLABUS_SUBJECTS } from "@/lib/exam-prep/syllabus";
 
@@ -366,17 +366,13 @@ export async function createExamQuestion(rawInput: unknown) {
     }
   }
 
-  const optCheck = validateQuestionOptionsAndKey(
-    input.options,
-    input.correctOptionIds,
-    input.answerStatus,
-    input.stem,
-  );
+  const optCheck = validateQuestionAnswerKey({ ...input, stem: input.stem });
   if (!optCheck.ok) {
     return { success: false as const, error: optCheck.error };
   }
   const normalizedOpts = optCheck.options;
   const normalizedCorrectIds = optCheck.correctOptionIds;
+  const answerStatus = optCheck.answerStatus ?? input.answerStatus;
 
   try {
     assertRichTextWithinLimit(input.stem, MAX_QUESTION_STEM, "Question Stem");
@@ -430,9 +426,11 @@ export async function createExamQuestion(rawInput: unknown) {
     stem: promotedStem.publishedHtml,
     options: normalizedOpts,
     correctOptionIds: normalizedCorrectIds,
-    answerStatus: input.answerStatus,
+    answerStatus,
     explanation: publishedExplanation,
     unitId: input.unitId,
+    questionType: input.questionType,
+    correctAnswerText: optCheck.correctAnswerText,
   });
 
   const created = await prisma.$transaction(async (tx) => {
@@ -440,7 +438,7 @@ export async function createExamQuestion(rawInput: unknown) {
       data: {
         slug,
         isIndexable: indexable,
-        reviewStatus: input.answerStatus === "UNANSWERED" ? "NEEDS_REVIEW" : "VERIFIED",
+        reviewStatus: answerStatus === "UNANSWERED" ? "NEEDS_REVIEW" : "VERIFIED",
         examType: input.examType,
         paperKind: input.paperKind,
         subjectId: subject.id,
@@ -458,7 +456,9 @@ export async function createExamQuestion(rawInput: unknown) {
         imageAlt: input.imageAlt ?? null,
         options: normalizedOpts as unknown as Prisma.InputJsonValue,
         correctOptionIds: normalizedCorrectIds,
-        answerStatus: input.answerStatus,
+        correctAnswerText: optCheck.correctAnswerText,
+        acceptedAnswers: optCheck.acceptedAnswers as Prisma.InputJsonValue | undefined,
+        answerStatus,
         explanation: publishedExplanation,
         sourceNotes: input.sourceNotes ?? null,
         authorId: user.id,
@@ -696,17 +696,13 @@ export async function updateExamQuestion(rawInput: unknown) {
     }
   }
 
-  const optCheck = validateQuestionOptionsAndKey(
-    input.options,
-    input.correctOptionIds,
-    input.answerStatus,
-    input.stem,
-  );
+  const optCheck = validateQuestionAnswerKey({ ...input, stem: input.stem });
   if (!optCheck.ok) {
     return { success: false as const, error: optCheck.error };
   }
   const normalizedOpts = optCheck.options;
   const normalizedCorrectIds = optCheck.correctOptionIds;
+  const answerStatus = optCheck.answerStatus ?? input.answerStatus;
 
   try {
     assertRichTextWithinLimit(input.stem, MAX_QUESTION_STEM, "Question Stem");
@@ -756,9 +752,11 @@ export async function updateExamQuestion(rawInput: unknown) {
     stem: promotedStem.publishedHtml,
     options: normalizedOpts,
     correctOptionIds: normalizedCorrectIds,
-    answerStatus: input.answerStatus,
+    answerStatus,
     explanation: publishedExplanation,
     unitId: input.unitId,
+    questionType: input.questionType,
+    correctAnswerText: optCheck.correctAnswerText,
   });
 
   const nextUnitId = input.unitId ?? null;
@@ -767,7 +765,7 @@ export async function updateExamQuestion(rawInput: unknown) {
       where: { id: existing.id },
       data: {
         isIndexable: indexable,
-        reviewStatus: input.answerStatus === "UNANSWERED" ? "NEEDS_REVIEW" : "VERIFIED",
+        reviewStatus: answerStatus === "UNANSWERED" ? "NEEDS_REVIEW" : "VERIFIED",
         paperKind: input.paperKind,
         subjectId: subject.id,
         unitId: nextUnitId,
@@ -777,7 +775,9 @@ export async function updateExamQuestion(rawInput: unknown) {
         imageUrl: promotedStem.coverUrl ?? null,
         options: normalizedOpts as unknown as Prisma.InputJsonValue,
         correctOptionIds: normalizedCorrectIds,
-        answerStatus: input.answerStatus,
+        correctAnswerText: optCheck.correctAnswerText,
+        acceptedAnswers: optCheck.acceptedAnswers as Prisma.InputJsonValue | undefined,
+        answerStatus,
         explanation: publishedExplanation,
         editedAt: new Date(),
       },
@@ -1226,6 +1226,7 @@ export async function startMockAttempt(rawInput: unknown) {
         OR: [
           { answerStatus: "DROPPED" },
           { correctOptionIds: { isEmpty: false } },
+          { questionType: "NUMERIC_ENTRY", correctAnswerText: { not: null } },
         ],
         ...(input.paperId ? { paperId: input.paperId } : {}),
         ...(input.subjectId ? { subjectId: input.subjectId } : {}),
@@ -1411,6 +1412,9 @@ export async function submitMockAttempt(rawInput: unknown) {
         select: {
           id: true,
           correctOptionIds: true,
+          questionType: true,
+          correctAnswerText: true,
+          acceptedAnswers: true,
           answerStatus: true,
           marks: true,
           negativeMarks: true,
@@ -1421,6 +1425,9 @@ export async function submitMockAttempt(rawInput: unknown) {
         select: {
           id: true,
           correctOptionIds: true,
+          questionType: true,
+          correctAnswerText: true,
+          acceptedAnswers: true,
           answerStatus: true,
           marks: true,
           negativeMarks: true,
@@ -1525,7 +1532,10 @@ export async function getMockAttemptResultAndLeaderboard(attemptId: string) {
               questionNumber: true,
               stem: true,
               options: true,
+              questionType: true,
               correctOptionIds: true,
+              correctAnswerText: true,
+              acceptedAnswers: true,
               answerStatus: true,
               explanation: true,
               marks: true,

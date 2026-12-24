@@ -1133,6 +1133,25 @@ export async function createDirectSubmissionAction(
   const check = await verifySubmissionUpload(auth.user.id, input);
   if (!check.ok) return submitFail(check.message);
 
+  const identicalRejectedSubmission = await prisma.manuscript.findFirst({
+    where: {
+      venueId: venue.id,
+      status: { in: ["DESK_REJECTED", "REJECTED"] },
+      files: { some: { kind: "MANUSCRIPT", sha256: check.sha256 } },
+    },
+    select: { id: true },
+  });
+  if (identicalRejectedSubmission) {
+    const referencedUpload = await prisma.manuscriptFile.findFirst({
+      where: { filePath: input.filePath },
+      select: { id: true },
+    });
+    if (!referencedUpload) await deleteManuscriptObject(input.filePath);
+    return submitFail(
+      "This exact manuscript file was already rejected by this venue. Submit a substantively revised PDF or contact the editorial office about an appeal.",
+    );
+  }
+
   const keywords = parseManuscriptKeywords(input.keywordsRaw).join(", ");
   const jelCodes = parseManuscriptJelCodes(input.jelCodesRaw).join(", ");
 
@@ -1183,7 +1202,7 @@ export async function createDirectSubmissionAction(
     venueId: venue.id,
     actorId: auth.user.id,
     manuscriptId: created.id,
-    title: `New submission at ${venue.name}`,
+    title: `[${venue.type === "JOURNAL" ? "Journal" : "Conference"}] New submission at ${venue.name}`,
     body: `${input.title} was submitted.`,
   });
 

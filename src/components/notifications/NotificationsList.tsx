@@ -136,6 +136,10 @@ export function NotificationCard({
   const displayTitle = notification.type === "content-published"
     ? formatPublishedContentTitle(notification.title, actorName, notification.targetType)
     : canonicalizeActorPrefix(notification.title, actorName);
+  const venueTypeMatch = /^\[(Journal|Conference)\]\s*/.exec(displayTitle);
+  const visibleTitle = venueTypeMatch
+    ? displayTitle.slice(venueTypeMatch[0].length)
+    : displayTitle;
   const displayBody = canonicalizeActorPrefix(
     formatNotificationPreview(notification.body),
     actorName,
@@ -172,8 +176,13 @@ export function NotificationCard({
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2">
           <p className="font-semibold text-slate-950 dark:text-slate-100 wrap-anywhere">
-            {displayTitle}
+            {visibleTitle}
           </p>
+          {venueTypeMatch ? (
+            <span className="rounded-full border border-blue-200 bg-blue-50 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-blue-700 dark:border-blue-500/30 dark:bg-blue-500/10 dark:text-blue-300">
+              {venueTypeMatch[1]}
+            </span>
+          ) : null}
           <span className="rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400">
             {typeLabel(notification.type)}
           </span>

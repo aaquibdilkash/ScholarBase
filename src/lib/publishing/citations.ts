@@ -10,6 +10,8 @@
  * wrapper object, so it is normalised once at this boundary.
  */
 
+import { stripHtmlTags, stripLatexMarkup } from "@/lib/html";
+
 export type CitationAuthor = {
   name: string;
   affiliation?: string | null;
@@ -339,15 +341,16 @@ export function buildHighwireMeta(
   venue: CitationVenue,
   urls: { articleUrl: string; pdfUrl: string | null },
 ): Record<string, string | string[]> {
+  const title = stripLatexMarkup(stripHtmlTags(article.title));
   const meta: Record<string, string | string[]> = {
-    citation_title: article.title,
+    citation_title: title,
     citation_author: article.authors.map((author) => author.name),
     citation_publication_date: highwireDate(article.publishedAt) ?? "",
     citation_publisher: venue.publisherName,
     citation_abstract_html_url: urls.articleUrl,
     // Dublin Core and PRISM provide fallbacks for harvesters that do not
     // implement the Highwire vocabulary completely.
-    "dc.title": article.title,
+    "dc.title": title,
     "dc.creator": article.authors.map((author) => author.name),
     "dc.publisher": venue.publisherName,
     "dc.relation.ispartof": venue.name,

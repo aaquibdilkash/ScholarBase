@@ -122,7 +122,9 @@ export default async function ExamQuestionDetailPage({
     topCommunityAnswer?.content ??
     (question.answerStatus === "DROPPED"
       ? "Dropped question by official final answer key."
-      : `Correct Option: (${question.correctOptionIds.join(", ")})`);
+      : question.questionType === "NUMERIC_ENTRY"
+        ? `Official numeric answer: ${question.correctAnswerText ?? "pending"}`
+        : `Correct Option: (${question.correctOptionIds.join(", ")})`);
   const suggestedAnswers =
     answerList.length > 0
       ? answerList.slice(0, 5).map((a) => ({

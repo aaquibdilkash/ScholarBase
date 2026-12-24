@@ -965,6 +965,35 @@ describe("createDirectSubmissionAction", () => {
     expect(mocks.manuscriptCreate).not.toHaveBeenCalled();
   });
 
+  it("rejects the identical PDF after this venue rejected it", async () => {
+    mocks.manuscriptFindFirst.mockResolvedValueOnce({ id: "ms-rejected" });
+
+    const result = await createDirectSubmissionAction(EMPTY_SUBMIT, directForm());
+
+    expect(result.success).toBe(false);
+    if (!result.success) expect(result.message).toMatch(/substantively revised PDF/i);
+    expect(mocks.manuscriptFindFirst).toHaveBeenCalledWith({
+      where: {
+        venueId: JOURNAL.id,
+        status: { in: ["DESK_REJECTED", "REJECTED"] },
+        files: { some: { kind: "MANUSCRIPT", sha256: SHA } },
+      },
+      select: { id: true },
+    });
+    expect(mocks.deleteObject).toHaveBeenCalledWith(UPLOAD_PATH);
+    expect(mocks.manuscriptCreate).not.toHaveBeenCalled();
+  });
+
+  it("keeps a stored file when the rejected PDF is resubmitted from its existing path", async () => {
+    mocks.manuscriptFindFirst.mockResolvedValueOnce({ id: "ms-rejected" });
+    mocks.fileFindFirst.mockResolvedValueOnce({ id: "file-rejected" });
+
+    const result = await createDirectSubmissionAction(EMPTY_SUBMIT, directForm());
+
+    expect(result.success).toBe(false);
+    expect(mocks.deleteObject).not.toHaveBeenCalled();
+  });
+
   it("creates the manuscript, stores co-authors, and notifies the desk once per editor", async () => {
     const coAuthors = [
       { name: "Asha Rao", affiliation: "IISc Bengaluru" },

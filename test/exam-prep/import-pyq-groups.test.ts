@@ -6,7 +6,11 @@
  * the title is unique in the payload; otherwise the stimulus prefix decides.
  */
 import { describe, expect, it } from "vitest";
-import { findExistingGroup } from "../../scripts/exam-prep/import-pyq.mjs";
+import {
+  findExistingGroup,
+  getCorrectedQuestionExplanation,
+  getCorrectedQuestionStem,
+} from "../../scripts/exam-prep/import-pyq.mjs";
 
 type ExistingGroup = { id: string; title: string | null; stimulusText: string };
 
@@ -43,5 +47,25 @@ describe("findExistingGroup", () => {
     const titleCounts = new Map([["Passage", 2]]);
 
     expect(findExistingGroup(existing, group, group.stimulusText, titleCounts)).toBeUndefined();
+  });
+});
+
+describe("curated GATE question corrections", () => {
+  it("replaces the corrupted GATE DA 2026 Q65 OCR stem with the reviewed math", () => {
+    const stem = getCorrectedQuestionStem({ slug: "gate-da-2026-q65", stem: "1 T T n broken OCR" });
+    expect(stem).toContain("\\frac{1}{n}");
+    expect(stem).toContain("\\max_{x \\in S}");
+    expect(stem).not.toContain("1 T T n");
+    expect(stem).toContain("I_n - \\frac{1}{n}");
+  });
+
+  it("repairs the same detached matrix formula and answer-type wording in Q52", () => {
+    const question = { slug: "gate-da-2026-q52", stem: "1 T T n broken formula", explanation: "Single choice question." };
+    const stem = getCorrectedQuestionStem(question);
+    const explanation = getCorrectedQuestionExplanation(question);
+    expect(stem).toContain("I_n - \\frac{1}{n}");
+    expect(stem).not.toContain("1 T T n");
+    expect(explanation).toContain("Multiple-answer question");
+    expect(explanation).toContain("A, D");
   });
 });

@@ -22,6 +22,9 @@ self.addEventListener("message", async (event: MessageEvent<PdfRequest>) => {
     if (/\p{Script=Devanagari}/u.test(props.fullText)) {
       fonts.push(["ScholarShieldDevanagari", "NotoSansDevanagari-Regular.ttf"]);
     }
+    if (/[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufeff]/u.test(props.fullText)) {
+      fonts.push(["ScholarShieldArabic", "NotoNaskhArabic-Regular.ttf"]);
+    }
     if (/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u.test(props.fullText)) {
       fonts.push(["ScholarShieldCJK", "DroidSansFallbackFull.ttf"]);
     }

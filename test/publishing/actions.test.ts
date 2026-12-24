@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => ({
   boardFindMany: vi.fn(),
   manuscriptFindFirst: vi.fn(),
   userFindUnique: vi.fn(),
+  userFindMany: vi.fn(),
   roleUpsert: vi.fn(),
   roleFindUnique: vi.fn(),
   roleFindFirst: vi.fn(),
@@ -35,6 +36,7 @@ const mocks = vi.hoisted(() => ({
   getActiveUser: vi.fn(),
   isUserAdmin: vi.fn(),
   enforceRateLimit: vi.fn(),
+  allowSearchRequest: vi.fn(),
   notifyUserById: vi.fn(),
   sendEditorialRoleGrantedEmail: vi.fn(),
   sendEditorialRoleRevokedEmail: vi.fn(),
@@ -55,7 +57,7 @@ vi.mock("@/lib/db", () => ({
       createMany: mocks.boardCreateMany,
     },
     manuscript: { findFirst: mocks.manuscriptFindFirst },
-    user: { findUnique: mocks.userFindUnique },
+    user: { findUnique: mocks.userFindUnique, findMany: mocks.userFindMany },
     editorialRole: {
       upsert: mocks.roleUpsert,
       findUnique: mocks.roleFindUnique,
@@ -82,6 +84,9 @@ vi.mock("@/lib/auth", () => ({
 vi.mock("@/lib/rate-limit", () => ({
   enforceRateLimit: mocks.enforceRateLimit,
 }));
+vi.mock("@/lib/search-rate-limit", () => ({
+  allowSearchRequest: mocks.allowSearchRequest,
+}));
 vi.mock("@/lib/notifications", () => ({
   notifyUserById: mocks.notifyUserById,
 }));
@@ -100,6 +105,7 @@ import {
   deleteVenueAction,
   grantEditorialRoleAction,
   revokeEditorialRoleAction,
+  searchEditorialRoleAccountsAction,
   setVenuePublishedAction,
   updateConferenceEditionAction,
   type VenueActionResult,
@@ -129,6 +135,7 @@ beforeEach(() => {
   mocks.getActiveUser.mockResolvedValue({ frozen: false, user: { id: "editor-1" } });
   mocks.isUserAdmin.mockResolvedValue(false);
   mocks.enforceRateLimit.mockResolvedValue({ allowed: true });
+  mocks.allowSearchRequest.mockResolvedValue(true);
   mocks.promoteContentImages.mockResolvedValue({ ok: true, coverUrl: null });
   mocks.roleFindMany.mockResolvedValue([]);
   mocks.transaction.mockImplementation(async (callback: (tx: unknown) => Promise<void>) =>
@@ -502,6 +509,47 @@ describe("updateVenueSettingsAction", () => {
 });
 
 describe("grantEditorialRoleAction", () => {
+  it("grants an existing account selected by user id", async () => {
+    mocks.venueFindUnique.mockResolvedValue({ name: "Journal", type: "JOURNAL" });
+    mocks.userFindUnique.mockResolvedValue({
+      id: "user-1",
+      name: "Dr Editor",
+      email: "editor@institution.ac.in",
+      isDeleted: false,
+    });
+
+    const result = await grantEditorialRoleAction(
+      EMPTY,
+      formWith({ venueId: "venue-1", userId: "user-1", roleTitle: "ASSOC_EDITOR" }),
+    );
+
+    expect(result.success).toBe(true);
+    expect(mocks.userFindUnique).toHaveBeenCalledWith({
+      where: { id: "user-1" },
+      select: { id: true, name: true, email: true, isDeleted: true },
+    });
+    expect(mocks.roleUpsert).toHaveBeenCalled();
+  });
+
+  it("searches active accounts by name, username, and email for admins", async () => {
+    mocks.userFindMany.mockResolvedValue([{ id: "user-1", name: "Dr Editor", handle: "editor", email: "editor@example.edu" }]);
+
+    const result = await searchEditorialRoleAccountsAction("editor");
+
+    expect(result).toEqual([{ id: "user-1", name: "Dr Editor", handle: "editor", email: "editor@example.edu" }]);
+    expect(mocks.userFindMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({
+        isDeleted: false,
+        OR: [
+          { name: { contains: "editor", mode: "insensitive" } },
+          { handle: { contains: "editor", mode: "insensitive" } },
+          { email: { contains: "editor", mode: "insensitive" } },
+        ],
+      }),
+      take: 8,
+    }));
+  });
+
   it("rejects a malformed email before touching the database", async () => {
     const result = await grantEditorialRoleAction(
       EMPTY,
@@ -539,6 +587,7 @@ describe("grantEditorialRoleAction", () => {
     mocks.userFindUnique.mockResolvedValue({
       id: "user-1",
       name: "Dr Editor",
+      email: "editor@institution.ac.in",
       isDeleted: false,
     });
 
@@ -650,6 +699,30 @@ describe("revokeEditorialRoleAction", () => {
 });
 
 describe("conference edition submission limits", () => {
+  it("promotes a stale draft status when an editor makes the edition public", async () => {
+    mocks.getActiveUser.mockResolvedValue({ frozen: false, user: { id: "admin-1" } });
+    mocks.isUserAdmin.mockResolvedValue(true);
+    mocks.conferenceEditionFindUnique.mockResolvedValue({
+      id: "ed-1",
+      venueId: "venue-conf",
+      status: "DRAFT",
+      volume: null,
+      coverImageUrl: null,
+      venue: { slug: "icai" },
+    });
+
+    const updated = await updateConferenceEditionAction(
+      EMPTY,
+      formWith({ editionId: "ed-1", status: "DRAFT", isPublished: "true" }),
+    );
+
+    expect(updated.success).toBe(true);
+    expect(mocks.conferenceEditionUpdate).toHaveBeenCalledWith({
+      where: { id: "ed-1" },
+      data: expect.objectContaining({ status: "CFP_OPEN", isPublished: true }),
+    });
+  });
+
   it("stores maxSubmissionsPerAuthor when valid and rejects values outside 1..50", async () => {
     mocks.getActiveUser.mockResolvedValue({ frozen: false, user: { id: "admin-1" } });
     mocks.isUserAdmin.mockResolvedValue(true);

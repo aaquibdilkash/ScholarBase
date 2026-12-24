@@ -39,6 +39,8 @@ export interface QuestionComposerInitial {
   stem: string;
   options: Array<{ id: string; label: string; text: string }>;
   correctOptionIds: string[];
+  correctAnswerText?: string | null;
+  acceptedAnswers?: unknown;
   answerStatus?: "SINGLE" | "MULTIPLE" | "DROPPED" | "UNANSWERED";
   explanation?: string | null;
 }
@@ -80,6 +82,13 @@ export function QuestionComposer({
   const [correctOptionIds, setCorrectOptionIds] = useState<string[]>(
     initialQuestion?.correctOptionIds ?? [],
   );
+  const initialRange = Array.isArray(initialQuestion?.acceptedAnswers)
+    ? initialQuestion.acceptedAnswers[0] as { min?: number; max?: number } | undefined
+    : undefined;
+  const legacyExact = initialQuestion?.correctAnswerText ?? "";
+  const legacyRange = legacyExact.match(/^\s*(-?\d+(?:\.\d+)?)\s*(?:to|–|-)\s*(-?\d+(?:\.\d+)?)\s*$/i);
+  const [numericLower, setNumericLower] = useState(initialRange ? String(initialRange.min) : legacyRange?.[1] ?? legacyExact);
+  const [numericUpper, setNumericUpper] = useState(initialRange ? String(initialRange.max) : legacyRange?.[2] ?? legacyExact);
   const [explanation, setExplanation] = useState(initialQuestion?.explanation ?? "");
   const [submitting, setSubmitting] = useState(false);
   const [errors, setErrors] = useState<{
@@ -109,6 +118,7 @@ export function QuestionComposer({
     // ProseMirror stem entirely.
     const stemLength = getRichTextLength(stem);
     const filledOptions = options.filter((o) => o.text.trim().length > 0);
+    const isNumeric = questionType === "NUMERIC_ENTRY";
     const validCorrectIds = correctOptionIds.filter((id) =>
       filledOptions.some((o) => o.id === id),
     );
@@ -135,7 +145,9 @@ export function QuestionComposer({
     }
 
     const answerStatus: "SINGLE" | "MULTIPLE" | "UNANSWERED" =
-      filledOptions.length < 2 || validCorrectIds.length === 0
+      isNumeric
+        ? numericLower.trim() && numericUpper.trim() ? "SINGLE" : "UNANSWERED"
+        : filledOptions.length < 2 || validCorrectIds.length === 0
         ? "UNANSWERED"
         : validCorrectIds.length > 1
           ? "MULTIPLE"
@@ -152,8 +164,14 @@ export function QuestionComposer({
         questionType,
         topic: topic.trim() || null,
         stem,
-        options: filledOptions,
-        correctOptionIds: answerStatus === "UNANSWERED" ? [] : validCorrectIds,
+        options: isNumeric ? [] : filledOptions,
+        correctOptionIds: isNumeric || answerStatus === "UNANSWERED" ? [] : validCorrectIds,
+        correctAnswerText: isNumeric && numericLower.trim() && numericUpper.trim()
+          ? `${numericLower.trim()} to ${numericUpper.trim()}`
+          : null,
+        acceptedAnswers: isNumeric && numericLower.trim() && numericUpper.trim()
+          ? [{ min: Number(numericLower), max: Number(numericUpper) }]
+          : isNumeric ? null : initialQuestion?.acceptedAnswers ?? null,
         answerStatus,
         explanation: getRichTextLength(explanation) > 0 ? explanation : null,
       };
@@ -295,11 +313,22 @@ export function QuestionComposer({
         ) : null}
       </div>
 
-      <div className="space-y-3" ref={optionsFieldRef}>
+      {questionType === "NUMERIC_ENTRY" ? (
+        <div className="space-y-1.5" ref={optionsFieldRef}>
+          <FieldLabel htmlFor="q-numeric-lower" tip="Enter the official accepted lower and upper values. For an exact answer, enter the same value in both fields. Leave both blank if the official key is not available.">
+            Official Numeric Answer Range
+          </FieldLabel>
+          <div className="grid grid-cols-2 gap-3">
+            <input id="q-numeric-lower" type="number" step="any" value={numericLower} onChange={(event) => setNumericLower(event.target.value)} placeholder="Lower limit" className="sb-input w-full" />
+            <input aria-label="Upper limit" type="number" step="any" value={numericUpper} onChange={(event) => setNumericUpper(event.target.value)} placeholder="Upper limit" className="sb-input w-full" />
+          </div>
+          <p className="text-xs text-slate-500">{numericLower && numericUpper ? `Accepted: ${numericLower} to ${numericUpper}` : "No official numeric key — excluded from CBT mocks."}</p>
+        </div>
+      ) : <div className="space-y-3" ref={optionsFieldRef}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <FieldLabel
             optional
-            tip="Add MCQ options and click a badge (1–4) to mark the official answer, or leave unmarked/blank to ask the community for an answer."
+            tip={questionType === "MULTIPLE_ANSWER" ? "Click each badge that is part of the exact official answer set. You can select more than one." : "Add MCQ options and click one badge to mark the official answer, or leave unmarked/blank to ask the community for an answer."}
           >
             Answer Options
           </FieldLabel>
@@ -320,9 +349,9 @@ export function QuestionComposer({
               <button
                 type="button"
                 onClick={() => {
-                  setCorrectOptionIds((prev) =>
-                    prev.includes(opt.id) ? [] : [opt.id],
-                  );
+                  setCorrectOptionIds((prev) => questionType === "MULTIPLE_ANSWER"
+                    ? prev.includes(opt.id) ? prev.filter((id) => id !== opt.id) : [...prev, opt.id]
+                    : prev.includes(opt.id) ? [] : [opt.id]);
                   if (errors.correct) {
                     setErrors((prev) => ({ ...prev, correct: undefined }));
                   }
@@ -374,7 +403,7 @@ export function QuestionComposer({
             {errors.correct}
           </p>
         ) : null}
-      </div>
+      </div>}
 
       <div className="space-y-1.5">
         <FieldLabel

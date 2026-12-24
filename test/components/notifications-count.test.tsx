@@ -136,6 +136,17 @@ describe("NotificationCard clustered copy", () => {
     expect(container.textContent).not.toContain("<strong>");
   });
 
+  it("shows the venue type as a separate tag on editorial notifications", () => {
+    draw(makeNotification({
+      type: "venue-published",
+      title: "[Journal] International Journal of Digital Research is now public",
+    }));
+
+    expect(container.textContent).toContain("International Journal of Digital Research is now public");
+    expect(container.textContent).toContain("Journal");
+    expect(container.textContent).not.toContain("[Journal]");
+  });
+
   it("uses the acting author's profile picture for editorial status notifications", () => {
     draw(
       makeNotification({

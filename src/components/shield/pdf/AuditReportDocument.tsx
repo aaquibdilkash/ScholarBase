@@ -192,6 +192,7 @@ export interface ReportProps {
 // Registered by the PDF worker from the first-party bundled DejaVu font.
 const isRtlScript = (text: string) => /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufeff]/u.test(text);
 const devanagari = /\p{Script=Devanagari}/u;
+const arabic = /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufeff]/u;
 const cjk = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u;
 
 function transcriptRuns(text: string) {
@@ -199,6 +200,8 @@ function transcriptRuns(text: string) {
   for (const char of text) {
     const fontFamily = devanagari.test(char)
       ? "ScholarShieldDevanagari"
+      : arabic.test(char)
+        ? "ScholarShieldArabic"
       : cjk.test(char)
         ? "ScholarShieldCJK"
         : "ScholarShieldUnicode";

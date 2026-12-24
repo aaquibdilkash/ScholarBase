@@ -55,6 +55,42 @@ export function stripHtmlTags(html: string): string {
     .trim();
 }
 
+/** Removes TeX syntax while preserving readable math in plain metadata text. */
+export function stripLatexMarkup(value: string): string {
+  let text = value
+    .replace(/\\\[|\\\]|\\\(|\\\)/g, " ")
+    .replace(/\${1,2}/g, " ");
+
+  // Resolve ordinary fractions, including nested ones, before removing groups.
+  for (let pass = 0; pass < 4; pass += 1) {
+    const next = text.replace(/\\(?:d?frac)\s*\{([^{}]*)\}\s*\{([^{}]*)\}/g, "$1/$2");
+    if (next === text) break;
+    text = next;
+  }
+
+  return text
+    .replace(/\\sqrt\s*\{([^{}]*)\}/g, "√($1)")
+    .replace(/\\(?:text|textrm|mathrm|mathbf|boldsymbol|mathbb|mathcal|operatorname)\s*\{([^{}]*)\}/g, "$1")
+    .replace(/\\left|\\right/g, "")
+    .replace(/\\(?:,|;|:|!|quad|qquad|enspace|\s)/g, " ")
+    .replace(/\\(?:infty)/g, "∞")
+    .replace(/\\(?:times)/g, "×")
+    .replace(/\\(?:cdot)/g, "·")
+    .replace(/\\(?:leq|le)/g, "≤")
+    .replace(/\\(?:geq|ge)/g, "≥")
+    .replace(/\\(?:neq|ne)/g, "≠")
+    .replace(/\\(?:approx)/g, "≈")
+    .replace(/\\(?:in)/g, "∈")
+    .replace(/\\(?:mid)/g, "|")
+    .replace(/\\(?:pi)/g, "π")
+    .replace(/\\([A-Za-z]+)\*?/g, "$1")
+    .replace(/\\([{}%#$&_])/g, "$1")
+    .replace(/[{}]/g, "")
+    .replace(/\s+([,.;:!?])/g, "$1")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 export function getRichTextLength(html: string): number {
   return stripHtmlTags(html ?? "").length;
 }

@@ -102,7 +102,7 @@ describe("deposit lifecycle", () => {
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(url).toBe("https://zenodo.org/api/files/abc/A%20paper.pdf");
     expect(init.method).toBe("PUT");
-    expect(init.headers).toEqual({ "Content-Type": "application/pdf" });
+    expect(init.headers).toEqual({ "Content-Type": "application/octet-stream" });
     expect(JSON.stringify(init.headers)).not.toContain("test-token");
   });
 

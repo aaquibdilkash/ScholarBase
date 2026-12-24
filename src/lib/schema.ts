@@ -13,7 +13,7 @@
  * and consumers ignore them.
  */
 import { SITE_URL } from "@/constants/seo";
-import { stripHtmlTags } from "@/lib/html";
+import { stripHtmlTags, stripLatexMarkup } from "@/lib/html";
 
 export type JsonLdNode = Record<string, unknown>;
 
@@ -80,7 +80,7 @@ export function plainText(
   max = 300,
 ): string | undefined {
   if (!value) return undefined;
-  const text = stripHtmlTags(value).replace(/\s+/g, " ").trim();
+  const text = stripLatexMarkup(stripHtmlTags(value));
   if (!text) return undefined;
   return text.length <= max ? text : `${text.slice(0, max).trimEnd()}…`;
 }

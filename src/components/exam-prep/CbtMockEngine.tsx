@@ -15,6 +15,7 @@ import { RichContent } from "@/components/content/RichContent";
 import { MathText } from "@/components/content/MathText";
 import { submitMockAttempt } from "@/app/actions/exam-prep";
 import { useToast } from "@/components/ui/Toast";
+import { NumericAnswerInput } from "@/components/exam-prep/NumericAnswerInput";
 
 export interface CbtQuestionItem {
   id: string;
@@ -378,22 +379,29 @@ export function CbtMockEngine({
     return null;
   }
 
-  const selectOption = (optId: string) => {
+  const setNumericResponse = (value: string) => {
+    setDrafts((prev) => ({
+      ...prev,
+      [currentQuestion.id]: {
+        selectedOptionIds: value ? [value] : [],
+        isMarkedForReview: prev[currentQuestion.id]?.isMarkedForReview ?? false,
+        visited: true,
+        timeSpentSeconds: prev[currentQuestion.id]?.timeSpentSeconds ?? 0,
+      },
+    }));
+  };
+
+  const toggleOption = (optId: string) => {
     setDrafts((prev) => {
       const existing = prev[currentQuestion.id] ?? {
-        selectedOptionIds: [],
-        isMarkedForReview: false,
-        visited: true,
-        timeSpentSeconds: 0,
+        selectedOptionIds: [], isMarkedForReview: false, visited: true, timeSpentSeconds: 0,
       };
-      return {
-        ...prev,
-        [currentQuestion.id]: {
-          ...existing,
-          visited: true,
-          selectedOptionIds: [optId],
-        },
-      };
+      const selectedOptionIds = currentQuestion.questionType === "MULTIPLE_ANSWER"
+        ? existing.selectedOptionIds.includes(optId)
+          ? existing.selectedOptionIds.filter((id) => id !== optId)
+          : [...existing.selectedOptionIds, optId]
+        : [optId];
+      return { ...prev, [currentQuestion.id]: { ...existing, selectedOptionIds, visited: true } };
     });
   };
 
@@ -605,14 +613,20 @@ export function CbtMockEngine({
             />
           ) : null}
 
-          <div className="space-y-2.5 pt-2">
+          {currentQuestion.questionType === "NUMERIC_ENTRY" ? (
+            <NumericAnswerInput
+              value={currentDraft?.selectedOptionIds[0] ?? ""}
+              onChange={setNumericResponse}
+              label="Your numeric answer"
+            />
+          ) : <div className="space-y-2.5 pt-2">
             {currentQuestion.options.map((opt) => {
               const selected = currentDraft?.selectedOptionIds.includes(opt.id) ?? false;
               return (
                 <button
                   key={opt.id}
                   type="button"
-                  onClick={() => selectOption(opt.id)}
+                  onClick={() => toggleOption(opt.id)}
                   className={`flex min-h-12 w-full items-start gap-3 rounded-xl border p-3.5 text-left text-sm transition-colors sm:text-base ${
                     selected
                       ? "border-emerald-600 bg-emerald-50 text-emerald-950 dark:border-emerald-500 dark:bg-emerald-950/40 dark:text-emerald-100"
@@ -628,14 +642,27 @@ export function CbtMockEngine({
                   >
                     {opt.label}
                   </span>
-                  <MathText
-                    text={opt.text}
-                    className="min-w-0 flex-1 wrap-anywhere leading-6 sm:leading-7"
-                  />
+                  <div className="min-w-0 flex-1">
+                    {opt.text ? (
+                      <MathText
+                        text={opt.text}
+                        className="wrap-anywhere leading-6 sm:leading-7"
+                      />
+                    ) : null}
+                    {opt.imageUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element -- remote option content; project images are unoptimized.
+                      <img
+                        src={opt.imageUrl}
+                        alt={`Option ${opt.label}`}
+                        loading="lazy"
+                        className="mt-1 max-h-48 w-auto rounded-lg border border-slate-200 bg-white object-contain dark:border-slate-700"
+                      />
+                    ) : null}
+                  </div>
                 </button>
               );
             })}
-          </div>
+          </div>}
 
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-4 dark:border-slate-800">
             <div className="flex flex-wrap gap-2">

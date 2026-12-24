@@ -27,7 +27,17 @@ import { reconcileExamCounters } from "./exam-counters.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const TAXONOMY_PATH = path.join(__dirname, "syllabus_taxonomy.json");
+const QUESTION_CORRECTIONS_PATH = path.join(__dirname, "gate_question_corrections.json");
+const QUESTION_CORRECTIONS = JSON.parse(fs.readFileSync(QUESTION_CORRECTIONS_PATH, "utf8"));
 const CONTENT_IMAGE_BUCKET = "content-images";
+
+export function getCorrectedQuestionStem(question) {
+  return QUESTION_CORRECTIONS[question.slug]?.stem ?? question.stem;
+}
+
+export function getCorrectedQuestionExplanation(question) {
+  return QUESTION_CORRECTIONS[question.slug]?.explanation ?? question.explanation;
+}
 
 function createPrisma() {
   const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
@@ -45,9 +55,24 @@ function createStorageClient() {
 function isIndexableQuestion(q, unitId) {
   if (!unitId) return false;
   if (!q.stem || q.stem.trim().length < 20) return false;
-  if (!Array.isArray(q.options) || q.options.length < 2) return false;
-  if (q.answerStatus !== "DROPPED" && (!q.correctOptionIds || q.correctOptionIds.length === 0)) {
+  const isNumeric = q.questionType === "NUMERIC_ENTRY";
+  if (!isNumeric) {
+    if (!Array.isArray(q.options) || q.options.length < 2) return false;
+    if (q.answerStatus !== "DROPPED" && (!q.correctOptionIds || q.correctOptionIds.length === 0)) {
+      return false;
+    }
+  } else if (q.answerStatus !== "DROPPED" && !q.correctAnswerText) {
     return false;
+  }
+  if (!q.explanation || q.explanation.trim().length < 80) {
+    // Warning: question lacks explanation >= 80 chars; will be isIndexable=false (excluded from sitemap)
+    // For GATE: no official NTA explanations exist; AI-generated explanations recommended.
+    // For UGC-NET: official peer-reviewed explanations expected.
+    console.warn(
+      `Question Q${q.questionNumber} (${q.slug}) has no explanation >= 80 chars. ` +
+      `isIndexable will be false (excluded from search/sitemap). ` +
+      `Add explanation or generate via AI.`
+    );
   }
   return Boolean(q.explanation && q.explanation.trim().length >= 80);
 }
@@ -74,6 +99,80 @@ function duplicatesStimulus(stem, stimulus) {
   let overlap = 0;
   for (const word of stim) if (stemWords.has(word)) overlap += 1;
   return overlap / stim.size >= 0.8;
+}
+
+
+/**
+ * Validate and normalize every group and question before the first write.
+ *
+ * The import used to validate inside the write loop, so a corrupt option on
+ * question 80 left questions 1-79 committed and the paper half-imported (the
+ * odd 3/6/49-question papers in production). Nothing is written until the
+ * whole payload passes.
+ */
+function prepareExamContent(payload) {
+  const groupStimulus = new Map();
+  for (const grp of payload.groups ?? []) {
+    const stimulusText = normalizeExamText(grp.stimulusText ?? "").replace(
+      /^\s*\d+[.)]\s*/,
+      "",
+    );
+    if (
+      !grp.imageUrl &&
+      !grp.imageRelPath &&
+      stimulusText.trim().length < 50
+    ) {
+      throw new Error(
+        `Group stimulus too short after normalization: ${grp.groupKey}`,
+      );
+    }
+    assertCleanExamText(stimulusText, `group stimulus ${grp.groupKey}`);
+    groupStimulus.set(grp.groupKey, stimulusText);
+  }
+
+  const questions = new Map();
+  for (const q of payload.questions ?? []) {
+    const isNumeric = q.questionType === "NUMERIC_ENTRY";
+    const options = (q.options ?? []).map((opt, idx) => ({
+      id: String(opt.label ?? idx + 1),
+      label: String(opt.label ?? idx + 1),
+      text: normalizeExamText(opt.text ?? ""),
+      imageRelPath: opt.imageRelPath ?? null,
+      imageUrl: opt.imageUrl ?? null,
+      externalOptionId: opt.externalOptionId ?? null,
+    }));
+    const stem = normalizeExamText(getCorrectedQuestionStem(q));
+    const correctedExplanation = getCorrectedQuestionExplanation(q);
+    const explanation = correctedExplanation
+      ? normalizeExamText(correctedExplanation)
+      : correctedExplanation;
+    if (!stem.trim()) {
+      throw new Error(`Empty stem after normalization: ${q.slug}`);
+    }
+    assertCleanExamText(stem, `stem ${q.slug}`);
+    const groupText = q.groupKey ? groupStimulus.get(q.groupKey) : null;
+    if (groupText && duplicatesStimulus(stem, groupText)) {
+      throw new Error(`Question stem duplicates its group stimulus: ${q.slug}`);
+    }
+    if (isNumeric) {
+      if (!q.correctAnswerText && q.answerStatus !== "DROPPED") {
+        throw new Error(`Numeric question is missing correctAnswerText: ${q.slug}`);
+      }
+      if (options.length > 0) {
+        throw new Error(`Numeric-entry question must not carry options: ${q.slug}`);
+      }
+    } else {
+      if (options.some((opt) => !String(opt.text).trim() && !opt.imageRelPath && !opt.imageUrl)) {
+        throw new Error(`Empty option text after normalization: ${q.slug}`);
+      }
+      assertOptionsNotCorrupt(q.slug, stem, options);
+      if (q.questionType === "MATCH_THE_FOLLOWING" && !hasMarkdownTable(stem)) {
+        console.warn(`Match list without a table after normalization: ${q.slug}`);
+      }
+    }
+    questions.set(q.slug, { stem, explanation, options });
+  }
+  return { groupStimulus, questions };
 }
 
 function validatePaperPayload(payload) {
@@ -300,6 +399,7 @@ async function importExtractedJson(prisma, filePath, authorId, publish, uploadAs
   const baseDir = path.dirname(filePath);
   const payload = JSON.parse(fs.readFileSync(filePath, "utf8"));
   validatePaperPayload(payload);
+  const prepared = prepareExamContent(payload);
   const extraction = payload.extraction;
   if (extraction && extraction.complete !== true && !allowIncomplete) {
     const missing = Array.isArray(extraction.missingQuestionNumbers)
@@ -320,6 +420,16 @@ async function importExtractedJson(prisma, filePath, authorId, publish, uploadAs
   }
   const unitByCode = new Map(subject.units.map((u) => [u.code, u.id]));
   const storage = uploadAssets ? createStorageClient() : null;
+  const computedTotalMarks = (payload.questions ?? []).reduce(
+    (sum, q) => sum + (Number.isFinite(q.marks) ? q.marks : 2),
+    0,
+  );
+  const durationMinutes =
+    paperMeta.examType === "GATE"
+      ? 180
+      : paperMeta.paperKind === "PAPER_1"
+        ? 60
+        : 120;
 
   let paper;
   try {
@@ -331,7 +441,7 @@ async function importExtractedJson(prisma, filePath, authorId, publish, uploadAs
         session: paperMeta.session ?? null,
         shift: paperMeta.shift ?? null,
         cycleKey: paperMeta.cycleKey ?? null,
-        totalMarks: (payload.questions ?? []).length * 2,
+        totalMarks: computedTotalMarks,
         isPublished: publish,
       },
       create: {
@@ -344,8 +454,8 @@ async function importExtractedJson(prisma, filePath, authorId, publish, uploadAs
         session: paperMeta.session ?? null,
         shift: paperMeta.shift ?? null,
         cycleKey: paperMeta.cycleKey ?? null,
-        durationMinutes: paperMeta.paperKind === "PAPER_1" ? 60 : 120,
-        totalMarks: (payload.questions ?? []).length * 2,
+        durationMinutes,
+        totalMarks: computedTotalMarks,
         isPublished: publish,
       },
     });
@@ -360,7 +470,7 @@ async function importExtractedJson(prisma, filePath, authorId, publish, uploadAs
           session: paperMeta.session ?? null,
           shift: paperMeta.shift ?? null,
           cycleKey: paperMeta.cycleKey ?? null,
-          totalMarks: (payload.questions ?? []).length * 2,
+          totalMarks: computedTotalMarks,
           isPublished: publish,
         },
       });
@@ -382,16 +492,7 @@ async function importExtractedJson(prisma, filePath, authorId, publish, uploadAs
   }
   for (const grp of payload.groups ?? []) {
     const grpImageUrl = await resolveVisualUrl(storage, baseDir, paper.slug, authorId, grp);
-    const stimulusText = normalizeExamText(grp.stimulusText ?? "").replace(
-      /^\s*\d+[.)]\s*/,
-      "",
-    );
-    if (!grpImageUrl && stimulusText.trim().length < 50) {
-      throw new Error(
-        `Group stimulus too short after normalization: ${grp.groupKey}`,
-      );
-    }
-    assertCleanExamText(stimulusText, `group stimulus ${grp.groupKey}`);
+    const stimulusText = prepared.groupStimulus.get(grp.groupKey);
     stimulusByKey.set(grp.groupKey, stimulusText);
     const match = findExistingGroup(existingGroups, grp, stimulusText, titleCounts);
     if (match) {
@@ -438,33 +539,7 @@ async function importExtractedJson(prisma, filePath, authorId, publish, uploadAs
   let created = 0;
   for (const q of payload.questions ?? []) {
     const unitId = q.unitCode ? unitByCode.get(q.unitCode) ?? null : null;
-    const options = (q.options ?? []).map((opt, idx) => ({
-      id: String(opt.label ?? idx + 1),
-      label: String(opt.label ?? idx + 1),
-      text: normalizeExamText(opt.text ?? ""),
-      externalOptionId: opt.externalOptionId ?? null,
-    }));
-    const stem = normalizeExamText(q.stem);
-    const explanation = q.explanation
-      ? normalizeExamText(q.explanation)
-      : q.explanation;
-    if (!stem.trim()) {
-      throw new Error(`Empty stem after normalization: ${q.slug}`);
-    }
-    assertCleanExamText(stem, `stem ${q.slug}`);
-    const groupStimulus = q.groupKey ? stimulusByKey.get(q.groupKey) : null;
-    if (groupStimulus && duplicatesStimulus(stem, groupStimulus)) {
-      throw new Error(
-        `Question stem duplicates its group stimulus: ${q.slug}`,
-      );
-    }
-    if (options.some((opt) => !String(opt.text).trim())) {
-      throw new Error(`Empty option text after normalization: ${q.slug}`);
-    }
-    assertOptionsNotCorrupt(q.slug, stem, options);
-    if (q.questionType === "MATCH_THE_FOLLOWING" && !hasMarkdownTable(stem)) {
-      console.warn(`Match list without a table after normalization: ${q.slug}`);
-    }
+    const { stem, explanation, options } = prepared.questions.get(q.slug);
     // AI-suggested answers (NEEDS_REVIEW) stay out of the index until a human
     // or an official key confirms them.
     const indexable =
@@ -473,6 +548,22 @@ async function importExtractedJson(prisma, filePath, authorId, publish, uploadAs
       isIndexableQuestion({ ...q, stem, explanation }, unitId);
     const qImageUrl = await resolveVisualUrl(storage, baseDir, paper.slug, authorId, q);
     const questionGroupId = q.groupKey ? groupIdByKey.get(q.groupKey) ?? null : null;
+    const resolvedOptions = [];
+    for (const opt of options) {
+      const optImageUrl = opt.imageRelPath || opt.imageUrl
+        ? await resolveVisualUrl(storage, baseDir, paper.slug, authorId, {
+            ...opt,
+            slug: q.slug,
+          })
+        : null;
+      resolvedOptions.push({
+        id: opt.id,
+        label: opt.label,
+        text: opt.text,
+        imageUrl: optImageUrl,
+        externalOptionId: opt.externalOptionId,
+      });
+    }
 
     await prisma.examQuestion.upsert({
       where: { slug: q.slug },
@@ -485,8 +576,10 @@ async function importExtractedJson(prisma, filePath, authorId, publish, uploadAs
         imageUrl: qImageUrl,
         imageAlt: q.visual?.alt ?? null,
         questionGroupId,
-        options,
+        options: resolvedOptions,
         correctOptionIds: q.correctOptionIds ?? [],
+        correctAnswerText: q.correctAnswerText ?? null,
+        acceptedAnswers: q.acceptedAnswers ?? null,
         answerStatus: q.answerStatus ?? "SINGLE",
         explanation: explanation ?? null,
         marks: q.marks ?? 2,
@@ -516,8 +609,10 @@ async function importExtractedJson(prisma, filePath, authorId, publish, uploadAs
         stem,
         imageUrl: qImageUrl,
         imageAlt: q.visual?.alt ?? null,
-        options,
+        options: resolvedOptions,
         correctOptionIds: q.correctOptionIds ?? [],
+        correctAnswerText: q.correctAnswerText ?? null,
+        acceptedAnswers: q.acceptedAnswers ?? null,
         answerStatus: q.answerStatus ?? "SINGLE",
         explanation,
         marks: q.marks ?? 2,

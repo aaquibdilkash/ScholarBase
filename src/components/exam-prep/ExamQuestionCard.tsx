@@ -35,6 +35,8 @@ import { withReturnTo } from "@/lib/exam-prep/navigation";
 import { normalizeQuestionOptions } from "@/lib/exam-prep/validation";
 import { EXAM_TYPE_LABELS, QUESTION_TYPE_LABELS } from "@/lib/exam-prep/syllabus";
 import { formatPaperSessionLabel } from "@/lib/format";
+import { NumericAnswerInput } from "./NumericAnswerInput";
+import { isNumericAnswerCorrect, isOptionAnswerSetCorrect } from "@/lib/exam-prep/validation";
 
 export interface ExamQuestionCardData {
   id: string;
@@ -48,6 +50,8 @@ export interface ExamQuestionCardData {
   imageUrl?: string | null;
   options: unknown;
   correctOptionIds: string[];
+  correctAnswerText?: string | null;
+  acceptedAnswers?: unknown;
   answerStatus: "SINGLE" | "MULTIPLE" | "DROPPED" | "UNANSWERED";
   explanation?: string | null;
   attemptCount: number;
@@ -95,6 +99,8 @@ export function ExamQuestionCard({
   const router = useRouter();
   const { toast } = useToast();
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [numericAnswer, setNumericAnswer] = useState("");
   const [revealed, setRevealed] = useState(false);
   const [practiceStatus, setPracticeStatus] = useState<LocalPracticeStatus | null>(null);
 
@@ -111,6 +117,9 @@ export function ExamQuestionCard({
 
   const options = normalizeQuestionOptions(question.options);
   const isUnanswered = question.answerStatus === "UNANSWERED";
+  const isNumeric = question.questionType === "NUMERIC_ENTRY";
+  const isMultipleAnswer = question.questionType === "MULTIPLE_ANSWER" || question.answerStatus === "MULTIPLE";
+  const multipleAnswerCorrect = isOptionAnswerSetCorrect(selectedIds, question.correctOptionIds, question.acceptedAnswers);
   const answerCount = question.totalAnswers ?? 0;
   const isOwner = currentUserId === question.authorId;
   const isFollowing = (question.author?.followers?.length ?? 0) > 0;
@@ -291,10 +300,19 @@ export function ExamQuestionCard({
         </span>
       </Link>
 
-      {options.length > 0 ? (
+      {isNumeric ? (
+        <div className="mt-3 space-y-2">
+          <NumericAnswerInput value={numericAnswer} onChange={setNumericAnswer} />
+          {revealed && !isUnanswered && numericAnswer.trim() ? (
+            <p className={`text-xs font-semibold ${isNumericAnswerCorrect(numericAnswer, question.correctAnswerText, question.acceptedAnswers) ? "text-emerald-700 dark:text-emerald-300" : "text-rose-700 dark:text-rose-300"}`}>
+              {isNumericAnswerCorrect(numericAnswer, question.correctAnswerText, question.acceptedAnswers) ? "Correct answer" : "Not quite — review the solution below."}
+            </p>
+          ) : null}
+        </div>
+      ) : options.length > 0 ? (
         <div className="mt-3 grid gap-2">
           {options.map((opt) => {
-            const isSelected = selectedId === opt.id;
+            const isSelected = isMultipleAnswer ? selectedIds.includes(opt.id) : selectedId === opt.id;
             const isCorrect = question.correctOptionIds.includes(opt.id);
             let tone =
               "border-slate-200 bg-white text-slate-800 hover:border-slate-300 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200";
@@ -316,9 +334,10 @@ export function ExamQuestionCard({
                 key={opt.id}
                 type="button"
                 onClick={() => {
-                  setSelectedId(opt.id);
+                if (isMultipleAnswer) setSelectedIds((prev) => prev.includes(opt.id) ? prev.filter((id) => id !== opt.id) : [...prev, opt.id]);
+                else setSelectedId(opt.id);
                   if (!isUnanswered) {
-                    setRevealed(true);
+                  if (!isMultipleAnswer) setRevealed(true);
                     if (!practiceStatus) {
                       updatePracticeStatus("attempted");
                     }
@@ -329,10 +348,23 @@ export function ExamQuestionCard({
                 <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-current/25 text-xs font-semibold sm:h-7 sm:w-7">
                   {opt.label}
                 </span>
-                <MathText
-                  text={opt.text}
-                  className="min-w-0 flex-1 wrap-anywhere leading-6 sm:text-base sm:leading-7"
-                />
+                <div className="min-w-0 flex-1">
+                  {opt.text ? (
+                    <MathText
+                      text={opt.text}
+                      className="wrap-anywhere leading-6 sm:text-base sm:leading-7"
+                    />
+                  ) : null}
+                  {opt.imageUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element -- remote option content; project images are unoptimized.
+                    <img
+                      src={opt.imageUrl}
+                      alt={`Option ${opt.label}`}
+                      loading="lazy"
+                      className="mt-1 max-h-48 w-auto rounded-lg border border-slate-200 bg-white object-contain dark:border-slate-700"
+                    />
+                  ) : null}
+                </div>
                 {!isUnanswered && revealed && isCorrect ? (
                   <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
                 ) : null}
@@ -343,6 +375,12 @@ export function ExamQuestionCard({
             );
           })}
         </div>
+      ) : null}
+
+      {!isNumeric && isMultipleAnswer && revealed && !isUnanswered ? (
+        <p className={`mt-2 text-xs font-semibold ${multipleAnswerCorrect ? "text-emerald-700 dark:text-emerald-300" : "text-rose-700 dark:text-rose-300"}`}>
+          {multipleAnswerCorrect ? "Correct answer set" : "Incorrect answer set"}
+        </p>
       ) : null}
 
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
@@ -403,7 +441,9 @@ export function ExamQuestionCard({
           <p className="mb-1 font-semibold text-slate-900 dark:text-white">
             {question.answerStatus === "DROPPED"
               ? "Official Status: Dropped Question (full marks awarded)"
-              : `Official Answer: Option (${question.correctOptionIds.join(", ") || "Pending"})`}
+              : isNumeric
+                ? `Official Numeric Answer: ${question.correctAnswerText || "Pending"}`
+                : `Official Answer: Option (${question.correctOptionIds.join(", ") || "Pending"})`}
           </p>
           {question.explanation ? (
             <RichContent

@@ -33,6 +33,8 @@ import {
   QuestionAnswersSection,
   type ExamQuestionAnswerItem,
 } from "@/components/exam-prep/QuestionAnswersSection";
+import { NumericAnswerInput } from "@/components/exam-prep/NumericAnswerInput";
+import { isNumericAnswerCorrect, isOptionAnswerSetCorrect } from "@/lib/exam-prep/validation";
 
 interface QuestionPracticeClientProps {
   question: {
@@ -46,6 +48,8 @@ interface QuestionPracticeClientProps {
     imageAlt?: string | null;
     options: unknown;
     correctOptionIds: string[];
+    correctAnswerText?: string | null;
+    acceptedAnswers?: unknown;
     answerStatus: "SINGLE" | "MULTIPLE" | "DROPPED" | "UNANSWERED";
     explanation?: string | null;
     attemptCount: number;
@@ -76,6 +80,7 @@ export function QuestionPracticeClient({
   const { openAuthModal } = useAuthModal();
 
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [numericAnswer, setNumericAnswer] = useState("");
   const [checked, setChecked] = useState(false);
   const [answerComposerOpen, setAnswerComposerOpen] = useState(false);
   const [practiceStatus, setPracticeStatus] = useState<LocalPracticeStatus | null>(
@@ -96,6 +101,9 @@ export function QuestionPracticeClient({
   const answers = question.answers ?? [];
   const answerCount = Math.max(answers.length, question.totalAnswers ?? 0);
   const isUnanswered = question.answerStatus === "UNANSWERED";
+  const isNumeric = question.questionType === "NUMERIC_ENTRY";
+  const isMultipleAnswer = question.questionType === "MULTIPLE_ANSWER" || question.answerStatus === "MULTIPLE";
+  const multipleAnswerCorrect = isOptionAnswerSetCorrect(selectedIds, question.correctOptionIds, question.acceptedAnswers);
   const hasOwnAnswer = Boolean(user && answers.some((a) => a.authorId === user.id));
 
   const options = normalizeQuestionOptions(question.options);
@@ -113,7 +121,7 @@ export function QuestionPracticeClient({
     if (!practiceStatus) {
       updatePracticeStatus("attempted");
     }
-    if (question.answerStatus === "MULTIPLE") {
+    if (isMultipleAnswer) {
       setSelectedIds((prev) =>
         prev.includes(optId) ? prev.filter((id) => id !== optId) : [...prev, optId],
       );
@@ -238,7 +246,16 @@ export function QuestionPracticeClient({
           />
         ) : null}
 
-        {options.length > 0 ? (
+        {isNumeric ? (
+          <div className="space-y-2">
+            <NumericAnswerInput value={numericAnswer} onChange={(value) => { setNumericAnswer(value); if (value.trim() && !practiceStatus) updatePracticeStatus("attempted"); }} />
+            {checked && numericAnswer.trim() ? (
+              <p className={`text-sm font-semibold ${isNumericAnswerCorrect(numericAnswer, question.correctAnswerText, question.acceptedAnswers) ? "text-emerald-700 dark:text-emerald-300" : "text-rose-700 dark:text-rose-300"}`}>
+                {isNumericAnswerCorrect(numericAnswer, question.correctAnswerText, question.acceptedAnswers) ? "Correct answer" : "Incorrect answer"}
+              </p>
+            ) : null}
+          </div>
+        ) : options.length > 0 ? (
           <div className="grid grid-cols-1 gap-3">
             {options.map((opt) => {
               const isSelected = selectedIds.includes(opt.id);
@@ -269,10 +286,23 @@ export function QuestionPracticeClient({
                   <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-current/30 text-xs font-bold sm:h-7 sm:w-7">
                     {opt.label}
                   </span>
-                  <MathText
-                    text={opt.text}
-                    className="min-w-0 flex-1 wrap-anywhere leading-6 sm:leading-7"
-                  />
+                  <div className="min-w-0 flex-1">
+                    {opt.text ? (
+                      <MathText
+                        text={opt.text}
+                        className="wrap-anywhere leading-6 sm:leading-7"
+                      />
+                    ) : null}
+                    {opt.imageUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element -- remote option content; project images are unoptimized.
+                      <img
+                        src={opt.imageUrl}
+                        alt={`Option ${opt.label}`}
+                        loading="lazy"
+                        className="mt-1 max-h-48 w-auto rounded-lg border border-slate-200 bg-white object-contain dark:border-slate-700"
+                      />
+                    ) : null}
+                  </div>
                   {!isUnanswered && checked && isCorrect ? (
                     <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
                   ) : null}
@@ -283,6 +313,12 @@ export function QuestionPracticeClient({
               );
             })}
           </div>
+        ) : null}
+
+        {!isNumeric && isMultipleAnswer && checked && !isUnanswered ? (
+          <p className={`text-sm font-semibold ${multipleAnswerCorrect ? "text-emerald-700 dark:text-emerald-300" : "text-rose-700 dark:text-rose-300"}`}>
+            {multipleAnswerCorrect ? "Correct answer set" : "Incorrect answer set"}
+          </p>
         ) : null}
 
         {isUnanswered ? (
@@ -362,7 +398,9 @@ export function QuestionPracticeClient({
             <span>
               {question.answerStatus === "DROPPED"
                 ? "Official Final Key: Dropped Question (full marks awarded)"
-                : `Correct Option: (${question.correctOptionIds.join(", ") || "Pending"})`}
+                : isNumeric
+                  ? `Official Numeric Answer: ${question.correctAnswerText || "Pending"}`
+                  : `Correct Option: (${question.correctOptionIds.join(", ") || "Pending"})`}
             </span>
           </div>
           {question.explanation ? (

@@ -435,7 +435,7 @@ export async function respondToReviewInvitationAction(
       status: true,
       round: true,
       venueId: true,
-      venue: { select: { name: true, emailSignature: true } },
+      venue: { select: { name: true, type: true, emailSignature: true } },
     },
   });
   if (!manuscript) return fail("That manuscript no longer exists.");
@@ -499,7 +499,7 @@ export async function respondToReviewInvitationAction(
           type: "manuscript-review-accepted",
           targetType: "editorialManuscript",
           targetId: manuscriptId,
-          title: `Reviewer accepted: ${manuscript.title}`,
+          title: `[${manuscript.venue.type === "JOURNAL" ? "Journal" : "Conference"}] Reviewer accepted: ${manuscript.title}`,
           body: `An invited reviewer accepted to review this submission for ${manuscript.venue.name}.`,
         }),
       ),

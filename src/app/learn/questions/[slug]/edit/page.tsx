@@ -66,6 +66,8 @@ export default async function EditExamQuestionPage({
             stem: question.stem,
             options,
             correctOptionIds: question.correctOptionIds,
+            correctAnswerText: question.correctAnswerText,
+            acceptedAnswers: question.acceptedAnswers,
             answerStatus: question.answerStatus,
             explanation: question.explanation,
           }}

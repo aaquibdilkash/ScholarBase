@@ -176,6 +176,12 @@ export default async function NewSubmissionPage({
           take: 1,
           select: { label: true, cfpOpenAt: true, submissionDeadline: true },
         },
+        journalIssues: {
+          where: { isPublished: true, status: "OPEN" },
+          orderBy: [{ submissionDeadline: { sort: "asc", nulls: "last" } }, { volume: "desc" }, { number: "desc" }],
+          take: 1,
+          select: { volume: true, number: true, title: true, cfpOpenAt: true, submissionDeadline: true },
+        },
       },
     }),
     prisma.editorialRole.findMany({
@@ -240,6 +246,17 @@ export default async function NewSubmissionPage({
                         : ""}
                       {venue.editions[0].submissionDeadline
                         ? ` · deadline ${formatDate(venue.editions[0].submissionDeadline)}`
+                        : ""}
+                    </p>
+                  ) : null}
+                  {venue.type === "JOURNAL" && venue.journalIssues[0] ? (
+                    <p className="mt-2 text-xs text-slate-600 dark:text-slate-300">
+                      {venue.journalIssues[0].title || `Volume ${venue.journalIssues[0].volume}, Issue ${venue.journalIssues[0].number}`}
+                      {venue.journalIssues[0].cfpOpenAt
+                        ? ` · opens ${formatDate(venue.journalIssues[0].cfpOpenAt)}`
+                        : ""}
+                      {venue.journalIssues[0].submissionDeadline
+                        ? ` · deadline ${formatDate(venue.journalIssues[0].submissionDeadline)}`
                         : ""}
                     </p>
                   ) : null}

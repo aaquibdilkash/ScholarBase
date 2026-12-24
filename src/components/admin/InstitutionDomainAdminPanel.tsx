@@ -15,6 +15,7 @@ import {
 import { AdminPagination } from "@/components/admin/AdminPagination";
 import { AdminTable, type AdminColumn } from "@/components/admin/AdminTable";
 import { InstitutionDomainActionsDropdown } from "@/components/admin/InstitutionDomainActionsDropdown";
+import { InstitutionDomainRequestActionsDropdown } from "@/components/admin/InstitutionDomainRequestActionsDropdown";
 import { formatDate } from "@/utils/date";
 import type {
   AdminPage,
@@ -122,30 +123,17 @@ const requestColumns = (
     header: "Actions",
     render: (item) =>
       item.status === "PENDING" ? (
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={() => onReview(item.id, "APPROVED")}
-            disabled={isReviewing}
-            className="rounded-lg bg-green-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-green-700 disabled:opacity-50"
-          >
-            Approve
-          </button>
-          <button
-            type="button"
-            onClick={() => onReview(item.id, "REJECTED")}
-            disabled={isReviewing}
-            className="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-700 disabled:opacity-50"
-          >
-            Reject
-          </button>
-        </div>
+        <InstitutionDomainRequestActionsDropdown
+          institutionName={item.institutionName}
+          disabled={isReviewing}
+          onReview={(nextStatus) => onReview(item.id, nextStatus)}
+        />
       ) : (
         <span className="text-xs text-slate-500 dark:text-slate-400">
           {item.reviewNote || "Reviewed"}
         </span>
       ),
-    cellClassName: "w-40",
+    cellClassName: "w-20",
   },
 ];
 

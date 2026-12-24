@@ -9,13 +9,17 @@ import {
   MAX_QUESTION_TOPIC,
 } from "@/lib/constants";
 
-export const questionOptionSchema = z.object({
-  id: z.string().min(1).max(32),
-  label: z.string().min(1).max(16),
-  text: z.string().min(1).max(2000),
-  imageUrl: z.string().url().optional().nullable(),
-  externalOptionId: z.string().max(64).optional().nullable(),
-});
+export const questionOptionSchema = z
+  .object({
+    id: z.string().min(1).max(32),
+    label: z.string().min(1).max(16),
+    text: z.string().max(2000),
+    imageUrl: z.string().url().optional().nullable(),
+    externalOptionId: z.string().max(64).optional().nullable(),
+  })
+  .refine((opt) => opt.text.trim().length > 0 || Boolean(opt.imageUrl), {
+    message: "Option must have text or an image.",
+  });
 
 export type QuestionOption = z.infer<typeof questionOptionSchema>;
 
@@ -24,7 +28,7 @@ export const createExamQuestionSchema = z.object({
   unitId: z.string().optional().nullable(),
   paperId: z.string().optional().nullable(),
   questionGroupId: z.string().optional().nullable(),
-  examType: z.enum(["UGC_NET", "CSIR_NET", "SET", "BET", "OTHER"]).default("UGC_NET"),
+  examType: z.enum(["UGC_NET", "CSIR_NET", "GATE", "SET", "BET", "OTHER"]).default("UGC_NET"),
   paperKind: z.enum(["PAPER_1", "PAPER_2", "COMBINED"]).default("PAPER_2"),
   questionNumber: z.number().int().positive().max(500).optional().nullable(),
   externalQuestionId: z.string().max(64).optional().nullable(),
@@ -49,6 +53,11 @@ export const createExamQuestionSchema = z.object({
   imageAlt: z.string().max(256).optional().nullable(),
   options: z.array(questionOptionSchema).max(8),
   correctOptionIds: z.array(z.string().min(1)).max(8).default([]),
+  correctAnswerText: z.string().trim().max(128).optional().nullable(),
+  acceptedAnswers: z.array(z.union([
+    z.object({ min: z.number().finite(), max: z.number().finite() }).refine((r) => r.min <= r.max),
+    z.object({ options: z.array(z.string().min(1)).max(8) }),
+  ])).optional().nullable(),
   answerStatus: z
     .enum(["SINGLE", "MULTIPLE", "DROPPED", "UNANSWERED"])
     .default("SINGLE"),
@@ -76,7 +85,7 @@ export const startMockAttemptSchema = z.object({
   paperId: z.string().optional().nullable(),
   subjectId: z.string().optional().nullable(),
   unitId: z.string().optional().nullable(),
-  examType: z.enum(["UGC_NET", "CSIR_NET", "SET", "BET", "OTHER"]).default("UGC_NET"),
+  examType: z.enum(["UGC_NET", "CSIR_NET", "GATE", "SET", "BET", "OTHER"]).default("UGC_NET"),
   mode: z.enum(["FULL_MOCK", "PYQ_PAPER", "UNIT_PRACTICE"]).default("PYQ_PAPER"),
   questionCount: z.number().int().min(5).max(150).optional(),
   fresh: z.boolean().optional(),
@@ -135,16 +144,18 @@ export function normalizeQuestionOptions(raw: unknown): QuestionOption[] {
       // (e.g. "(1) Mann-Whitney...", "1. Mann-Whitney...", "2) Mann-Whitney...")
       // to avoid showing duplicate option numbers.
       text = stripOptionNumberPrefix(text);
-      if (!id || !text) return null;
+      const imageUrl = typeof obj.imageUrl === "string" ? obj.imageUrl : null;
+      if (!id || (!text && !imageUrl)) return null;
       const normText = text.toLowerCase();
-      if (seenIds.has(id) || seenTexts.has(normText)) return null;
+      if (seenIds.has(id)) return null;
+      if (text && seenTexts.has(normText)) return null;
       seenIds.add(id);
-      seenTexts.add(normText);
+      if (text) seenTexts.add(normText);
       return {
         id,
         label,
         text,
-        imageUrl: typeof obj.imageUrl === "string" ? obj.imageUrl : null,
+        imageUrl,
         externalOptionId:
           typeof obj.externalOptionId === "string" ? obj.externalOptionId : null,
       };
@@ -302,6 +313,76 @@ export function validateQuestionOptionsAndKey(
   return { ok: true, options, correctOptionIds: uniqueKeys };
 }
 
+export function validateQuestionAnswerKey(input: {
+  questionType: string;
+  options: unknown;
+  correctOptionIds: readonly string[];
+  correctAnswerText?: string | null;
+  acceptedAnswers?: unknown;
+  answerStatus: QuestionAnswerStatus;
+  stem?: string;
+}) {
+  if (input.questionType !== "NUMERIC_ENTRY") {
+    const result = validateQuestionOptionsAndKey(
+      input.options,
+      input.correctOptionIds,
+      input.answerStatus,
+      input.stem,
+    );
+    return result.ok
+      ? { ...result, correctAnswerText: null, acceptedAnswers: Array.isArray(input.acceptedAnswers) ? input.acceptedAnswers : null }
+      : result;
+  }
+  if (input.answerStatus === "DROPPED") {
+    return { ok: true as const, options: [] as QuestionOption[], correctOptionIds: [], correctAnswerText: null, acceptedAnswers: null };
+  }
+  const suppliedAnswerText = input.correctAnswerText?.trim() ?? "";
+  let correctAnswerText = suppliedAnswerText;
+  const answerRange = correctAnswerText.match(/^\s*(-?\d+(?:\.\d+)?)\s*(?:to|–|-)\s*(-?\d+(?:\.\d+)?)\s*$/i);
+  let acceptedAnswers = Array.isArray(input.acceptedAnswers) ? input.acceptedAnswers : null;
+  if (!acceptedAnswers && answerRange && Number(answerRange[1]) <= Number(answerRange[2])) {
+    acceptedAnswers = [{ min: Number(answerRange[1]), max: Number(answerRange[2]) }];
+  }
+  const hasNumericKey =
+    (correctAnswerText.length > 0 && Number.isFinite(Number(correctAnswerText))) ||
+    Boolean(answerRange && Number(answerRange[1]) <= Number(answerRange[2])) ||
+    (Array.isArray(acceptedAnswers) && acceptedAnswers.some((range) =>
+      Boolean(range) && typeof range === "object" &&
+      typeof (range as { min?: unknown }).min === "number" &&
+      typeof (range as { max?: unknown }).max === "number" &&
+      Number.isFinite((range as { min: number }).min) &&
+      Number.isFinite((range as { max: number }).max) &&
+      (range as { min: number }).min <= (range as { max: number }).max,
+    ));
+  if (!hasNumericKey && !suppliedAnswerText && !acceptedAnswers?.length) {
+    return { ok: true as const, options: [] as QuestionOption[], correctOptionIds: [], correctAnswerText: null, acceptedAnswers: null, answerStatus: "UNANSWERED" as const };
+  }
+  if (!hasNumericKey) return { ok: false as const, error: "Enter a valid numeric answer or accepted range." };
+  if (acceptedAnswers?.some((range) =>
+    !range || typeof range !== "object" ||
+    typeof (range as { min?: unknown }).min !== "number" ||
+    typeof (range as { max?: unknown }).max !== "number" ||
+    !Number.isFinite((range as { min: number }).min) ||
+    !Number.isFinite((range as { max: number }).max) ||
+    (range as { min: number }).min > (range as { max: number }).max,
+  )) return { ok: false as const, error: "Each numeric lower limit must be less than or equal to its upper limit." };
+  if (acceptedAnswers?.length) {
+    correctAnswerText = acceptedAnswers
+      .map((range) => `${(range as { min: number }).min} to ${(range as { max: number }).max}`)
+      .join("; ");
+  }
+  return {
+    ok: true as const,
+    options: [] as QuestionOption[],
+    correctOptionIds: [],
+    correctAnswerText: acceptedAnswers?.length
+      ? acceptedAnswers.map((range) => `${(range as { min: number }).min} to ${(range as { max: number }).max}`).join("; ")
+      : correctAnswerText,
+    acceptedAnswers,
+    ...(acceptedAnswers?.length ? { answerStatus: "SINGLE" as const } : {}),
+  };
+}
+
 /**
  * Strict SEO indexing gate: prevents thin MCQs from polluting the sitemap.
  * Requires complete stem, >= 2 options, verified/dropped answer state,
@@ -317,6 +398,8 @@ export function isQuestionIndexable(input: {
   answerStatus: QuestionAnswerStatus;
   explanation?: string | null;
   unitId?: string | null;
+  questionType?: string | null;
+  correctAnswerText?: string | null;
 }): boolean {
   if (
     input.isDeleted ||
@@ -327,9 +410,17 @@ export function isQuestionIndexable(input: {
     return false;
   }
   if (stripHtmlTags(input.stem).trim().length < 20) return false;
-  const opts = normalizeQuestionOptions(input.options);
-  if (opts.length < 2) return false;
-  if (input.answerStatus !== "DROPPED" && input.correctOptionIds.length === 0) {
+  const isNumeric = input.questionType === "NUMERIC_ENTRY";
+  if (!isNumeric) {
+    const opts = normalizeQuestionOptions(input.options);
+    if (opts.length < 2) return false;
+    if (input.answerStatus !== "DROPPED" && input.correctOptionIds.length === 0) {
+      return false;
+    }
+  } else if (
+    input.answerStatus !== "DROPPED" &&
+    !(input.correctAnswerText && input.correctAnswerText.trim())
+  ) {
     return false;
   }
   if (!input.explanation || stripHtmlTags(input.explanation).trim().length < 80) {
@@ -344,6 +435,49 @@ export interface GradableQuestion {
   answerStatus: QuestionAnswerStatus;
   marks: number;
   negativeMarks: number;
+  questionType?: string | null;
+  correctAnswerText?: string | null;
+  acceptedAnswers?: unknown;
+}
+
+export function isNumericAnswerCorrect(
+  raw: string,
+  correctAnswerText?: string | null,
+  acceptedAnswers?: unknown,
+): boolean {
+  const value = Number(raw.trim());
+  if (!raw.trim() || !Number.isFinite(value)) return false;
+  const ranges = Array.isArray(acceptedAnswers)
+    ? acceptedAnswers.filter(
+        (range): range is { min: number; max: number } =>
+          Boolean(range) && typeof range === "object" &&
+          typeof (range as { min?: unknown }).min === "number" &&
+          typeof (range as { max?: unknown }).max === "number" &&
+          Number.isFinite((range as { min: number }).min) &&
+          Number.isFinite((range as { max: number }).max),
+      )
+    : [];
+  if (ranges.length > 0) return ranges.some(({ min, max }) => value >= min - 1e-9 && value <= max + 1e-9);
+  const exact = correctAnswerText?.trim();
+  if (!exact) return false;
+  const target = Number(exact);
+  return Number.isFinite(target) && Math.abs(value - target) <= 1e-9;
+}
+
+export function isOptionAnswerSetCorrect(
+  selected: readonly string[],
+  correct: readonly string[],
+  acceptedAnswers?: unknown,
+): boolean {
+  const selectedSet = new Set(selected);
+  const matches = (candidate: readonly string[]) =>
+    selectedSet.size === candidate.length && candidate.every((id) => selectedSet.has(id));
+  if (matches(correct)) return true;
+  return Array.isArray(acceptedAnswers) && acceptedAnswers.some(
+    (alternative) => Boolean(alternative) && typeof alternative === "object" &&
+      Array.isArray((alternative as { options?: unknown }).options) &&
+      matches((alternative as { options: unknown[] }).options.filter((id): id is string => typeof id === "string")),
+  );
 }
 
 export interface QuestionGradeOutcome {
@@ -402,11 +536,44 @@ export function gradeSingleResponse(
     };
   }
 
+  if (question.questionType === "NUMERIC_ENTRY") {
+    const raw = uniqueSelected[0]?.trim();
+    const isCorrect = raw ? isNumericAnswerCorrect(raw, question.correctAnswerText, question.acceptedAnswers) : false;
+    const neg = Math.abs(question.negativeMarks);
+    return {
+      questionId: question.id,
+      attempted: true,
+      isCorrect,
+      awardedMarks: isCorrect ? question.marks : neg > 0 ? -neg : 0,
+    };
+  }
+
   const valid = new Set(question.correctOptionIds);
-  const isCorrect =
-    question.answerStatus === "MULTIPLE"
-      ? uniqueSelected.every((id) => valid.has(id))
-      : uniqueSelected.length === 1 && valid.has(uniqueSelected[0]);
+  let isCorrect = false;
+  if (question.questionType === "MULTIPLE_ANSWER") {
+    // GATE MSQ: all correct options and no incorrect option (all-or-nothing).
+    const selectedSet = new Set(uniqueSelected);
+    const keySets: string[][] = [[...valid]];
+    if (Array.isArray(question.acceptedAnswers)) {
+      for (const alt of question.acceptedAnswers as unknown[]) {
+        if (alt && typeof alt === "object" && Array.isArray((alt as { options?: unknown }).options)) {
+          keySets.push(
+            ((alt as { options: unknown[] }).options).filter(
+              (x): x is string => typeof x === "string",
+            ),
+          );
+        }
+      }
+    }
+    isCorrect = keySets.some(
+      (keys) =>
+        keys.length === selectedSet.size && keys.every((id) => selectedSet.has(id)),
+    );
+  } else if (question.answerStatus === "MULTIPLE") {
+    isCorrect = uniqueSelected.every((id) => valid.has(id));
+  } else {
+    isCorrect = uniqueSelected.length === 1 && valid.has(uniqueSelected[0]);
+  }
 
   const neg = Math.abs(question.negativeMarks);
   return {

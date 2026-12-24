@@ -238,6 +238,16 @@ describe("buildHighwireMeta", () => {
     expect(meta).not.toHaveProperty("citation_pdf_url");
   });
 
+  it("removes LaTeX from scholarly title metadata", () => {
+    const meta = buildHighwireMeta(
+      { ...article, title: String.raw`$\frac{1}{n}$ methods` },
+      journal,
+      { articleUrl: "https://example.test/math", pdfUrl: null },
+    );
+    expect(meta.citation_title).toBe("1/n methods");
+    expect(meta["dc.title"]).toBe("1/n methods");
+  });
+
   it("uses the conference title key and never emits empty values", () => {
     const meta = buildHighwireMeta(
       { ...article, publishedAt: null, keywords: null, doi: null },

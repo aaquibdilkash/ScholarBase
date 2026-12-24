@@ -468,6 +468,8 @@ export const CONTENT_LIST_CONFIGS = {
       imageAlt: true,
       options: true,
       correctOptionIds: true,
+      correctAnswerText: true,
+      acceptedAnswers: true,
       answerStatus: true,
       explanation: true,
       attemptCount: true,

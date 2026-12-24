@@ -8,6 +8,7 @@ vi.mock("@/app/actions/publishing", () => ({
   deleteVenueAction: vi.fn(),
   grantEditorialRoleAction: vi.fn(),
   revokeEditorialRoleAction: vi.fn(),
+  searchEditorialRoleAccountsAction: vi.fn(async () => []),
   setVenuePublishedAction: vi.fn(),
 }));
 
@@ -155,8 +156,7 @@ describe("VenueAdminPanel search and filters", () => {
     expect(container.textContent).toContain("No venues match your search or filters.");
   });
 
-  it("asks for confirmation before publishing a venue", async () => {
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+  it("uses the in-app confirmation modal before publishing a venue", async () => {
     await act(async () => {
       root.render(
         <ToastProvider>
@@ -171,10 +171,9 @@ describe("VenueAdminPanel search and filters", () => {
     const submit = new Event("submit", { bubbles: true, cancelable: true });
     await act(async () => form.dispatchEvent(submit));
 
-    expect(confirm).toHaveBeenCalledWith(
-      "Publish Applied AI Conference? It will become visible to authors and search.",
-    );
     expect(submit.defaultPrevented).toBe(true);
-    confirm.mockRestore();
+    expect(document.body.textContent).toContain("Publish venue?");
+    expect(document.body.textContent).toContain("It will become visible to authors and search.");
+    expect(document.body.textContent).toContain("Publish venue");
   });
 });

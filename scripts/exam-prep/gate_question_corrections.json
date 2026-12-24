@@ -1,0 +1,9 @@
+{
+  "gate-da-2026-q65": {
+    "stem": "Let $A = \\left(I_n - \\frac{1}{n}\\mathbf{1}\\mathbf{1}^T\\right)$ be a matrix, where $\\mathbf{1} = (1, 1, 1, \\dots, 1)^T \\in \\mathbb{R}^n$ and $I_n$ is the identity matrix of order $n$. The value of $\\max_{x \\in S} x^T A x$, where $S = \\{x \\in \\mathbb{R}^n \\mid x^T x = 1\\}$, is __________. (Answer in integer)"
+  },
+  "gate-da-2026-q52": {
+    "stem": "Let $M = \\left(I_n - \\frac{1}{n}\\mathbf{1}\\mathbf{1}^T\\right)$ be a matrix, where $\\mathbf{1} = (1, 1, 1, \\dots, 1)^T \\in \\mathbb{R}^n$ and $I_n$ is the identity matrix of order $n$. Which of the following options is/are correct?",
+    "explanation": "Multiple-answer question. Correct options: A, D. The matrix M is symmetric and idempotent, so it is a projection matrix; its trace is n − 1. Question 52."
+  }
+}

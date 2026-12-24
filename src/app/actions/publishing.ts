@@ -12,8 +12,10 @@ import {
 } from "@/lib/emails/publishing";
 import { EDITORIAL_ROLE_LABELS } from "@/lib/publishing/labels";
 import { enforceRateLimit } from "@/lib/rate-limit";
+import { allowSearchRequest } from "@/lib/search-rate-limit";
 import { readFormValue } from "@/lib/form";
 import { normalizeEmail, validateEmailFormat } from "@/lib/email-normalizer";
+import { isSearchableQuery } from "@/lib/search-guard";
 import {
   MAX_VENUE_NAME,
   isValidVenueSlug,
@@ -169,10 +171,13 @@ export async function updateConferenceEditionAction(
   const status = readFormValue(formData, "status");
   const allowed = ["DRAFT", "CFP_OPEN", "REVIEW", "NOTIFICATION", "PROGRAM", "COMPLETED", "ARCHIVED"] as const;
   if (!allowed.includes(status as (typeof allowed)[number])) return fail("Choose a valid edition status.");
-  if (status === "DRAFT" && readFormValue(formData, "isPublished") === "true") return fail("A draft edition cannot be public. Move it to CFP open or later first.");
+  const isPublished = readFormValue(formData, "isPublished") === "true";
+  // Preserve the public/draft invariant if a controlled form submits a stale
+  // status value while the user checks Public.
+  const requestedStatus = status === "DRAFT" && isPublished ? "CFP_OPEN" : status;
   const edition = await prisma.conferenceEdition.findUnique({ where: { id: editionId }, select: { id: true, venueId: true, status: true, volume: true, coverImageUrl: true, venue: { select: { slug: true } } } });
   if (!edition) return fail("That edition no longer exists.");
-  const nextStatus = status as (typeof allowed)[number];
+  const nextStatus = requestedStatus as (typeof allowed)[number];
   const nextStatuses: Record<string, readonly string[]> = {
     DRAFT: ["CFP_OPEN", "ARCHIVED"],
     CFP_OPEN: ["REVIEW", "ARCHIVED"],
@@ -189,7 +194,6 @@ export async function updateConferenceEditionAction(
     prisma.editorialRole.findFirst({ where: { userId: auth.user.id, venueId: edition.venueId, roleTitle: "EDITOR_IN_CHIEF" }, select: { id: true } }),
   ]);
   if (!admin && !role) return fail("Only the venue Editor-in-Chief can update an edition.");
-  const isPublished = readFormValue(formData, "isPublished") === "true";
   const websiteUrl = readOptionalUrl(formData, "websiteUrl");
   if (readFormValue(formData, "websiteUrl").trim() && !websiteUrl) return fail("The edition website must be a valid HTTPS URL.");
   const proceedingsDoi = readFormValue(formData, "proceedingsDoi").trim() || null;
@@ -504,6 +508,7 @@ export async function setVenuePublishedAction(
       id: true,
       name: true,
       slug: true,
+      type: true,
       isPublished: true,
       editorName: true,
       aimsAndScope: true,
@@ -566,8 +571,8 @@ export async function setVenuePublishedAction(
           targetType: "editorial",
           targetId: venue.id,
           title: published
-            ? `${venue.name} is now public`
-            : `${venue.name} was unpublished`,
+            ? `[${venue.type === "JOURNAL" ? "Journal" : "Conference"}] ${venue.name} is now public`
+            : `[${venue.type === "JOURNAL" ? "Journal" : "Conference"}] ${venue.name} was unpublished`,
           body: published
             ? `${venue.name} can now be indexed and is accepting submissions.`
             : `${venue.name} is no longer publicly visible. Contact the platform administrator before relying on it.`,
@@ -652,18 +657,18 @@ export async function grantEditorialRoleAction(
   if (!limit.allowed) return { success: false, message: limit.error };
 
   const venueId = readFormValue(formData, "venueId");
+  const accountUserId = readFormValue(formData, "userId");
   const email = normalizeEmail(readFormValue(formData, "email"));
   const roleTitle = readFormValue(formData, "roleTitle") as EditorialRoleTitle;
 
-  if (!validateEmailFormat(email)) return fail("Enter the editor's account email.");
+  if (!accountUserId && !validateEmailFormat(email)) return fail("Choose a ScholarBase account or enter its account email.");
   if (!ROLE_TITLES.includes(roleTitle)) return fail("Choose an editorial role.");
 
   const [venue, user] = await Promise.all([
-    prisma.venue.findUnique({ where: { id: venueId }, select: { name: true } }),
-    prisma.user.findUnique({
-      where: { email },
-      select: { id: true, name: true, isDeleted: true },
-    }),
+    prisma.venue.findUnique({ where: { id: venueId }, select: { name: true, type: true } }),
+    accountUserId
+      ? prisma.user.findUnique({ where: { id: accountUserId }, select: { id: true, name: true, email: true, isDeleted: true } })
+      : prisma.user.findUnique({ where: { email }, select: { id: true, name: true, email: true, isDeleted: true } }),
   ]);
 
   if (!venue) return fail("That venue no longer exists.");
@@ -692,11 +697,11 @@ export async function grantEditorialRoleAction(
       type: "editorial-role-granted",
       targetType: "editorial",
       targetId: venueId,
-      title: `You now edit ${venue.name}`,
+      title: `[${venue.type === "JOURNAL" ? "Journal" : "Conference"}] You now edit ${venue.name}`,
       body: `You were granted the ${EDITORIAL_ROLE_LABELS[roleTitle]} role. The editorial desk and venue settings are in your workspace.`,
     }),
     sendEditorialRoleGrantedEmail({
-      to: email,
+      to: user.email,
       recipientName: user.name,
       venueName: venue.name,
       roleLabel: EDITORIAL_ROLE_LABELS[roleTitle],
@@ -706,8 +711,40 @@ export async function grantEditorialRoleAction(
   revalidatePath("/workspace/admin");
   return {
     success: true,
-    message: `${user.name ?? email} is now ${roleTitle.replace(/_/g, " ").toLowerCase()} at ${venue.name}.`,
+    message: `${user.name ?? user.email} is now ${roleTitle.replace(/_/g, " ").toLowerCase()} at ${venue.name}.`,
   };
+}
+
+export type EditorialAccountCandidate = {
+  id: string;
+  name: string | null;
+  handle: string | null;
+  email: string;
+};
+
+/** Admin-only account lookup for editorial role assignment. */
+export async function searchEditorialRoleAccountsAction(
+  query: string,
+): Promise<EditorialAccountCandidate[]> {
+  const admin = await requireAdmin();
+  const term = query.trim().replace(/^@/, "");
+  if (!isSearchableQuery(term)) return [];
+
+  if (!(await allowSearchRequest("picker:venue-editor", admin.id))) return [];
+
+  return prisma.user.findMany({
+    where: {
+      isDeleted: false,
+      OR: [
+        { name: { contains: term, mode: "insensitive" } },
+        { handle: { contains: term, mode: "insensitive" } },
+        { email: { contains: term, mode: "insensitive" } },
+      ],
+    },
+    orderBy: [{ reputation: "desc" }, { name: "asc" }],
+    take: 8,
+    select: { id: true, name: true, handle: true, email: true },
+  });
 }
 
 export async function revokeEditorialRoleAction(
@@ -733,7 +770,7 @@ export async function revokeEditorialRoleAction(
       userId: true,
       venueId: true,
       roleTitle: true,
-      venue: { select: { name: true } },
+      venue: { select: { name: true, type: true } },
       user: { select: { name: true, email: true } },
     },
   });
@@ -763,7 +800,7 @@ export async function revokeEditorialRoleAction(
       type: "editorial-role-revoked",
       targetType: "editorial",
       targetId: existingRole.venueId,
-      title: `Editorial role revoked at ${existingRole.venue.name}`,
+      title: `[${existingRole.venue.type === "JOURNAL" ? "Journal" : "Conference"}] Editorial role revoked at ${existingRole.venue.name}`,
       body: `Your ${EDITORIAL_ROLE_LABELS[existingRole.roleTitle]} role at ${existingRole.venue.name} has been revoked.`,
     }),
     existingRole.user?.email

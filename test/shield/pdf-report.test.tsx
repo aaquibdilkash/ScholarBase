@@ -59,6 +59,7 @@ describe(`AuditReportDocument (${variant})`, () => {
       for (const [family, file] of [
         ["ScholarShieldUnicode", "DejaVuSans.ttf"],
         ["ScholarShieldDevanagari", "NotoSansDevanagari-Regular.ttf"],
+        ["ScholarShieldArabic", "NotoNaskhArabic-Regular.ttf"],
         ["ScholarShieldCJK", "DroidSansFallbackFull.ttf"],
       ]) {
         Font.register({
