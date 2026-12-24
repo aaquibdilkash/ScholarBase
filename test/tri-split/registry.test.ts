@@ -240,6 +240,12 @@ describe("CONTENT_LIST_CONFIGS", () => {
     ]);
   });
 
+  it("selects the about fields rendered by JournalCard", () => {
+    const journal = CONTENT_LIST_CONFIGS.JOURNAL;
+    expect(journal.select.about).toBe(true);
+    expect(journal.select.aboutGeneratedAt).toBe(true);
+  });
+
   it.each(entries)(
     "%s selects every counter it reads live, so the stitch can fall back",
     (_key, config) => {

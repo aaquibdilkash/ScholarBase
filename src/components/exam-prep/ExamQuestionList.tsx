@@ -16,6 +16,7 @@ import type { FilterValues } from "@/lib/list-filters/types";
 import { withReturnTo } from "@/lib/exam-prep/navigation";
 import {
   buildExamQuestionFilterSpec,
+  examSlugToType,
   type ExamSubjectFilterSource,
 } from "@/lib/exam-prep/filters";
 import { EXAM_LIST_PAGE_SIZE } from "@/lib/exam-prep/pagination";
@@ -190,6 +191,7 @@ export function ExamQuestionList({
         fetchPage={(cursor) =>
           getExamQuestions({
             q: appliedQuery,
+            examType: examSlugToType(appliedValues.exam?.[0]),
             subjectSlug: appliedValues.subject?.[0],
             unitSlug: appliedValues.unit?.[0],
             paperSlug,

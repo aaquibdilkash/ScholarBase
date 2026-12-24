@@ -370,6 +370,8 @@ export const CONTENT_LIST_CONFIGS = {
     select: {
       id: true,
       title: true,
+      about: true,
+      aboutGeneratedAt: true,
       publisher: true,
       subjectArea: true,
       impactFactor: true,

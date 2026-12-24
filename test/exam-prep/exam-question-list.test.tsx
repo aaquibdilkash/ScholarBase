@@ -115,4 +115,31 @@ describe("ExamQuestionList pagination", () => {
       }),
     );
   });
+
+  it("passes the selected exam type when fetching another question page", async () => {
+    act(() => {
+      root.render(
+        <QueryClientProvider client={queryClient}>
+          <ToastProvider>
+            <ExamQuestionList
+              questions={questions(EXAM_LIST_PAGE_SIZE)}
+              subjects={[]}
+              initialFilterValues={{ exam: ["csir-net"] }}
+            />
+          </ToastProvider>
+        </QueryClientProvider>,
+      );
+    });
+
+    act(() => MockIntersectionObserver.latest!.trigger());
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(getExamQuestions).toHaveBeenCalledWith(
+      expect.objectContaining({
+        examType: "CSIR_NET",
+      }),
+    );
+  });
 });
