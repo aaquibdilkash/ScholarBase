@@ -80,22 +80,31 @@ export function ExamQuestionList({
     const subj = appliedValues.subject?.[0];
     const unit = appliedValues.unit?.[0];
     const status = appliedValues.status?.[0];
+    const source = appliedValues.source?.[0];
     if (subj) qs.set("subject", subj);
     if (unit) qs.set("unit", unit);
     if (status) qs.set("status", status);
+    if (source) qs.set("source", source);
     if (paperSlug) qs.set("paper", paperSlug);
     return `/learn?${qs.toString()}`;
-  }, [appliedQuery, appliedValues.subject, appliedValues.unit, appliedValues.status, paperSlug]);
+  }, [appliedQuery, appliedValues.subject, appliedValues.unit, appliedValues.status, appliedValues.source, paperSlug]);
 
   const activeSubject = subjects.find((s) => s.slug === appliedValues.subject?.[0]);
   const activeUnit = activeSubject?.units?.find(
     (u) => u.slug === appliedValues.unit?.[0],
   );
-  const totalScopedCount = !appliedQuery && !paperSlug && !appliedValues.status?.length
+  const hasNarrowingFilter = Boolean(
+    appliedQuery || paperSlug || appliedValues.status?.length || appliedValues.source?.length,
+  );
+  const totalScopedCount = !hasNarrowingFilter
     ? activeUnit?.questionCount ??
       activeSubject?.questionCount ??
       subjects.reduce((acc, s) => acc + (s.questionCount ?? 0), 0)
     : null;
+  const activeMatchCount =
+    appliedQuery === (initialQuery ?? "") && appliedFilterKey === initialFilterKey
+      ? questions.length
+      : null;
 
   const queryKey = useMemo(
     () => ["examQuestions", appliedQuery, appliedFilterKey, paperSlug ?? ""],
@@ -171,6 +180,12 @@ export function ExamQuestionList({
               {totalScopedCount.toLocaleString("en-US")}{" "}
               {totalScopedCount === 1 ? "question" : "questions"}
             </span>
+          ) : hasNarrowingFilter && activeMatchCount !== null ? (
+            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+              Showing {activeMatchCount}
+              {activeMatchCount >= EXAM_LIST_PAGE_SIZE ? "+" : ""} matching{" "}
+              {activeMatchCount === 1 ? "question" : "questions"}
+            </span>
           ) : null
         }
       />
@@ -196,6 +211,7 @@ export function ExamQuestionList({
             unitSlug: appliedValues.unit?.[0],
             paperSlug,
             status: appliedValues.status?.[0],
+            source: appliedValues.source?.[0],
             limit: EXAM_LIST_PAGE_SIZE,
             cursor,
           }) as unknown as Promise<ExamQuestionCardData[]>

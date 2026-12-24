@@ -3,6 +3,8 @@
  */
 
 export type SurveyPrivacy = "ANONYMOUS" | "NON_ANONYMOUS" | "HYBRID";
+export type SurveyVisibility = "PUBLIC" | "UNLISTED";
+export type SurveyTimestampPrivacy = "EXACT" | "DAY" | "NONE";
 export type SurveyMatrixMode = "SINGLE" | "MULTIPLE";
 
 /** Skip-logic rule stored on the trigger question (see lib/surveys/logic.ts). */
@@ -10,6 +12,8 @@ export interface SkipRule {
   operator: "equals" | "not_equals" | "includes";
   value: string;
   skipToOrder: number;
+  /** Optional action; defaults to "skip" for backward compatibility. */
+  action?: "skip" | "disqualify";
 }
 
 export interface SurveyBlock {
@@ -17,6 +21,7 @@ export interface SurveyBlock {
   title: string;
   order: number;
   randomizeOrder: boolean;
+  randomizerGroup?: string | null;
 }
 
 /** Form-facing block shape used by the builder (no persisted id until saved). */
@@ -25,6 +30,7 @@ export interface BlockInput {
   title: string;
   order: number;
   randomizeOrder: boolean;
+  randomizerGroup?: string | null;
 }
 
 export interface SurveyOption {
@@ -48,6 +54,8 @@ export interface SurveyQuestion {
   columnLabels?: string[] | null;
   matrixMode?: SurveyMatrixMode;
   blockId?: string | null;
+  isAttentionCheck?: boolean;
+  attentionCheckAnswer?: string | null;
   options: SurveyOption[];
 }
 
@@ -80,6 +88,8 @@ export interface Question {
   columnLabels?: string[] | null;
   matrixMode?: SurveyMatrixMode;
   blockId?: string | null;
+  isAttentionCheck?: boolean;
+  attentionCheckAnswer?: string | null;
   options: QuestionOption[];
   /** Stores type-specific data keyed by question type to preserve work when switching types */
   typeData?: Record<string, { options?: QuestionOption[]; minValue?: number | null; maxValue?: number | null; columnLabels?: string[] | null }>;
@@ -113,6 +123,8 @@ export interface SurveyQuestionInput {
   columnLabels?: string[];
   matrixMode?: SurveyMatrixMode;
   blockId?: string | null;
+  isAttentionCheck?: boolean;
+  attentionCheckAnswer?: string | null;
   options?: SurveyOptionInput[];
 }
 
@@ -122,6 +134,7 @@ export interface SurveyBlockInput {
   title: string;
   order: number;
   randomizeOrder: boolean;
+  randomizerGroup?: string | null;
 }
 
 export interface SurveyResponse {
@@ -165,6 +178,8 @@ export interface QuestionResult {
   archivedAt?: string | null;
   columnLabels?: string[] | null;
   matrixMode?: SurveyMatrixMode;
+  isAttentionCheck?: boolean;
+  attentionCheckAnswer?: string | null;
   options: Array<{ id: string; value: string; label: string; order: number }>;
   answers: Array<{ value: unknown }>;
 }
@@ -174,6 +189,25 @@ export interface SurveyResults {
   title: string;
   questions: QuestionResult[];
   totalResponses: number;
+  irbProtocolId?: string | null;
+  institutionName?: string | null;
+  consentRequired?: boolean;
+  timestampPrivacy?: SurveyTimestampPrivacy;
+  isOwner?: boolean;
+  individualResponses?: Array<{
+    id: string;
+    createdAt: string;
+    startedAt: string;
+    completedAt: string | null;
+    durationSeconds: number | null;
+    isAnonymous: boolean;
+    assignedCondition: string | null;
+    screenedOut: boolean;
+    respondentHandle: string | null;
+    failedAttentionChecks: number;
+    isSpeeder: boolean;
+    meta: Record<string, string> | null;
+  }>;
 }
 
 export interface IndividualResponse {

@@ -28,6 +28,7 @@ export default async function MockAttemptResultPage({
       attempt={result.attempt}
       rankSummary={result.rankSummary}
       leaderboard={result.leaderboard}
+      previousAttempt={result.previousAttempt}
     />
   );
 }

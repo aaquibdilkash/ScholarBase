@@ -147,4 +147,83 @@ describe("MockResultView scorecard QA fixes", () => {
     );
     expect(html).toContain("dark:bg-slate-800 dark:text-slate-200");
   });
+
+  it("hides percentile below 10 participants and renders cutoff gauge, unit mastery, time diagnostics, and attempt delta", () => {
+    act(() => {
+      root.render(
+        <MockResultView
+          rankSummary={{ rank: 1, totalParticipants: 3, percentile: 100 }}
+          leaderboard={[]}
+          previousAttempt={{
+            id: "att-prev",
+            score: 0,
+            maxScore: 6,
+            accuracy: 0,
+            timeTakenSeconds: 180,
+          }}
+          attempt={{
+            id: "att-2",
+            subjectId: "subj-1",
+            subject: { name: "Commerce", slug: "commerce" },
+            paperId: "paper-1",
+            paper: { title: "Commerce Paper", slug: "commerce-paper" },
+            score: 4,
+            maxScore: 6,
+            accuracy: 66.7,
+            attemptedCount: 3,
+            correctCount: 2,
+            incorrectCount: 1,
+            totalQuestions: 3,
+            timeTakenSeconds: 120,
+            responses: [
+              {
+                id: "r1",
+                selectedOptionIds: ["1"],
+                isCorrect: true,
+                timeSpentSeconds: 20,
+                question: {
+                  id: "q1",
+                  slug: "q-one",
+                  questionNumber: 1,
+                  stem: "Question one",
+                  options: [{ id: "1", label: "1", text: "Correct option" }],
+                  correctOptionIds: ["1"],
+                  answerStatus: "SINGLE",
+                  marks: 2,
+                  unit: { id: "u1", unitNumber: 1, title: "Accounting" },
+                },
+              },
+              {
+                id: "r2",
+                selectedOptionIds: ["2"],
+                isCorrect: false,
+                timeSpentSeconds: 110,
+                question: {
+                  id: "q2",
+                  slug: "q-two",
+                  questionNumber: 2,
+                  stem: "Question two",
+                  options: [{ id: "1", label: "1", text: "Right" }],
+                  correctOptionIds: ["1"],
+                  answerStatus: "SINGLE",
+                  marks: 2,
+                  unit: { id: "u2", unitNumber: 2, title: "Finance" },
+                },
+              },
+            ],
+          }}
+        />,
+      );
+    });
+
+    const text = container.textContent ?? "";
+    expect(text).toContain("Percentile unlocks at 10+ ranked scholars");
+    expect(text).not.toContain("100 percentile");
+    expect(text).toContain("NTA Cutoff Reference Gauge");
+    expect(text).toContain("Unit-Wise Mastery");
+    expect(text).toContain("Practice Weakest Unit");
+    expect(text).toContain("Time Sinks (1)");
+    expect(text).toContain("Mastered (1)");
+    expect(text).toContain("+4 score");
+  });
 });

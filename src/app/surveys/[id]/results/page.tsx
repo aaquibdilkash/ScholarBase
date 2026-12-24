@@ -10,6 +10,8 @@ import Link from "next/link";
 import { ChevronLeft } from "lucide-react";
 import { getSurveyResults } from "@/app/actions/surveys";
 import { SurveyResultsView } from "@/components/surveys/SurveyResultsView";
+import { computeSpeederSet } from "@/lib/surveys/stats";
+import { redactRespondentIdentity } from "@/lib/surveys/export";
 
 export default async function SurveyResultsPage({
   params,
@@ -49,10 +51,65 @@ export default async function SurveyResultsPage({
     );
   }
 
+  const isOwner = survey.authorId === user?.id;
+  const forceAnonymous = survey.privacy === "ANONYMOUS";
+
+  // Build attention-check lookup once
+  const attentionChecks = survey.questions.filter(
+    (q) => q.isAttentionCheck && q.attentionCheckAnswer,
+  );
+  const rawIndividual = (survey.responses ?? []).map((raw) => {
+    const r = redactRespondentIdentity(
+      { ...raw, isAnonymous: raw.isAnonymous, respondent: raw.respondent },
+      forceAnonymous || !isOwner,
+    );
+    const durationSeconds =
+      r.completedAt && r.startedAt
+        ? Math.max(0, Math.round((r.completedAt.getTime() - r.startedAt.getTime()) / 1000))
+        : null;
+    const answerMap = new Map(r.answers.map((a) => [a.questionId, a.value]));
+    let failedAttentionChecks = 0;
+    for (const check of attentionChecks) {
+      const val = answerMap.get(check.id);
+      if (val !== undefined && String(val) !== check.attentionCheckAnswer) {
+        failedAttentionChecks += 1;
+      }
+    }
+    const meta =
+      r.meta && typeof r.meta === "object" && !Array.isArray(r.meta)
+        ? (r.meta as Record<string, string>)
+        : null;
+    return {
+      id: r.id,
+      createdAt: r.createdAt.toISOString(),
+      startedAt: r.startedAt.toISOString(),
+      completedAt: r.completedAt?.toISOString() ?? null,
+      durationSeconds,
+      isAnonymous: r.isAnonymous,
+      assignedCondition: r.assignedCondition ?? null,
+      screenedOut: r.screenedOut ?? false,
+      respondentHandle: r.respondent?.handle ?? null,
+      failedAttentionChecks,
+      isSpeeder: false,
+      meta,
+    };
+  });
+  const { speederIds } = computeSpeederSet(rawIndividual);
+  const individualResponses = rawIndividual.map((r) => ({
+    ...r,
+    isSpeeder: speederIds.has(r.id),
+  }));
+
   const serializedSurvey = {
     id: survey.id,
     title: survey.title,
     totalResponses: survey.totalResponses,
+    irbProtocolId: survey.irbProtocolId ?? null,
+    institutionName: survey.institutionName ?? null,
+    consentRequired: survey.consentRequired ?? false,
+    timestampPrivacy: survey.timestampPrivacy ?? "EXACT",
+    isOwner,
+    individualResponses,
     questions: survey.questions.map((q) => ({
       id: q.id,
       title: q.title,
@@ -61,6 +118,8 @@ export default async function SurveyResultsPage({
       minValue: q.minValue,
       maxValue: q.maxValue,
       archivedAt: q.archivedAt?.toISOString() ?? null,
+      isAttentionCheck: q.isAttentionCheck ?? false,
+      attentionCheckAnswer: q.attentionCheckAnswer ?? null,
       columnLabels: Array.isArray(q.columnLabels)
         ? q.columnLabels
             .filter((c): c is string => typeof c === "string")

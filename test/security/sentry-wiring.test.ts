@@ -178,6 +178,25 @@ describe("Sentry wiring", () => {
     );
   });
 
+  it("onRequestError drops client-disconnect stream errors", async () => {
+    const mod = await import("@/instrumentation");
+    const error = new Error("The destination stream closed early.");
+    const request = {
+      path: "/workspace/editorial/settings",
+      method: "POST",
+      headers: {},
+    };
+    const context = {
+      routerKind: "App Router",
+      routePath: "/workspace/editorial/settings",
+      routeType: "action",
+    } as never;
+
+    mod.onRequestError(error, request, context);
+
+    expect(captureRequestErrorMock).not.toHaveBeenCalled();
+  });
+
   it("the CSP allows the Sentry ingest endpoints (silent-drop guard)", () => {
     // connect-src enforcement happens at runtime where no test runs: if the
     // host is missing, events are blocked by the browser and the dashboard

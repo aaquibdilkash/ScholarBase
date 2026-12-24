@@ -130,70 +130,95 @@ export async function processNotificationPayload(payload: NotificationPayload) {
     // announced as "upvoted your journal review", not as a generic post.
     const noun = getModuleNoun(payload.targetType);
 
-    const aggregated = await prisma.$transaction(async (tx) => {
-      const existingNotification = ROLLUP_TYPES.has(payload.type)
-        ? await tx.notification.findFirst({
-            where: {
-              recipientId: payload.recipientId,
-              targetId: payload.targetId,
-              type: payload.type,
-              readAt: null,
-            },
-            orderBy: { updatedAt: "desc" },
-          })
-        : null;
+    const runTargetedTransaction = () =>
+      prisma.$transaction(async (tx) => {
+        // `Notification_unread_dedupe_key` enforces one unread row per
+        // (recipientId, targetId, type) for ALL types, not just rollups.
+        // Checking for an existing unread row first turns QStash retries and
+        // duplicate enqueues into a clean no-op instead of a P2002 error.
+        const existingNotification = await tx.notification.findFirst({
+          where: {
+            recipientId: payload.recipientId,
+            targetId: payload.targetId,
+            type: payload.type,
+            readAt: null,
+          },
+          orderBy: { updatedAt: "desc" },
+        });
 
-      if (existingNotification) {
-        // SAME-ACTOR GUARD. `count` is presented as "Alice and N others" —
-        // i.e. distinct people — but the rollup query never looked at who
-        // triggered the previous event. One person re-triggering the same
-        // rollup while the row is still unread (a vote toggle storm, or an
-        // unfollow/refollow loop) used to increment the count every time.
-        // The same actor contributes at most once per unread rollup now.
-        // Applies to every rollup type — votes, follows, comments, replies.
-        // Known limit: A, B, A interleaves to 3 (the row tracks only the most
-        // recent actor); the single-actor inflation this fixes is gone, and
-        // the remainder needs a contributor set to be exact.
-        if (existingNotification.actorId === payload.actorId) {
-          return true;
+        if (existingNotification) {
+          if (!ROLLUP_TYPES.has(payload.type)) {
+            return { aggregated: true, duplicate: true };
+          }
+
+          // SAME-ACTOR GUARD. `count` is presented as "Alice and N others" —
+          // i.e. distinct people — but the rollup query never looked at who
+          // triggered the previous event. One person re-triggering the same
+          // rollup while the row is still unread (a vote toggle storm, or an
+          // unfollow/refollow loop) used to increment the count every time.
+          // The same actor contributes at most once per unread rollup now.
+          // Applies to every rollup type — votes, follows, comments, replies.
+          // Known limit: A, B, A interleaves to 3 (the row tracks only the most
+          // recent actor); the single-actor inflation this fixes is gone, and
+          // the remainder needs a contributor set to be exact.
+          if (existingNotification.actorId === payload.actorId) {
+            return { aggregated: true, duplicate: false };
+          }
+
+          const count = existingNotification.count + 1;
+          await tx.notification.update({
+            where: { id: existingNotification.id },
+            data: {
+              actorId: payload.actorId,
+              count,
+              // Clustered rows read as "Ada and 2 others commented…" instead of
+              // relying on a separate "+2" chip in the inbox. The count is still
+              // stored so the same-actor guard and the dedupe index keep working.
+              title: formatRollupTitle(existingNotification.title, actorName, count - 1),
+              body: formatRollupBody(payload.type, actorName, count - 1, body, noun),
+              updatedAt: new Date(),
+            },
+          });
+          return { aggregated: true, duplicate: false };
         }
 
-        const count = existingNotification.count + 1;
-        await tx.notification.update({
-          where: { id: existingNotification.id },
+        await tx.notification.create({
           data: {
+            recipientId: payload.recipientId,
             actorId: payload.actorId,
-            count,
-            // Clustered rows read as "Ada and 2 others commented…" instead of
-            // relying on a separate "+2" chip in the inbox. The count is still
-            // stored so the same-actor guard and the dedupe index keep working.
-            title: formatRollupTitle(existingNotification.title, actorName, count - 1),
-            body: formatRollupBody(payload.type, actorName, count - 1, body, noun),
-            updatedAt: new Date(),
+            type: payload.type,
+            targetType: payload.targetType,
+            targetId: payload.targetId,
+            title,
+            body: formatRollupBody(payload.type, actorName, 0, body, noun),
+            count: 1,
           },
         });
-        return true;
-      }
+        return { aggregated: false, duplicate: false };
+      }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 
-      await tx.notification.create({
-        data: {
-          recipientId: payload.recipientId,
-          actorId: payload.actorId,
-          type: payload.type,
-          targetType: payload.targetType,
-          targetId: payload.targetId,
-          title,
-          body: formatRollupBody(payload.type, actorName, 0, body, noun),
-          count: 1,
-        },
-      });
-      return false;
-    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+    let result: { aggregated: boolean; duplicate: boolean };
+    try {
+      result = await runTargetedTransaction();
+    } catch (error) {
+      const isUniqueViolation =
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === "P2002";
+      if (!isUniqueViolation) throw error;
+
+      // Concurrent insert won the `Notification_unread_dedupe_key` race.
+      // For non-rollup types, the unread row already exists (idempotent no-op).
+      // For rollup types, retry once so `findFirst` sees the winner and folds
+      // this event in instead of failing the QStash job with HTTP 500.
+      result = ROLLUP_TYPES.has(payload.type)
+        ? await runTargetedTransaction()
+        : { aggregated: true, duplicate: true };
+    }
 
     return {
       success: true,
-      processed: 1,
-      aggregated,
+      processed: result.duplicate ? 0 : 1,
+      aggregated: result.aggregated,
     };
   }
 

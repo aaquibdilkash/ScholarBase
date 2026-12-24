@@ -13,6 +13,7 @@
  * path's transaction, and the shared fake-prisma does not model
  * findFirst/orderBy on notifications.
  */
+import { Prisma } from "@prisma/client";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 type NotificationRow = {
@@ -31,6 +32,7 @@ type NotificationRow = {
 
 let rows: NotificationRow[] = [];
 let nextId = 1;
+let onCreateOnce: ((data: Partial<NotificationRow>) => void) | null = null;
 
 vi.mock("@/lib/db", () => ({
   default: {
@@ -57,6 +59,11 @@ vi.mock("@/lib/db", () => ({
             return row;
           }),
           create: vi.fn(async (args: { data: Partial<NotificationRow> }) => {
+            if (onCreateOnce) {
+              const hook = onCreateOnce;
+              onCreateOnce = null;
+              hook(args.data);
+            }
             const row = {
               id: `n-${nextId++}`,
               updatedAt: new Date(),
@@ -101,6 +108,7 @@ const unread = () => rows.filter((r) => r.readAt === null);
 beforeEach(() => {
   rows = [];
   nextId = 1;
+  onCreateOnce = null;
 });
 
 describe("TARGETED rollup: same-actor guard", () => {
@@ -303,5 +311,67 @@ describe("TARGETED rollup: NEW_VOTE copy names the module and the item", () => {
 
     const [row] = unread();
     expect(row.body).toBe("ada and 1 other upvoted your feed post.");
+  });
+});
+
+describe("TARGETED dedupe: non-rollup retries and P2002 races", () => {
+  const nonRollup = (overrides: Record<string, unknown> = {}) =>
+    targeted("u-alice", {
+      type: "editorial-decision",
+      targetType: "manuscript",
+      targetId: "ms-1",
+      title: "Manuscript decision",
+      body: "Decision posted",
+      ...overrides,
+    });
+
+  it("treats a replayed non-rollup notification while unread as a clean no-op", async () => {
+    const first = await process(nonRollup());
+    const second = await process(nonRollup());
+
+    expect(first).toEqual({ success: true, processed: 1, aggregated: false });
+    expect(second).toEqual({ success: true, processed: 0, aggregated: true });
+    expect(unread()).toHaveLength(1);
+  });
+
+  it("returns idempotent success when a concurrent non-rollup insert hits P2002", async () => {
+    onCreateOnce = () => {
+      throw new Prisma.PrismaClientKnownRequestError(
+        "Unique constraint failed on the constraint: `Notification_unread_dedupe_key`",
+        { code: "P2002", clientVersion: "7.10.0" },
+      );
+    };
+
+    const result = await process(nonRollup());
+    expect(result).toEqual({ success: true, processed: 0, aggregated: true });
+  });
+
+  it("retries once and folds in a concurrent rollup insert that hits P2002", async () => {
+    onCreateOnce = (data) => {
+      // Simulate the winning concurrent transaction committing first.
+      rows.push({
+        id: "n-winner",
+        recipientId: data.recipientId!,
+        actorId: "u-bob",
+        type: data.type!,
+        targetType: data.targetType!,
+        targetId: data.targetId ?? null,
+        title: data.title!,
+        body: data.body!,
+        count: 1,
+        readAt: null,
+        updatedAt: new Date(),
+      });
+      throw new Prisma.PrismaClientKnownRequestError(
+        "Unique constraint failed on the constraint: `Notification_unread_dedupe_key`",
+        { code: "P2002", clientVersion: "7.10.0" },
+      );
+    };
+
+    const result = await process(targeted("u-alice"));
+    expect(result).toEqual({ success: true, processed: 1, aggregated: true });
+    expect(unread()).toHaveLength(1);
+    expect(unread()[0].count).toBe(2);
+    expect(unread()[0].actorId).toBe("u-alice");
   });
 });

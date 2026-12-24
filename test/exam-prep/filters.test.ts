@@ -46,6 +46,7 @@ describe("Learning Zone filter specs", () => {
       "subject",
       "unit",
       "status",
+      "source",
     ]);
     expect(spec[0].options.map((option) => option.label)).toEqual([
       "UGC-NET",
@@ -62,6 +63,10 @@ describe("Learning Zone filter specs", () => {
       "answered",
       "unanswered",
       "no-answers",
+    ]);
+    expect(spec[4].options.map((option) => option.value)).toEqual([
+      "official",
+      "community",
     ]);
   });
 

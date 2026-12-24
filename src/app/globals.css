@@ -1105,6 +1105,23 @@ input[type="submit"][aria-disabled="true"]:hover,
   cursor: not-allowed;
 }
 
+/* Keep KaTeX fractions readable with clear vertical breathing room above and below the bar. */
+.katex {
+  line-height: 1.5;
+}
+.katex .mfrac .vlist-t2 {
+  line-height: 1.25;
+}
+.katex .mfrac .frac-line {
+  min-height: 1px;
+}
+.katex-display {
+  margin: 0.9em 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0.25rem 0;
+}
+
 /* Respect user motion preferences across smooth scrolling, hover lifts, and transitions. */
 @media (prefers-reduced-motion: reduce) {
   html {

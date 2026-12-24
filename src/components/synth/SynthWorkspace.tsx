@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  Activity,
   ArrowLeft,
   BarChart3,
   Check,
@@ -11,6 +12,7 @@ import {
   Copy,
   Search,
   Settings,
+  ShieldCheck,
   Table2,
   X,
 } from "lucide-react";
@@ -20,6 +22,7 @@ import {
   updateReviewProjectSettingsAction,
 } from "@/app/actions/synth";
 import { Dialog } from "@/components/ui/Dialog";
+import { Select } from "@/components/ui/Select";
 import { TextField } from "@/components/ui/TextField";
 import { useToast } from "@/components/ui/Toast";
 import {
@@ -30,11 +33,13 @@ import { computePrisma2020Counts } from "@/lib/synth/prisma";
 import type { ConceptBlock } from "@/lib/synth/types";
 import { ExtractionMatrixTab } from "./ExtractionMatrixTab";
 import { PrismaExportsTab } from "./PrismaExportsTab";
+import { QualityAppraisalTab } from "./QualityAppraisalTab";
 import { ScreeningTab } from "./ScreeningTab";
 import { SearchImportTab } from "./SearchImportTab";
+import { SynthesisTab } from "./SynthesisTab";
 import type { WorkspaceProjectDTO } from "./workspaceTypes";
 
-type WorkspaceTab = "search" | "screen" | "matrix" | "prisma";
+type WorkspaceTab = "search" | "screen" | "matrix" | "rob" | "synthesis" | "prisma";
 
 export function SynthWorkspace({
   initialProject,
@@ -56,7 +61,14 @@ export function SynthWorkspace({
   useEffect(() => {
     try {
       const saved = window.localStorage.getItem(tabStorageKey);
-      if (saved === "search" || saved === "screen" || saved === "matrix" || saved === "prisma") {
+      if (
+        saved === "search" ||
+        saved === "screen" ||
+        saved === "matrix" ||
+        saved === "rob" ||
+        saved === "synthesis" ||
+        saved === "prisma"
+      ) {
         setTab(saved);
       }
     } catch {
@@ -79,6 +91,11 @@ export function SynthWorkspace({
 
   const [editTitle, setEditTitle] = useState(initialProject.title);
   const [editRq, setEditRq] = useState(initialProject.researchQuestion ?? "");
+  const [editFramework, setEditFramework] = useState<"PICO" | "SPIDER" | "PCC" | "CUSTOM">(
+    (["PICO", "SPIDER", "PCC", "CUSTOM"].includes(initialProject.framework)
+      ? initialProject.framework
+      : "PICO") as "PICO" | "SPIDER" | "PCC" | "CUSTOM",
+  );
   const [editBlind, setEditBlind] = useState(initialProject.isBlindScreening);
   const [editPublic, setEditPublic] = useState(initialProject.isPublicProtocol);
   const [editInc, setEditInc] = useState(initialProject.inclusionCriteria.join("\n"));
@@ -125,6 +142,7 @@ export function SynthWorkspace({
         projectId: project.id,
         title: editTitle.trim(),
         researchQuestion: editRq.trim() || undefined,
+        framework: editFramework,
         isBlindScreening: editBlind,
         isPublicProtocol: editPublic,
         inclusionCriteria: editInc
@@ -175,7 +193,9 @@ export function SynthWorkspace({
       label: `3. Matrix (${prismaCounts.studiesIncluded})`,
       icon: <Table2 className="h-4 w-4" />,
     },
-    { id: "prisma", label: "4. PRISMA & Exports", icon: <BarChart3 className="h-4 w-4" /> },
+    { id: "rob", label: "4. Quality / RoB", icon: <ShieldCheck className="h-4 w-4" /> },
+    { id: "synthesis", label: "5. Meta-Analysis", icon: <Activity className="h-4 w-4" /> },
+    { id: "prisma", label: "6. PRISMA & Exports", icon: <BarChart3 className="h-4 w-4" /> },
   ];
 
   return (
@@ -307,6 +327,10 @@ export function SynthWorkspace({
         />
       )}
 
+      {tab === "rob" && <QualityAppraisalTab project={project} />}
+
+      {tab === "synthesis" && <SynthesisTab project={project} />}
+
       {tab === "prisma" && (
         <PrismaExportsTab project={project} counts={prismaCounts} />
       )}
@@ -360,16 +384,41 @@ export function SynthWorkspace({
               onValueChange={setEditRq}
             />
 
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label
+                htmlFor="edit-framework"
+                className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300 sm:text-sm"
+              >
+                Query Framework
+              </label>
+              <Select
+                id="edit-framework"
+                value={editFramework}
+                onChange={(e) =>
+                  setEditFramework(
+                    e.target.value as "PICO" | "SPIDER" | "PCC" | "CUSTOM",
+                  )
+                }
+                containerClassName="w-full"
+                className="text-sm!"
+              >
+                <option value="PICO">PICO (Population, Intervention, Comparator, Outcome)</option>
+                <option value="SPIDER">SPIDER (Qualitative / Mixed Methods)</option>
+                <option value="PCC">PCC (Scoping Reviews — Population, Concept, Context)</option>
+                <option value="CUSTOM">Custom Concept Blocks</option>
+              </Select>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300 sm:text-sm">
                   Inclusion Criteria (1/line)
                 </label>
                 <textarea
-                  rows={3}
+                  rows={4}
                   value={editInc}
                   onChange={(e) => setEditInc(e.target.value)}
-                  className="sb-textarea text-sm"
+                  className="sb-textarea sb-autogrow max-h-48 text-sm"
                 />
               </div>
               <div>
@@ -377,10 +426,10 @@ export function SynthWorkspace({
                   Exclusion Criteria (1/line)
                 </label>
                 <textarea
-                  rows={3}
+                  rows={4}
                   value={editExc}
                   onChange={(e) => setEditExc(e.target.value)}
-                  className="sb-textarea text-sm"
+                  className="sb-textarea sb-autogrow max-h-48 text-sm"
                 />
               </div>
             </div>

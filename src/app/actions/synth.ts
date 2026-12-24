@@ -24,8 +24,10 @@ import {
 } from "@/lib/synth/constants";
 import { deduplicateRecords, normalizeDoi, normalizeTitleKey } from "@/lib/synth/parsers";
 import { computePrisma2020Counts } from "@/lib/synth/prisma";
-import { matchJournalTiersForBatch } from "@/lib/synth/journal-tiers";
-import { normalizeIssn } from "@/lib/journal-identifiers";
+import {
+  matchJournalTiersForBatch,
+  resolveJournalTierBadge,
+} from "@/lib/synth/journal-tiers";
 import type { PaperCandidate } from "@/lib/synth/types";
 
 type ActionResult<T = unknown> =
@@ -164,6 +166,7 @@ const updateProjectSettingsSchema = z.object({
   projectId: z.string().trim().min(1),
   title: z.string().trim().min(3).max(MAX_SYNTH_PROJECT_TITLE),
   researchQuestion: z.string().trim().max(MAX_SYNTH_RESEARCH_QUESTION).optional(),
+  framework: z.enum(["PICO", "SPIDER", "PCC", "CUSTOM"]).optional(),
   isBlindScreening: z.boolean(),
   isPublicProtocol: z.boolean(),
   inclusionCriteria: z.array(z.string().trim().max(MAX_SYNTH_CRITERION)).max(12),
@@ -196,6 +199,7 @@ export async function updateReviewProjectSettingsAction(
     data: {
       title: parsed.data.title,
       researchQuestion: parsed.data.researchQuestion || null,
+      ...(parsed.data.framework ? { framework: parsed.data.framework } : {}),
       isBlindScreening: parsed.data.isBlindScreening,
       isPublicProtocol: parsed.data.isPublicProtocol,
       inclusionCriteria: parsed.data.inclusionCriteria.filter(Boolean),
@@ -342,9 +346,10 @@ export async function importPapersToProjectAction(
 
   // Journal-quality badges are reputation-sensitive. Resolve them from the
   // canonical Journal catalog on the server; never persist tier fields sent by
-  // an untrusted browser client.
+  // an untrusted browser client. Match by ISSN first, then normalized title.
   const journalLookup = await matchJournalTiersForBatch({
     issns: dedup.unique.map((item) => item.journalIssn),
+    titles: dedup.unique.map((item) => item.journalName),
   });
 
   const importedCount = await prisma.$transaction(async (tx) => {
@@ -388,10 +393,10 @@ export async function importPapersToProjectAction(
         continue;
       }
 
-      const journalTier = (() => {
-        const issn = normalizeIssn(item.journalIssn);
-        return issn ? journalLookup.byIssn[issn] ?? null : null;
-      })();
+      const journalTier = resolveJournalTierBadge(journalLookup, {
+        issns: [item.journalIssn],
+        journalTitle: item.journalName,
+      });
 
       const newId = `lw_${randomBytes(12).toString("hex")}`;
       toCreate.push({

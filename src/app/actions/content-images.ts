@@ -56,23 +56,35 @@ export async function uploadContentImageAction(
     ? await requireCurrentUser("Log in to upload images.")
     : auth.user;
 
-  try {
-    const file = formData.get("file");
-    if (!(file instanceof File)) throw new Error("No file provided");
-    if (!ALLOWED_IMAGE_TYPES.has(file.type)) {
-      throw new Error("Unsupported image type");
-    }
-    if (file.size > MAX_FILE_BYTES) {
-      throw new Error("Image must be under 5 MB");
-    }
+  // Validate user-supplied input before the try/catch so expected rejections
+  // (unsupported MIME type, oversized file) return cleanly without reporting
+  // false-positive errors to Sentry.
+  const file = formData.get("file");
+  if (!(file instanceof File)) {
+    return { success: false, error: "No file provided", message: "No file provided" };
+  }
+  if (!ALLOWED_IMAGE_TYPES.has(file.type)) {
+    return {
+      success: false,
+      error: "Unsupported image type",
+      message: "Unsupported image type",
+    };
+  }
+  if (file.size > MAX_FILE_BYTES) {
+    return {
+      success: false,
+      error: "Image must be under 5 MB",
+      message: "Image must be under 5 MB",
+    };
+  }
 
+  try {
     const buffer = Buffer.from(await file.arrayBuffer());
 
     // Enforce the stored-byte budget on the server as a hard guarantee.
     if (buffer.length > MAX_STORED_BYTES) {
-      throw new Error(
-        `This image is too large to store under ${Math.round(MAX_STORED_BYTES / 1024)} KB. Please compress it before uploading.`,
-      );
+      const message = `This image is too large to store under ${Math.round(MAX_STORED_BYTES / 1024)} KB. Please compress it before uploading.`;
+      return { success: false, error: message, message };
     }
 
     const result = await uploadContentImage({

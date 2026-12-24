@@ -152,14 +152,14 @@ export function FilterMenu({
             : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
         }`}
       >
-        {field.label}
+        <span className="truncate">{field.label}</span>
         {count > 0 && (
-          <span className="rounded-full bg-blue-600 px-1.5 py-0.5 text-xs leading-none text-white">
+          <span className="shrink-0 rounded-full bg-blue-600 px-1.5 py-0.5 text-[11px] font-bold leading-none text-white tabular-nums">
             {count}
           </span>
         )}
         <ChevronDown
-          className={`h-3.5 w-3.5 transition-transform ${open ? "rotate-180" : ""}`}
+          className={`h-3.5 w-3.5 shrink-0 transition-transform ${open ? "rotate-180" : ""}`}
           aria-hidden="true"
         />
       </button>
@@ -172,9 +172,9 @@ export function FilterMenu({
           role="group"
           aria-label={field.label}
           style={isSheet ? undefined : panelStyle}
-          className={`border border-slate-200 bg-white p-2 shadow-xl dark:border-slate-700 dark:bg-slate-900 ${
+          className={`border border-slate-200 bg-white! p-2 shadow-2xl dark:border-slate-700 dark:bg-slate-900! ${
             isSheet
-              ? "inset-x-0 bottom-0 top-auto m-0 max-h-[75vh] w-full overflow-y-auto overscroll-contain rounded-t-2xl pb-4 backdrop:bg-slate-900/40"
+              ? "inset-x-0 bottom-0 top-auto m-0 max-h-[75vh] w-full overflow-y-auto overscroll-contain rounded-t-2xl pb-4 backdrop:bg-slate-950/60"
               : "m-0 max-h-80 overflow-y-auto rounded-2xl"
           }`}
         >

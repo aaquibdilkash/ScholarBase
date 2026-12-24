@@ -731,9 +731,9 @@ export function ExtractionMatrixTab({
           <div className="hidden overflow-x-auto rounded-3xl border border-slate-200 bg-white md:block dark:border-slate-800 dark:bg-slate-900">
             <table className="w-full min-w-230 border-collapse text-left text-xs sm:text-sm">
               <thead>
-                <tr className="border-b border-slate-200 bg-slate-50/90 dark:border-slate-800 dark:bg-slate-950">
-                  <th className="sticky left-0 z-20 w-14 min-w-14 bg-slate-50 p-3 text-center dark:bg-slate-950">Synth</th>
-                  <th className="sticky left-14 z-10 w-72 min-w-72 bg-slate-50 p-3 font-bold text-slate-800 dark:bg-slate-950 dark:text-slate-200">
+                <tr className="border-b border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-950">
+                  <th className="sticky left-0 z-30 w-14 min-w-14 bg-slate-50 p-3 text-center dark:bg-slate-950">Synth</th>
+                  <th className="sticky left-14 z-20 w-72 min-w-72 border-r border-slate-200 bg-slate-50 p-3 font-bold text-slate-800 shadow-[4px_0_8px_-4px_rgba(15,23,42,0.12)] dark:border-slate-800 dark:bg-slate-950 dark:text-slate-200 dark:shadow-[4px_0_10px_-4px_rgba(0,0,0,0.45)]">
                     Study &amp; Source Resolution
                   </th>
                   <th className="w-28 p-3 font-bold text-slate-800 dark:text-slate-200">
@@ -793,7 +793,7 @@ export function ExtractionMatrixTab({
                           aria-label={`Select ${paper.work.title} for synthesis`}
                         />
                       </td>
-                      <td className="sticky left-14 z-10 w-72 min-w-72 space-y-2 bg-white p-3 dark:bg-slate-900">
+                      <td className="sticky left-14 z-10 w-72 min-w-72 space-y-2 border-r border-slate-200 bg-white p-3 shadow-[4px_0_8px_-4px_rgba(15,23,42,0.1)] dark:border-slate-800 dark:bg-slate-900 dark:shadow-[4px_0_10px_-4px_rgba(0,0,0,0.4)]">
                         <p className="font-semibold text-slate-950 dark:text-white">
                           {paper.work.title}
                         </p>

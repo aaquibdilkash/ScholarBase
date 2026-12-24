@@ -19,6 +19,8 @@ const tagRequestSchema = z.object({
       z.object({
         index: z.number().int().min(0).max(2000),
         issn: z.string().trim().max(32).nullable().optional(),
+        issns: z.array(z.string().trim().max(32)).max(6).optional(),
+        journalTitle: z.string().trim().max(300).nullable().optional(),
         openAlexSourceId: z.string().trim().max(64).nullable().optional(),
       }),
     )
@@ -49,14 +51,16 @@ export async function POST(request: Request) {
 
   const lookup = await matchJournalTiersForBatch({
     openAlexSourceIds: parsed.data.items.map((i) => i.openAlexSourceId),
-    issns: parsed.data.items.map((i) => i.issn),
+    issns: parsed.data.items.flatMap((i) => [i.issn, ...(i.issns ?? [])]),
+    titles: parsed.data.items.map((i) => i.journalTitle),
   });
   const matches: Record<number, JournalTierBadge> = {};
 
   for (const item of parsed.data.items) {
     const badge = resolveJournalTierBadge(lookup, {
       openAlexSourceId: item.openAlexSourceId,
-      issns: [item.issn],
+      issns: [item.issn, ...(item.issns ?? [])],
+      journalTitle: item.journalTitle,
     });
     if (badge) {
       matches[item.index] = badge;

@@ -263,11 +263,20 @@ const SurveyDetailPage = async ({
           {survey.totalQuestions} Question
           {survey.totalQuestions !== 1 ? "s" : ""}
         </div>
-        <div className="flex items-center gap-2">
-          <ClipboardList className="w-5 h-5" />
-          {survey.totalBlocks} Section
-          {survey.totalBlocks !== 1 ? "s" : ""}
-        </div>
+        {survey.totalBlocks > 0 && (
+          <div className="flex items-center gap-2">
+            <ClipboardList className="w-5 h-5" />
+            {survey.totalBlocks} Section
+            {survey.totalBlocks !== 1 ? "s" : ""}
+          </div>
+        )}
+        {(survey.institutionName || survey.irbProtocolId) && (
+          <div className="mt-1 flex flex-wrap items-center gap-2 border-t border-slate-200 pt-2 text-xs font-medium text-indigo-700 dark:border-slate-700 dark:text-indigo-300">
+            {survey.institutionName && <span>{survey.institutionName}</span>}
+            {survey.institutionName && survey.irbProtocolId && <span>·</span>}
+            {survey.irbProtocolId && <span>IRB: {survey.irbProtocolId}</span>}
+          </div>
+        )}
       </div>
 
       {/* Owner actions */}
@@ -322,6 +331,7 @@ const SurveyDetailPage = async ({
             consentText={survey.consentText}
             isGuest={isGuest}
             loginRequired={survey.loginRequired}
+            accessCodeRequired={Boolean(survey.accessCode)}
           />
         </div>
       )}

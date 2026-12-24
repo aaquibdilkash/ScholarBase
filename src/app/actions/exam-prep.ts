@@ -35,7 +35,7 @@ import {
   loadContentPage,
   revalidateContent,
 } from "@/lib/tri-split/modules/registry";
-import { normalizePageSize } from "@/lib/tri-split/cache";
+import { normalizePageSize, createCachedValue } from "@/lib/tri-split/cache";
 import { CARD_AUTHOR_SELECT } from "@/lib/tri-split/card-relations";
 import {
   buildQuestionSlug,
@@ -198,6 +198,7 @@ export async function getExamQuestions(params: {
   unitSlug?: string;
   paperSlug?: string;
   status?: string;
+  source?: string;
   examType?: string;
   limit?: number;
   cursor?: string;
@@ -211,6 +212,7 @@ export async function getExamQuestions(params: {
     unitSlug: params.unitSlug,
     paperSlug: params.paperSlug,
     status: params.status,
+    source: params.source,
   });
 }
 
@@ -1520,7 +1522,7 @@ export async function getMockAttemptResultAndLeaderboard(attemptId: string) {
   const attempt = await prisma.mockAttempt.findUnique({
     where: { id: attemptId },
     include: {
-      paper: { select: { id: true, title: true, slug: true } },
+      paper: { select: { id: true, title: true, slug: true, year: true, session: true } },
       subject: { select: { id: true, name: true, slug: true } },
       unit: { select: { id: true, unitNumber: true, title: true } },
       responses: {
@@ -1632,7 +1634,28 @@ export async function getMockAttemptResultAndLeaderboard(attemptId: string) {
       }));
   }
 
-  return { attempt, rankSummary, leaderboard };
+  const previousAttempt =
+    attempt.paperId && attempt.status === "SUBMITTED"
+      ? await prisma.mockAttempt.findFirst({
+          where: {
+            userId: attempt.userId,
+            paperId: attempt.paperId,
+            status: "SUBMITTED",
+            id: { not: attempt.id },
+            createdAt: { lt: attempt.createdAt },
+          },
+          orderBy: { createdAt: "desc" },
+          select: {
+            id: true,
+            score: true,
+            maxScore: true,
+            accuracy: true,
+            timeTakenSeconds: true,
+          },
+        })
+      : null;
+
+  return { attempt, rankSummary, leaderboard, previousAttempt };
 }
 
 export interface PaperLeaderboardEntry {
@@ -1811,4 +1834,265 @@ export async function getExamPrepLeaderboards(filters?: {
     viewerRank,
     contributorRankings,
   };
+}
+
+export interface PeerOptionDistribution {
+  totalResponses: number;
+  byOptionId: Record<string, { count: number; percent: number }>;
+}
+
+const loadPeerOptionDistributionCached = createCachedValue(
+  "exam-question-peer-distribution",
+  async (questionId: string): Promise<PeerOptionDistribution> => {
+    const [totals, optionRows] = await Promise.all([
+      prisma.$queryRaw<Array<{ total: bigint }>>`
+        SELECT COUNT(*)::bigint AS total
+        FROM "MockResponse" r
+        JOIN "MockAttempt" a ON a."id" = r."attemptId"
+        WHERE r."questionId" = ${questionId}
+          AND a."status" = 'SUBMITTED'
+          AND array_length(r."selectedOptionIds", 1) > 0
+      `,
+      prisma.$queryRaw<Array<{ optionId: string; count: bigint }>>`
+        SELECT opt AS "optionId", COUNT(*)::bigint AS count
+        FROM "MockResponse" r
+        JOIN "MockAttempt" a ON a."id" = r."attemptId"
+        CROSS JOIN LATERAL unnest(r."selectedOptionIds") AS opt
+        WHERE r."questionId" = ${questionId}
+          AND a."status" = 'SUBMITTED'
+        GROUP BY opt
+      `,
+    ]);
+
+    const totalResponses = Number(totals[0]?.total ?? 0);
+    const byOptionId: Record<string, { count: number; percent: number }> = {};
+    if (totalResponses > 0) {
+      for (const row of optionRows) {
+        const count = Number(row.count);
+        byOptionId[row.optionId] = {
+          count,
+          percent: Math.round((count / totalResponses) * 100),
+        };
+      }
+    }
+    return { totalResponses, byOptionId };
+  },
+  { revalidateSeconds: 300 },
+);
+
+export async function getPeerOptionDistribution(
+  questionId: string,
+): Promise<PeerOptionDistribution> {
+  if (!questionId) return { totalResponses: 0, byOptionId: {} };
+  try {
+    return await loadPeerOptionDistributionCached(questionId);
+  } catch {
+    return { totalResponses: 0, byOptionId: {} };
+  }
+}
+
+export interface MyStudyQuestionItem {
+  id: string;
+  slug: string;
+  stem: string;
+  topic: string | null;
+  questionNumber: number | null;
+  subject: { id: string; name: string; slug: string };
+  unit: { id: string; unitNumber: number; title: string; slug: string } | null;
+  paper: { title: string; slug: string; year: number | null; session: string | null } | null;
+  lastAttemptedAt?: string | null;
+}
+
+export interface MyStudyData {
+  signedIn: boolean;
+  mistakes: MyStudyQuestionItem[];
+  bookmarks: MyStudyQuestionItem[];
+}
+
+export async function getMyStudyData(): Promise<MyStudyData> {
+  const viewer = await getCurrentUser();
+  if (!viewer) {
+    return { signedIn: false, mistakes: [], bookmarks: [] };
+  }
+
+  const [wrongRows, bookmarkRows] = await Promise.all([
+    prisma.mockResponse.findMany({
+      where: {
+        isCorrect: false,
+        attempt: { userId: viewer.id, status: "SUBMITTED" },
+        question: { isDeleted: false },
+      },
+      orderBy: { attempt: { submittedAt: "desc" } },
+      take: 100,
+      select: {
+        attempt: { select: { submittedAt: true } },
+        question: {
+          select: {
+            id: true,
+            slug: true,
+            stem: true,
+            topic: true,
+            questionNumber: true,
+            subject: { select: { id: true, name: true, slug: true } },
+            unit: { select: { id: true, unitNumber: true, title: true, slug: true } },
+            paper: { select: { title: true, slug: true, year: true, session: true } },
+          },
+        },
+      },
+    }),
+    prisma.examQuestionBookmark.findMany({
+      where: {
+        userId: viewer.id,
+        question: { isDeleted: false },
+      },
+      orderBy: { createdAt: "desc" },
+      take: 100,
+      select: {
+        question: {
+          select: {
+            id: true,
+            slug: true,
+            stem: true,
+            topic: true,
+            questionNumber: true,
+            subject: { select: { id: true, name: true, slug: true } },
+            unit: { select: { id: true, unitNumber: true, title: true, slug: true } },
+            paper: { select: { title: true, slug: true, year: true, session: true } },
+          },
+        },
+      },
+    }),
+  ]);
+
+  const seenMistakes = new Set<string>();
+  const mistakes: MyStudyQuestionItem[] = [];
+  for (const row of wrongRows) {
+    if (seenMistakes.has(row.question.id)) continue;
+    seenMistakes.add(row.question.id);
+    mistakes.push({
+      id: row.question.id,
+      slug: row.question.slug,
+      stem: row.question.stem,
+      topic: row.question.topic,
+      questionNumber: row.question.questionNumber,
+      subject: row.question.subject,
+      unit: row.question.unit,
+      paper: row.question.paper,
+      lastAttemptedAt: row.attempt.submittedAt?.toISOString() ?? null,
+    });
+  }
+
+  const bookmarks: MyStudyQuestionItem[] = bookmarkRows.map((row) => ({
+    id: row.question.id,
+    slug: row.question.slug,
+    stem: row.question.stem,
+    topic: row.question.topic,
+    questionNumber: row.question.questionNumber,
+    subject: row.question.subject,
+    unit: row.question.unit,
+    paper: row.question.paper,
+  }));
+
+  return { signedIn: true, mistakes, bookmarks };
+}
+
+export interface PyqWeightageMatrix {
+  years: number[];
+  rows: Array<{
+    unitId: string;
+    unitNumber: number;
+    title: string;
+    slug: string;
+    total: number;
+    avgPerYear: number;
+    byYear: Record<number, number>;
+  }>;
+}
+
+const loadSubjectPyqWeightageCached = createCachedValue(
+  "learn-subject-pyq-weightage",
+  async (subjectId: string): Promise<PyqWeightageMatrix> => {
+    const raw = await prisma.$queryRaw<
+      Array<{
+        unitId: string;
+        unitNumber: number;
+        title: string;
+        slug: string;
+        year: number;
+        count: bigint;
+      }>
+    >`
+      SELECT
+        u."id" AS "unitId",
+        u."unitNumber",
+        u."title",
+        u."slug",
+        p."year",
+        COUNT(q."id")::bigint AS count
+      FROM "ExamQuestion" q
+      JOIN "ExamSyllabusUnit" u ON u."id" = q."unitId"
+      JOIN "ExamPaper" p ON p."id" = q."paperId"
+      WHERE q."subjectId" = ${subjectId}
+        AND q."isDeleted" = false
+        AND p."isPublished" = true
+        AND p."year" IS NOT NULL
+      GROUP BY u."id", u."unitNumber", u."title", u."slug", p."year"
+      ORDER BY u."unitNumber" ASC, p."year" DESC
+    `;
+
+    const yearSet = new Set<number>();
+    const rowMap = new Map<
+      string,
+      {
+        unitId: string;
+        unitNumber: number;
+        title: string;
+        slug: string;
+        total: number;
+        byYear: Record<number, number>;
+      }
+    >();
+
+    for (const r of raw) {
+      yearSet.add(r.year);
+      const count = Number(r.count);
+      const existing = rowMap.get(r.unitId);
+      if (existing) {
+        existing.total += count;
+        existing.byYear[r.year] = (existing.byYear[r.year] ?? 0) + count;
+      } else {
+        rowMap.set(r.unitId, {
+          unitId: r.unitId,
+          unitNumber: r.unitNumber,
+          title: r.title,
+          slug: r.slug,
+          total: count,
+          byYear: { [r.year]: count },
+        });
+      }
+    }
+
+    const years = Array.from(yearSet).toSorted((a, b) => b - a).slice(0, 6);
+    const divisor = Math.max(1, years.length);
+    const rows = Array.from(rowMap.values())
+      .map((row) => ({
+        ...row,
+        avgPerYear: Math.round((row.total / divisor) * 10) / 10,
+      }))
+      .toSorted((a, b) => a.unitNumber - b.unitNumber);
+
+    return { years, rows };
+  },
+  { revalidateSeconds: 600 },
+);
+
+export async function getSubjectPyqWeightage(
+  subjectId: string,
+): Promise<PyqWeightageMatrix> {
+  if (!subjectId) return { years: [], rows: [] };
+  try {
+    return await loadSubjectPyqWeightageCached(subjectId);
+  } catch {
+    return { years: [], rows: [] };
+  }
 }

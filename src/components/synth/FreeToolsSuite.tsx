@@ -77,12 +77,11 @@ const SEED_TERMS: Record<string, string[]> = {
 
 function buildConceptBlocks(
   framework: SynthFramework,
-  previous: ConceptBlock[] = [],
 ): ConceptBlock[] {
   return FRAMEWORK_ROLES[framework].map((role, idx) => ({
     id: `${framework}-${idx}`,
     role,
-    terms: previous[idx]?.terms ?? SEED_TERMS[role] ?? [],
+    terms: SEED_TERMS[role] ?? [],
   }));
 }
 
@@ -91,7 +90,8 @@ TI  - Green finance and firm performance in emerging markets
 AU  - Chen, Wei
 AU  - Rao, Priya
 PY  - 2023
-JO  - Journal of Sustainable Finance
+JO  - Journal of Corporate Finance
+SN  - 0929-1199
 AB  - We examine how green finance affects SME performance across 12 emerging economies.
 ER  -
 
@@ -99,7 +99,8 @@ TY  - JOUR
 TI  - ESG disclosure and the cost of capital: evidence from SMEs
 AU  - Mensah, Kofi
 PY  - 2022
-JO  - Accounting & Finance Review
+JO  - International Review of Financial Analysis
+SN  - 1057-5219
 AB  - Using a difference-in-differences design, we show ESG disclosure lowers the cost of capital.
 ER  -
 `;
@@ -168,6 +169,7 @@ export function FreeToolsSuite({
             items: slice.map((item, offset) => ({
               index: start + offset,
               issn: item.journalIssn,
+              journalTitle: item.journalName,
             })),
           }),
         });
@@ -222,7 +224,7 @@ export function FreeToolsSuite({
 
   const handleFrameworkChange = (next: SynthFramework) => {
     setFramework(next);
-    setBlocks((prev) => buildConceptBlocks(next, prev));
+    setBlocks(buildConceptBlocks(next));
   };
 
   const addTermToBlock = (blockId: string) => {
@@ -387,7 +389,7 @@ export function FreeToolsSuite({
           <input
             ref={taggerFileInputRef}
             type="file"
-            accept=".ris,.bib,.csv,.txt"
+            accept=".ris,.bib,.csv,.nbib,.ciw,.enw,.xml,.txt"
             multiple
             className="hidden"
             onChange={(e) => {

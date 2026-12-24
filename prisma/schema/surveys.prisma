@@ -9,6 +9,22 @@ enum SurveyQuestionType {
   DATE
   LIKERT_SCALE
   MATRIX_LIKERT
+  NUMBER
+  SLIDER
+  RANKING
+  CONSTANT_SUM
+  INFO_BLOCK
+}
+
+enum SurveyVisibility {
+  PUBLIC
+  UNLISTED
+}
+
+enum SurveyTimestampPrivacy {
+  EXACT
+  DAY
+  NONE
 }
 
 enum SurveyMatrixMode {
@@ -83,6 +99,18 @@ model ResearchSurvey {
   consentRequired Boolean @default(false)
   consentText     String?
 
+  // RESEARCH & DISTRIBUTION CONTROLS
+  visibility            SurveyVisibility       @default(PUBLIC)
+  accessCode            String?
+  closesAt              DateTime?
+  responseQuota         Int?
+  irbProtocolId         String?
+  institutionName       String?
+  completionCode        String?
+  completionRedirectUrl String?
+  screenOutRedirectUrl  String?
+  timestampPrivacy      SurveyTimestampPrivacy @default(EXACT)
+
   author User @relation(fields: [authorId], references: [id], onDelete: Cascade)
 
   blocks    SurveyBlock[]
@@ -103,8 +131,12 @@ model SurveyBlock {
   title          String
   order          Int
   // Randomize question order within this block per respondent.
-  randomizeOrder Boolean  @default(false)
-  createdAt      DateTime @default(now())
+  randomizeOrder  Boolean  @default(false)
+  // A/B EXPERIMENT RANDOMIZER: blocks sharing the same group key are assigned
+  // one-per-respondent (balanced via randomizationSeed) and logged on
+  // SurveyResponse.assignedCondition.
+  randomizerGroup String?
+  createdAt       DateTime @default(now())
 
   survey    ResearchSurvey   @relation(fields: [surveyId], references: [id], onDelete: Cascade)
   questions SurveyQuestion[]
@@ -136,6 +168,11 @@ model SurveyQuestion {
   // on SurveyResponse.randomizationSeed so the displayed order is
   // reconstructible at analysis time).
   shuffleOptions Boolean @default(false)
+
+  // ATTENTION CHECK: marks a question used to screen careless respondents.
+  // When set, /results flags responses whose answer does not match.
+  isAttentionCheck     Boolean @default(false)
+  attentionCheckAnswer String?
 
   // SKIP LOGIC: evaluated client-side for rendering and re-validated
   // server-side on submit. Array of { operator, value, skipToOrder } where
@@ -207,6 +244,11 @@ model SurveyResponse {
   // Seed used for option/block shuffling so the exact order a respondent
   // saw is reconstructible at analysis time.
   randomizationSeed Int?
+  // PANEL & EXPERIMENT METADATA: captures allowed URL query params (e.g.
+  // PROLIFIC_PID, STUDY_ID, SESSION_ID), assigned A/B condition, and screen-out flag.
+  meta              Json?
+  assignedCondition String?
+  screenedOut       Boolean @default(false)
   survey            ResearchSurvey @relation(fields: [surveyId], references: [id], onDelete: Cascade)
   respondent        User?          @relation(fields: [respondentId], references: [id], onDelete: Cascade)
   answers           SurveyAnswer[]

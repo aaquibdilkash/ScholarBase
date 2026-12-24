@@ -12,6 +12,25 @@ const MEMORY_CACHE_MAX_ENTRIES = 4000;
 export interface JournalTierLookup {
   byOpenAlexId: Record<string, JournalTierBadge>;
   byIssn: Record<string, JournalTierBadge>;
+  byTitle?: Record<string, JournalTierBadge>;
+}
+
+/**
+ * Canonical title key for matching journals when ISSNs are missing or differ
+ * (e.g. "The British Accounting Review" -> "british accounting review",
+ * "Journal of Sustainable Finance & Investment" -> "journal of sustainable finance and investment").
+ */
+export function normalizeJournalTitleKey(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  const cleaned = raw
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/&/g, " and ")
+    .replace(/^the\s+/i, "")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+  return cleaned.length >= 3 ? cleaned : null;
 }
 
 type CacheEntry = { badge: JournalTierBadge | null; expiresAt: number };
@@ -49,17 +68,21 @@ function formatHyphenatedIssn(norm8: string): string {
 
 /**
  * Targeted batch lookup against Postgres indexes (`openAlexId`, `issn`,
- * `printIssn`, `electronicIssn`) plus an in-process bounded TTL cache.
+ * `printIssn`, `electronicIssn`, plus normalized `title` fallback when ISSNs
+ * are absent) backed by an in-process bounded TTL cache.
  */
 export async function matchJournalTiersForBatch(params: {
   openAlexSourceIds?: Array<string | null | undefined>;
   issns?: Array<string | null | undefined>;
+  titles?: Array<string | null | undefined>;
 }): Promise<JournalTierLookup> {
   const byOpenAlexId: Record<string, JournalTierBadge> = {};
   const byIssn: Record<string, JournalTierBadge> = {};
+  const byTitle: Record<string, JournalTierBadge> = {};
 
   const missingOaIds = new Set<string>();
   const missingIssnNorms = new Set<string>();
+  const missingTitleKeys = new Map<string, string>(); // normKey -> raw trimmed
 
   for (const raw of params.openAlexSourceIds ?? []) {
     const norm = normalizeOpenAlexSourceId(raw);
@@ -83,8 +106,19 @@ export async function matchJournalTiersForBatch(params: {
     }
   }
 
-  if (missingOaIds.size === 0 && missingIssnNorms.size === 0) {
-    return { byOpenAlexId, byIssn };
+  for (const raw of params.titles ?? []) {
+    const norm = normalizeJournalTitleKey(raw);
+    if (!norm || !raw) continue;
+    const cached = getCached(`title:${norm}`);
+    if (cached !== undefined) {
+      if (cached) byTitle[norm] = cached;
+    } else if (!missingTitleKeys.has(norm)) {
+      missingTitleKeys.set(norm, raw.trim());
+    }
+  }
+
+  if (missingOaIds.size === 0 && missingIssnNorms.size === 0 && missingTitleKeys.size === 0) {
+    return { byOpenAlexId, byIssn, byTitle };
   }
 
   const orClauses: Prisma.JournalWhereInput[] = [];
@@ -105,6 +139,26 @@ export async function matchJournalTiersForBatch(params: {
       { printIssn: { in: issnVariants } },
       { electronicIssn: { in: issnVariants } },
     );
+  }
+  if (missingTitleKeys.size > 0) {
+    const titleVariants = new Set<string>();
+    for (const rawTitle of Array.from(missingTitleKeys.values()).slice(0, 120)) {
+      const clean = rawTitle.replace(/\s+/g, " ").trim();
+      titleVariants.add(clean);
+      if (/^the\s+/i.test(clean)) {
+        titleVariants.add(clean.replace(/^the\s+/i, "").trim());
+      } else {
+        titleVariants.add(`The ${clean}`);
+      }
+      if (clean.includes("&")) {
+        titleVariants.add(clean.replace(/\s*&\s*/g, " and "));
+      } else if (/\band\b/i.test(clean)) {
+        titleVariants.add(clean.replace(/\s+and\s+/gi, " & "));
+      }
+    }
+    for (const variant of titleVariants) {
+      orClauses.push({ title: { equals: variant, mode: "insensitive" } });
+    }
   }
 
   const rows = await prisma.journal.findMany({
@@ -163,17 +217,28 @@ export async function matchJournalTiersForBatch(params: {
         missingIssnNorms.delete(norm);
       }
     }
+    const titleKey = normalizeJournalTitleKey(row.title);
+    if (titleKey) {
+      if (!byTitle[titleKey]) byTitle[titleKey] = badge;
+      setCached(`title:${titleKey}`, badge);
+      missingTitleKeys.delete(titleKey);
+    }
   }
 
   for (const oaId of missingOaIds) setCached(`oa:${oaId}`, null);
   for (const issn of missingIssnNorms) setCached(`issn:${issn}`, null);
+  for (const titleKey of missingTitleKeys.keys()) setCached(`title:${titleKey}`, null);
 
-  return { byOpenAlexId, byIssn };
+  return { byOpenAlexId, byIssn, byTitle };
 }
 
 export function resolveJournalTierBadge(
   lookup: JournalTierLookup,
-  params: { openAlexSourceId?: string | null; issns?: Array<string | null | undefined> },
+  params: {
+    openAlexSourceId?: string | null;
+    issns?: Array<string | null | undefined>;
+    journalTitle?: string | null;
+  },
 ): JournalTierBadge | null {
   const normSource = normalizeOpenAlexSourceId(params.openAlexSourceId);
   if (normSource && lookup.byOpenAlexId[normSource]) {
@@ -183,6 +248,12 @@ export function resolveJournalTierBadge(
     const norm = normalizeIssn(raw);
     if (norm && lookup.byIssn[norm]) {
       return lookup.byIssn[norm];
+    }
+  }
+  if (lookup.byTitle && params.journalTitle) {
+    const titleKey = normalizeJournalTitleKey(params.journalTitle);
+    if (titleKey && lookup.byTitle[titleKey]) {
+      return lookup.byTitle[titleKey];
     }
   }
   return null;

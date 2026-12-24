@@ -32,6 +32,9 @@ export interface ExportResponse {
   completedAt: Date | null;
   consentedAt: Date | null;
   isAnonymous: boolean;
+  assignedCondition?: string | null;
+  screenedOut?: boolean;
+  meta?: Record<string, string> | null;
   respondent: { name: string | null; handle: string | null } | null;
   answers: Array<{ questionId: string; value: unknown }>;
 }
@@ -39,7 +42,17 @@ export interface ExportResponse {
 export interface ExportSurvey {
   title: string;
   privacy: string;
+  timestampPrivacy?: "EXACT" | "DAY" | "NONE";
   questions: ExportQuestion[];
+}
+
+function formatExportTimestamp(
+  date: Date | null | undefined,
+  mode: "EXACT" | "DAY" | "NONE" = "EXACT",
+): string {
+  if (!date || mode === "NONE") return "";
+  const iso = date.toISOString();
+  return mode === "DAY" ? iso.slice(0, 10) : iso;
 }
 
 /**
@@ -316,4 +329,159 @@ function choiceCell(q: ExportQuestion, value: unknown): string {
 export function variableName(question: ExportQuestion, rowIndex?: number): string {
   const base = `Q${question.order + 1}`;
   return rowIndex === undefined ? base : `${base}r${rowIndex + 1}`;
+}
+
+/**
+ * Generate an SPSS `.sps` syntax file that applies variable labels, value
+ * labels, and explicit missing-value codes (-99 skipped by logic, -98 blank)
+ * to the exported dataset in one click.
+ */
+export function buildSpssSyntax(survey: ExportSurvey): string {
+  const escapeSpss = (text: string) =>
+    text.replace(/[\r\n]+/g, " ").replace(/'/g, "''").trim();
+
+  const lines: string[] = [
+    `* ScholarBase SPSS Syntax File for: ${escapeSpss(survey.title)}.`,
+    `* Run this file after importing the accompanying Numeric CSV.`,
+    `* Missing codes: -99 = Skipped by logic (NA_SKIPPED), -98 = Left blank.`,
+    "",
+  ];
+
+  const sorted = survey.questions.toSorted((a, b) => a.order - b.order);
+  const allVars: string[] = [];
+
+  for (const q of sorted) {
+    if (q.type === "INFO_BLOCK") continue;
+    if (q.type === "MATRIX_LIKERT") {
+      const cols = Array.isArray(q.columnLabels) ? (q.columnLabels as string[]) : [];
+      q.options.forEach((row, r) => {
+        const vName = variableName(q, r);
+        allVars.push(vName);
+        lines.push(`VARIABLE LABELS ${vName} '${escapeSpss(`${q.title} — ${row.label}`)}'.`);
+        if (cols.length > 0) {
+          lines.push(`VALUE LABELS ${vName}`);
+          cols.forEach((col, ci) => {
+            lines.push(`  ${ci + 1} '${escapeSpss(col)}'`);
+          });
+          lines.push(`  -99 'Skipped by logic' -98 'Not answered'.`);
+        }
+      });
+    } else {
+      const vName = variableName(q);
+      allVars.push(vName);
+      lines.push(`VARIABLE LABELS ${vName} '${escapeSpss(q.title)}'.`);
+      if (
+        (q.type === "MULTIPLE_CHOICE" || q.type === "DROPDOWN") &&
+        q.options.length > 0
+      ) {
+        lines.push(`VALUE LABELS ${vName}`);
+        q.options
+          .toSorted((a, b) => a.order - b.order)
+          .forEach((opt, oi) => {
+            lines.push(`  ${oi + 1} '${escapeSpss(opt.label)}'`);
+          });
+        lines.push(`  -99 'Skipped by logic' -98 'Not answered'.`);
+      }
+    }
+  }
+
+  if (allVars.length > 0) {
+    lines.push("", `MISSING VALUES ${allVars.join(" ")} (-99, -98).`, "EXECUTE.");
+  }
+  return lines.join("\n") + "\n";
+}
+
+/**
+ * Build a numeric-coded CSV matrix suitable for SPSS / Stata / R factor
+ * analysis. Choice questions map to 1-indexed integers matching `buildSpssSyntax`,
+ * skipped questions emit `-99`, and unanswered questions emit `-98`.
+ */
+export function buildNumericCsv(
+  survey: ExportSurvey,
+  responses: ExportResponse[],
+): string {
+  const tsMode = survey.timestampPrivacy ?? "EXACT";
+  const questions = survey.questions
+    .toSorted((a, b) => a.order - b.order)
+    .filter((q) => q.type !== "INFO_BLOCK");
+
+  const metaHeaders = ["response_id", "submitted_at", "duration_seconds", "assigned_condition", "screened_out"];
+  const headers: string[] = [...metaHeaders];
+  for (const q of questions) {
+    if (q.type === "MATRIX_LIKERT") {
+      q.options.forEach((_, r) => headers.push(variableName(q, r)));
+    } else {
+      headers.push(variableName(q));
+    }
+  }
+
+  const rows = responses.map((response) => {
+    const answerById = new Map(response.answers.map((a) => [a.questionId, a.value]));
+    const skipped = new Set<string>();
+    for (const q of questions) {
+      if (!Array.isArray(q.skipLogic)) continue;
+      for (const rule of q.skipLogic as SkipRule[]) {
+        if (rule.action === "disqualify") continue;
+        const list = toAnswerList(answerById.get(q.id));
+        const matched =
+          rule.operator === "equals"
+            ? list.includes(rule.value)
+            : rule.operator === "not_equals"
+              ? !list.includes(rule.value)
+              : list.some((v) => v.includes(rule.value));
+        if (matched) {
+          for (const other of questions) {
+            if (other.order > q.order && other.order < rule.skipToOrder) {
+              skipped.add(other.id);
+            }
+          }
+        }
+      }
+    }
+
+    const dur =
+      response.completedAt && response.startedAt
+        ? Math.max(0, Math.round((response.completedAt.getTime() - response.startedAt.getTime()) / 1000))
+        : "";
+    const meta = [
+      response.id,
+      formatExportTimestamp(response.createdAt, tsMode),
+      String(dur),
+      response.assignedCondition ?? "",
+      response.screenedOut ? "1" : "0",
+    ];
+    const cells: string[] = [];
+    for (const q of questions) {
+      if (q.type === "MATRIX_LIKERT") {
+        const val = answerById.get(q.id);
+        for (const row of q.options) {
+          if (skipped.has(q.id)) {
+            cells.push("-99");
+          } else if (!val || typeof val !== "object") {
+            cells.push("-98");
+          } else {
+            const entry = (val as Record<string, unknown>)[row.value];
+            cells.push(entry === undefined || entry === null ? "-98" : Array.isArray(entry) ? entry.join(";") : String(entry));
+          }
+        }
+      } else if (skipped.has(q.id)) {
+        cells.push("-99");
+      } else {
+        const raw = answerById.get(q.id);
+        if (raw === undefined || raw === null || raw === "") {
+          cells.push("-98");
+        } else if (q.type === "MULTIPLE_CHOICE" || q.type === "DROPDOWN") {
+          const idx = q.options
+            .toSorted((a, b) => a.order - b.order)
+            .findIndex((o) => o.value === String(raw));
+          cells.push(idx >= 0 ? String(idx + 1) : String(raw));
+        } else {
+          cells.push(Array.isArray(raw) ? raw.join(";") : String(raw));
+        }
+      }
+    }
+    return [...meta, ...cells];
+  });
+
+  return toCsv([headers, ...rows]);
 }

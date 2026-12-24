@@ -1,13 +1,16 @@
 "use client";
 
 import { useMemo } from "react";
-import { AlertTriangle, Download, FileSpreadsheet } from "lucide-react";
+import { AlertTriangle, Download, FileSpreadsheet, FileText } from "lucide-react";
+import { escapeHtml } from "@/lib/html";
+import { buildPrismaMethodsParagraph } from "@/lib/synth/prisma";
 import type { Prisma2020Counts } from "@/lib/synth/types";
 import { PrismaDiagram } from "./PrismaDiagram";
 import {
   exportCitationsBibtex,
   exportCitationsRis,
   exportWorkspaceMatrixXlsx,
+  triggerBlobDownload,
   type ExportablePaperRow,
 } from "./clientExports";
 import type { WorkspaceProjectDTO } from "./workspaceTypes";
@@ -106,6 +109,98 @@ export function PrismaExportsTab({
   const hasOpenScreening =
     openQueueCounts.pending + openQueueCounts.maybe + openQueueCounts.conflict > 0;
 
+  const exportCsvMatrix = () => {
+    const header = [
+      "Title",
+      "Authors",
+      "Year",
+      "Journal",
+      "DOI",
+      "Stage",
+      "Status",
+      "Exclusion Reason",
+      ...project.columns.map((c) => c.label),
+    ];
+    const rows = exportablePapers.map((p) =>
+      [
+        p.title,
+        p.authors.join("; "),
+        p.publicationYear ?? "",
+        p.journalName ?? "",
+        p.doi ?? "",
+        p.stage,
+        p.finalStatus,
+        p.exclusionReason ?? "",
+        ...project.columns.map((c) => p.cells?.[c.key]?.value ?? ""),
+      ]
+        .map((val) => `"${String(val).replace(/"/g, '""')}"`)
+        .join(","),
+    );
+    triggerBlobDownload(
+      [header.map((h) => `"${h.replace(/"/g, '""')}"`).join(","), ...rows].join("\n"),
+      "scholarsynth-matrix.csv",
+      "text/csv;charset=utf-8",
+    );
+  };
+
+  const exportWordManuscript = () => {
+    const methods = buildPrismaMethodsParagraph({
+      projectTitle: project.title,
+      counts,
+      searchLogs: project.searchLogs,
+    });
+    const tableHeaders = ["Study", "Year", "Journal", ...project.columns.map((c) => c.label)]
+      .map((h) => `<th style="border:1px solid #cbd5e1;padding:6px;background:#f1f5f9;">${escapeHtml(h)}</th>`)
+      .join("");
+    const tableRows = (includedOnly.length > 0 ? includedOnly : exportablePapers)
+      .map(
+        (p) =>
+          `<tr>${[
+            p.title,
+            String(p.publicationYear ?? "n.d."),
+            p.journalName ?? "—",
+            ...project.columns.map((c) => p.cells?.[c.key]?.value ?? "—"),
+          ]
+            .map((cell) => `<td style="border:1px solid #cbd5e1;padding:6px;vertical-align:top;">${escapeHtml(cell)}</td>`)
+            .join("")}</tr>`,
+      )
+      .join("");
+    const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${escapeHtml(project.title)}</title></head><body style="font-family:Georgia,serif;line-height:1.5;"><h1>${escapeHtml(project.title)}</h1><h2>Methods (PRISMA 2020 Draft)</h2><p>${escapeHtml(methods)}</p><h2>Characteristics of Included Studies (n = ${includedOnly.length})</h2><table style="border-collapse:collapse;width:100%;font-size:11pt;"><thead><tr>${tableHeaders}</tr></thead><tbody>${tableRows}</tbody></table></body></html>`;
+    triggerBlobDownload(html, "scholarsynth-manuscript-pack.doc", "application/msword;charset=utf-8");
+  };
+
+  const exportAuditJson = () => {
+    const payload = {
+      exportedAt: new Date().toISOString(),
+      project: {
+        id: project.id,
+        title: project.title,
+        framework: project.framework,
+        researchQuestion: project.researchQuestion,
+        inclusionCriteria: project.inclusionCriteria,
+        exclusionCriteria: project.exclusionCriteria,
+      },
+      prismaCounts: counts,
+      searchLogs: project.searchLogs,
+      screeningDecisions: project.papers.flatMap((p) =>
+        p.decisions.map((d) => ({
+          paperTitle: p.work.title,
+          doi: p.work.doi,
+          stage: d.stage,
+          decision: d.decision,
+          reasonTag: d.reasonTag,
+          notes: d.notes,
+          decidedAt: d.decidedAt,
+        })),
+      ),
+    };
+    triggerBlobDownload(
+      JSON.stringify(payload, null, 2),
+      "scholarsynth-audit-trail.json",
+      "application/json;charset=utf-8",
+    );
+  };
+
   return (
     <div className="space-y-6">
       {/* Export Actions Card */}
@@ -115,8 +210,8 @@ export function PrismaExportsTab({
             Academic Exports (100% Client-Side)
           </h2>
           <p className="text-xs text-slate-500 sm:text-sm">
-            Export multi-sheet Excel matrices, Zotero/Mendeley{" "}
-            <code>.ris</code>/<code>.bib</code> libraries, and PRISMA 2020 flow graphics.
+            Export Excel/CSV matrices, Word manuscript packs, Zotero/Mendeley{" "}
+            <code>.ris</code>/<code>.bib</code> libraries, PRISMA 2020 figures, and full JSON audit logs.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -135,6 +230,22 @@ export function PrismaExportsTab({
           >
             <FileSpreadsheet className="h-4 w-4" />
             Export Matrix (.xlsx)
+          </button>
+          <button
+            type="button"
+            onClick={exportCsvMatrix}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:hover:bg-slate-800 sm:text-sm"
+          >
+            <Download className="h-4 w-4" />
+            CSV
+          </button>
+          <button
+            type="button"
+            onClick={exportWordManuscript}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:hover:bg-slate-800 sm:text-sm"
+          >
+            <FileText className="h-4 w-4" />
+            Word (.doc)
           </button>
           <button
             type="button"
@@ -159,6 +270,14 @@ export function PrismaExportsTab({
           >
             <Download className="h-4 w-4" />
             RIS (.ris)
+          </button>
+          <button
+            type="button"
+            onClick={exportAuditJson}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:hover:bg-slate-800 sm:text-sm"
+          >
+            <Download className="h-4 w-4" />
+            Audit JSON
           </button>
         </div>
       </div>

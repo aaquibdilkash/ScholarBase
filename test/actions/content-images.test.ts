@@ -152,14 +152,17 @@ describe("uploadContentImageAction", () => {
     expect(uploadContentImage.mock.calls[0][0].fileType).toBe("image/jpeg");
   });
 
-  it("rejects a non-image file type", async () => {
+  it("rejects a non-image file type without reporting to Sentry", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     const result = await uploadContentImageAction(
       formWith(new File(["hello"], "note.txt", { type: "text/plain" })),
       "article-cover",
     );
 
-    expect(result).toMatchObject({ success: false });
+    expect(result).toMatchObject({ success: false, error: "Unsupported image type" });
     expect(uploadContentImage).not.toHaveBeenCalled();
+    expect(errorSpy).not.toHaveBeenCalled();
+    errorSpy.mockRestore();
   });
 
   it("rejects a file over the raw 5 MB ceiling", async () => {

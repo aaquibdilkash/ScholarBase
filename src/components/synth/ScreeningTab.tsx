@@ -36,6 +36,7 @@ import { MIN_SEARCH_LENGTH } from "@/lib/search-guard";
 import { extractHighlightKeywords } from "@/lib/synth/boolean";
 import { STANDARD_EXCLUSION_REASONS } from "@/lib/synth/constants";
 import type { ConceptBlock, PaperCandidate } from "@/lib/synth/types";
+import { FullTextPdfPane } from "./FullTextPdfPane";
 import { JournalTierBadges } from "./JournalTierBadges";
 import type {
   WorkspacePaperDTO,
@@ -46,33 +47,48 @@ type ScreenFilter = "TITLE_ABSTRACT" | "FULL_TEXT" | "MAYBE" | "CONFLICT" | "INC
 
 function HighlightedAbstract({
   text,
-  keywords,
+  includeKeywords,
+  excludeKeywords = [],
 }: {
   text: string;
-  keywords: string[];
+  includeKeywords: string[];
+  excludeKeywords?: string[];
 }) {
-  if (!keywords.length) return <>{text}</>;
-  const escaped = keywords
+  const incClean = includeKeywords
     .slice(0, 12)
-    .map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+    .map((k) => k.trim())
     .filter(Boolean);
-  if (!escaped.length) return <>{text}</>;
+  const excClean = excludeKeywords
+    .slice(0, 12)
+    .map((k) => k.trim())
+    .filter(Boolean);
+  const all = [...excClean, ...incClean];
+  if (!all.length) return <>{text}</>;
+
+  const excSet = new Set(excClean.map((k) => k.toLowerCase()));
+  const escaped = all
+    .toSorted((a, b) => b.length - a.length)
+    .map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
   const regex = new RegExp(`(${escaped.join("|")})`, "gi");
   const parts = text.split(regex);
   return (
     <>
-      {parts.map((part, i) =>
-        regex.test(part) ? (
+      {parts.map((part, i) => {
+        if (i % 2 === 0) return <span key={i}>{part}</span>;
+        const isExclude = excSet.has(part.toLowerCase());
+        return (
           <mark
             key={i}
-            className="rounded bg-emerald-200/70 px-1 text-emerald-950 dark:bg-emerald-500/30 dark:text-emerald-100"
+            className={
+              isExclude
+                ? "rounded bg-rose-200/80 px-1 text-rose-950 dark:bg-rose-500/30 dark:text-rose-100"
+                : "rounded bg-emerald-200/70 px-1 text-emerald-950 dark:bg-emerald-500/30 dark:text-emerald-100"
+            }
           >
             {part}
           </mark>
-        ) : (
-          <span key={i}>{part}</span>
-        ),
-      )}
+        );
+      })}
     </>
   );
 }
@@ -125,10 +141,39 @@ export function ScreeningTab({
   // Collaborator Drawer
   const [showCollab, setShowCollab] = useState(false);
   const [inviteId, setInviteId] = useState("");
+  const [inviteRole, setInviteRole] = useState<"REVIEWER" | "VIEWER">("REVIEWER");
   const [selectedScholar, setSelectedScholar] = useState<
     Awaited<ReturnType<typeof searchScholarsForPicker>>[number] | null
   >(null);
   const [inviting, setInviting] = useState(false);
+
+  // Rayyan-style Include (green) / Exclude (red) custom highlight terms
+  const [excludeHighlightInput, setExcludeHighlightInput] = useState("");
+  const [excludeKeywords, setExcludeKeywords] = useState<string[]>([]);
+  const excludeKey = `scholarsynth_exc_kw_${project.id}`;
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(excludeKey);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) {
+          setExcludeKeywords(parsed.filter((s): s is string => typeof s === "string"));
+        }
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, [excludeKey]);
+
+  const updateExcludeKeywords = (next: string[]) => {
+    setExcludeKeywords(next);
+    try {
+      window.localStorage.setItem(excludeKey, JSON.stringify(next));
+    } catch {
+      // ignore
+    }
+  };
 
   const scholarSearchTerm = useMemo(() => {
     if (selectedScholar) return "";
@@ -484,7 +529,7 @@ export function ScreeningTab({
         ...(selectedScholar
           ? { userId: selectedScholar.id }
           : { identifier: inviteId.trim() }),
-        role: "REVIEWER",
+        role: inviteRole,
       });
       if (!res.success) {
         toast(res.error, "error");
@@ -554,20 +599,25 @@ export function ScreeningTab({
             <option value="oa">Sort: Legal OA PDF First</option>
             <option value="default">Sort: Import Order</option>
           </Select>
-          <button
-            type="button"
-            disabled={reranking}
-            onClick={runAiRerank}
-            title="Rank remaining papers by local MiniLM similarity to your included studies"
-            className="inline-flex items-center gap-1 rounded-xl bg-sky-500/10 px-2.5 py-1.5 text-xs font-semibold text-sky-700 hover:bg-sky-500/20 disabled:opacity-50 dark:text-sky-300 sm:text-sm"
-          >
-            {reranking ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            ) : (
-              <Sparkles className="h-3.5 w-3.5" />
-            )}
-            AI Priority
-          </button>
+            <button
+              type="button"
+              disabled={reranking}
+              onClick={runAiRerank}
+              title="Rank remaining papers by local MiniLM similarity to your included studies"
+              className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-xl bg-sky-500/10 px-2.5 py-1.5 text-xs font-semibold text-sky-700 hover:bg-sky-500/20 disabled:opacity-50 dark:text-sky-300 sm:text-sm"
+            >
+              {reranking ? (
+                <>
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  Scoring {queue.length}…
+                </>
+              ) : (
+                <>
+                  <Sparkles className="h-3.5 w-3.5" />
+                  AI Priority
+                </>
+              )}
+            </button>
           {undoStack.length > 0 && (
             <button
               type="button"
@@ -681,22 +731,37 @@ export function ScreeningTab({
                   }
                 />
               </div>
+              <Select
+                value={inviteRole}
+                onChange={(e) =>
+                  setInviteRole(e.target.value as "REVIEWER" | "VIEWER")
+                }
+                aria-label="Collaborator role"
+                containerClassName="w-full sm:w-36"
+                className="py-2! text-sm!"
+              >
+                <option value="REVIEWER">Reviewer</option>
+                <option value="VIEWER">Viewer</option>
+              </Select>
               <button
                 type="submit"
                 disabled={inviting || (!selectedScholar && !inviteId.trim())}
-                className="inline-flex h-fit items-center justify-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-50 dark:bg-sky-600 dark:hover:bg-sky-500 sm:text-sm"
+                className="inline-flex h-fit shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-50 dark:bg-sky-600 dark:hover:bg-sky-500 sm:text-sm"
               >
                 {inviting ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
                 ) : (
                   <UserPlus className="h-3.5 w-3.5" />
                 )}
-                Invite Reviewer
+                Invite
               </button>
             </form>
           )}
 
           <div className="flex flex-wrap gap-2">
+            <div className="inline-flex items-center gap-2 rounded-full border border-sky-500/30 bg-sky-500/10 px-3 py-1 text-xs font-semibold text-sky-800 dark:text-sky-200 sm:text-sm">
+              <span>{isOwner ? "You (Owner)" : "Project Owner (OWNER)"}</span>
+            </div>
             {project.collaborators.map((c) => (
               <div
                 key={c.id}
@@ -863,6 +928,16 @@ export function ScreeningTab({
               </div>
             </div>
 
+            {/* Full-Text Split-Pane PDF Viewer (Stage 2 Full-Text) */}
+            {currentPaper.stage === "FULL_TEXT" && (
+              <FullTextPdfPane
+                paperId={currentPaper.id}
+                paperTitle={currentPaper.work.title}
+                oaPdfUrl={currentPaper.work.oaPdfUrl}
+                landingUrl={currentPaper.work.landingUrl}
+              />
+            )}
+
             {/* Abstract with Keyword Highlighting */}
             <div className="rounded-2xl border border-slate-100 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-950/60">
               <div className="mb-1.5 text-xs font-bold uppercase tracking-wider text-slate-500 sm:text-sm">
@@ -872,7 +947,8 @@ export function ScreeningTab({
                 {currentPaper.work.abstract ? (
                   <HighlightedAbstract
                     text={currentPaper.work.abstract}
-                    keywords={highlightKeywords}
+                    includeKeywords={highlightKeywords}
+                    excludeKeywords={excludeKeywords}
                   />
                 ) : (
                   <span className="italic text-slate-500">
@@ -1053,6 +1129,65 @@ export function ScreeningTab({
                   <li className="text-slate-400">No exclusion rules set</li>
                 )}
               </ul>
+            </div>
+            <div className="border-t border-slate-200 pt-3 dark:border-slate-800">
+              <div className="text-xs font-semibold text-rose-700 dark:text-rose-300">
+                Red Highlight Terms (Exclude cues)
+              </div>
+              <div className="mt-1.5 flex gap-1.5">
+                <input
+                  type="text"
+                  value={excludeHighlightInput}
+                  onChange={(e) => setExcludeHighlightInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && excludeHighlightInput.trim()) {
+                      e.preventDefault();
+                      const kw = excludeHighlightInput.trim();
+                      if (!excludeKeywords.includes(kw)) {
+                        updateExcludeKeywords([...excludeKeywords, kw]);
+                      }
+                      setExcludeHighlightInput("");
+                    }
+                  }}
+                  placeholder="e.g., animal, editorial"
+                  className="sb-input min-w-0 flex-1 py-1! text-xs!"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    const kw = excludeHighlightInput.trim();
+                    if (!kw) return;
+                    if (!excludeKeywords.includes(kw)) {
+                      updateExcludeKeywords([...excludeKeywords, kw]);
+                    }
+                    setExcludeHighlightInput("");
+                  }}
+                  className="rounded-lg bg-rose-600 px-2.5 text-xs font-semibold text-white hover:bg-rose-500"
+                >
+                  +
+                </button>
+              </div>
+              {excludeKeywords.length > 0 && (
+                <div className="mt-2 flex flex-wrap gap-1">
+                  {excludeKeywords.map((kw) => (
+                    <span
+                      key={kw}
+                      className="inline-flex items-center gap-1 rounded-full bg-rose-500/15 px-2 py-0.5 text-[11px] font-medium text-rose-800 dark:text-rose-200"
+                    >
+                      {kw}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateExcludeKeywords(excludeKeywords.filter((x) => x !== kw))
+                        }
+                        aria-label={`Remove ${kw}`}
+                      >
+                        <X className="h-2.5 w-2.5" />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              )}
             </div>
           </aside>
         </div>

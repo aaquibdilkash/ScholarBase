@@ -115,6 +115,18 @@ function statusField(): FilterField {
   };
 }
 
+function sourceField(): FilterField {
+  return {
+    key: "source",
+    label: "Source",
+    column: "paperId",
+    options: [
+      { value: "official", label: "Verified PYQs" },
+      { value: "community", label: "Community" },
+    ],
+  };
+}
+
 /** Subject-only spec for tabs that do not narrow by unit (leaderboards). */
 export function buildExamSubjectFilterSpec(
   subjects: readonly ExamSubjectFilterSource[],
@@ -145,5 +157,6 @@ export function buildExamQuestionFilterSpec(
     subjectField(subjects, activeExam),
     unitField(activeSubject),
     statusField(),
+    sourceField(),
   ];
 }

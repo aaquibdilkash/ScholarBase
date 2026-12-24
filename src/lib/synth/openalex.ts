@@ -109,6 +109,7 @@ export function mapOpenAlexWorkToCandidate(
   const journalTier = resolveJournalTierBadge(lookup, {
     openAlexSourceId,
     issns: issnCandidates,
+    journalTitle: source?.display_name?.trim() || null,
   });
 
   const authors = (work.authorships ?? [])
@@ -289,6 +290,7 @@ export async function searchOpenAlexPapers(
       w.primary_location?.source?.issn_l,
       ...(w.primary_location?.source?.issn ?? []),
     ]),
+    titles: rawWorks.map((w) => w.primary_location?.source?.display_name),
   });
   const mapped = rawWorks
     .map((w) => mapOpenAlexWorkToCandidate(w, lookup))

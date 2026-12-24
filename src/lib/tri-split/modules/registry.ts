@@ -504,6 +504,11 @@ export const CONTENT_LIST_CONFIGS = {
           : args.status === "no-answers"
             ? { totalAnswers: 0 }
             : {}),
+      ...(args.source === "official"
+        ? { OR: [{ paperId: { not: null } }, { reviewStatus: "VERIFIED" }] }
+        : args.source === "community"
+          ? { paperId: null, reviewStatus: { not: "VERIFIED" } }
+          : {}),
     }),
     dateKeys: DATES,
   },
@@ -803,6 +808,7 @@ export async function loadContentPage(
     unitSlug?: string;
     paperSlug?: string;
     status?: string;
+    source?: string;
   } = {},
 ): Promise<Record<string, unknown>[]> {
   const entry = CONTENT_LISTS[key] as Loader | Loader[];

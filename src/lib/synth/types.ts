@@ -86,7 +86,7 @@ export interface ParsedBibRecord {
   journalIssn: string | null;
   landingUrl: string | null;
   keywords: string[];
-  sourceFormat: "ris" | "bib" | "csv";
+  sourceFormat: "ris" | "bib" | "csv" | "nbib" | "ciw" | "enw" | "xml";
 }
 
 export interface DeduplicationResult<T extends { title: string; doi?: string | null; publicationYear?: number | null }> {

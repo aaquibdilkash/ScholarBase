@@ -11,6 +11,7 @@ import {
   getExamPrepLeaderboards,
   getExamQuestions,
   getExamSubjectsWithUnits,
+  getMyStudyData,
 } from "@/app/actions/exam-prep";
 import {
   LearningZoneTabs,
@@ -20,6 +21,7 @@ import type { ExamQuestionCardData } from "@/components/exam-prep/ExamQuestionCa
 import { ExamQuestionList } from "@/components/exam-prep/ExamQuestionList";
 import { MockLauncherClient } from "@/components/exam-prep/MockLauncherClient";
 import { LeaderboardsView } from "@/components/exam-prep/LeaderboardsView";
+import { MyStudyView } from "@/components/exam-prep/MyStudyView";
 import {
   buildExamQuestionFilterSpec,
   examSlugToType,
@@ -39,7 +41,12 @@ export const metadata: Metadata = buildMetadata({
 type TrendingItem = import("@/types/trending").TrendingItem;
 
 function resolveTab(raw?: string): LearningZoneTab {
-  if (raw === "mocks" || raw === "leaderboards" || raw === "trending") {
+  if (
+    raw === "mocks" ||
+    raw === "study" ||
+    raw === "leaderboards" ||
+    raw === "trending"
+  ) {
     return raw;
   }
   return "questions";
@@ -56,6 +63,7 @@ export default async function LearningZonePage({
     unit?: string;
     paper?: string;
     status?: string;
+    source?: string;
   }>;
 }) {
   const params = await searchParams;
@@ -82,6 +90,7 @@ export default async function LearningZonePage({
   const subjectSlug = questionFilters.subject?.[0];
   const unitSlug = questionFilters.unit?.[0];
   const statusFilter = questionFilters.status?.[0];
+  const sourceFilter = questionFilters.source?.[0];
   const paperSlug =
     typeof params.paper === "string" ? params.paper : undefined;
   const filterValues: FilterValues = {
@@ -89,6 +98,7 @@ export default async function LearningZonePage({
     ...(subjectSlug ? { subject: [subjectSlug] } : {}),
     ...(unitSlug ? { unit: [unitSlug] } : {}),
     ...(statusFilter ? { status: [statusFilter] } : {}),
+    ...(sourceFilter ? { source: [sourceFilter] } : {}),
   };
   const subjectFilterValues: FilterValues = {
     ...(examSlug ? { exam: [examSlug] } : {}),
@@ -101,13 +111,14 @@ export default async function LearningZonePage({
   if (subjectSlug) currentTabParams.set("subject", subjectSlug);
   if (unitSlug && activeTab === "questions") currentTabParams.set("unit", unitSlug);
   if (statusFilter && activeTab === "questions") currentTabParams.set("status", statusFilter);
+  if (sourceFilter && activeTab === "questions") currentTabParams.set("source", sourceFilter);
   if (paperSlug) currentTabParams.set("paper", paperSlug);
   const currentTabUrl = `/learn?${currentTabParams.toString()}`;
 
   return (
     <ListPageShell
       title="Learning Zone"
-      description="Free UGC-NET, SET & BET preparation hub — attempt timed CBT mocks and practice unit-wise PYQs with peer explanations."
+      description="Free UGC-NET preparation hub — attempt timed CBT mocks and practice unit-wise PYQs with peer explanations."
       addHref={withReturnTo("/learn/add", currentTabUrl)}
       addLabel="+ Post Question"
       tab={activeTab === "trending" ? "trending" : "all"}
@@ -169,6 +180,21 @@ export default async function LearningZonePage({
               />
             )}
           </AsyncListRegion>
+        ) : activeTab === "study" ? (
+          <AsyncListRegion
+            key="my-study"
+            fetcher={async () => {
+              const [user, data] = await Promise.all([
+                getCurrentUser(),
+                getMyStudyData(),
+              ]);
+              return { data, userId: user?.id ?? null };
+            }}
+          >
+            {({ data, userId }) => (
+              <MyStudyView data={data} currentUserId={userId} />
+            )}
+          </AsyncListRegion>
         ) : activeTab === "mocks" ? (
           <AsyncListRegion
             key={`mocks-${q}-${examSlug ?? ""}-${subjectSlug ?? ""}`}
@@ -194,7 +220,7 @@ export default async function LearningZonePage({
         ) : (
           <div className="space-y-6">
             <AsyncListRegion
-              key={`questions-${q}-${examSlug ?? ""}-${subjectSlug ?? ""}-${unitSlug ?? ""}-${statusFilter ?? ""}-${paperSlug ?? ""}`}
+              key={`questions-${q}-${examSlug ?? ""}-${subjectSlug ?? ""}-${unitSlug ?? ""}-${statusFilter ?? ""}-${sourceFilter ?? ""}-${paperSlug ?? ""}`}
               fetcher={async () => {
                 const user = await getCurrentUser();
                 const questions = await getExamQuestions({
@@ -204,6 +230,7 @@ export default async function LearningZonePage({
                   unitSlug,
                   paperSlug,
                   status: statusFilter,
+                  source: sourceFilter,
                   limit: EXAM_LIST_PAGE_SIZE,
                 });
                 return { questions, userId: user?.id };

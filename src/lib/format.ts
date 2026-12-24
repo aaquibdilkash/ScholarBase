@@ -27,6 +27,10 @@ export function formatPaperSessionLabel(paper: {
 }): string {
   const session = paper.session?.trim();
   const year = paper.year ? String(paper.year) : null;
-  if (session && year && !session.includes(year)) return `${session} ${year}`;
-  return session ?? year ?? paper.title;
+  if (session) {
+    const hasYear = /\b(19|20)\d{2}\b/.test(session);
+    if (!hasYear && year) return `${session} ${year}`;
+    return session;
+  }
+  return year ?? paper.title;
 }

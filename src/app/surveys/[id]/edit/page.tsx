@@ -29,6 +29,7 @@ export default async function EditSurveyPage({
     ...survey,
     createdAt: survey.createdAt.toISOString(),
     updatedAt: survey.editedAt?.toISOString() ?? survey.updatedAt.toISOString(),
+    closesAt: survey.closesAt ? survey.closesAt.toISOString() : null,
     questions: survey.questions
       .filter((q) => q.archivedAt == null)
       .map((q) => ({

@@ -179,7 +179,7 @@ export const SITE_FEATURES: SiteFeature[] = [
     id: "learn",
     name: "Learning Zone",
     description:
-      "UGC-NET, SET & BET question bank, CBT mocks, and leaderboards.",
+      "UGC-NET question bank, CBT mocks, and leaderboards.",
     href: "/learn",
     icon: BookMarked,
     onHome: true,

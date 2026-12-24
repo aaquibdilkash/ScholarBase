@@ -1,0 +1,317 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Download, ShieldCheck } from "lucide-react";
+import { Select } from "@/components/ui/Select";
+import {
+  computeOverallRob,
+  ROB_TEMPLATES,
+  type RobJudgment,
+} from "@/lib/synth/rob-templates";
+import { triggerBlobDownload } from "./clientExports";
+import type { WorkspaceProjectDTO } from "./workspaceTypes";
+
+const NEXT_JUDGMENT: Record<RobJudgment, RobJudgment> = {
+  UNASSESSED: "LOW",
+  LOW: "SOME_CONCERNS",
+  SOME_CONCERNS: "HIGH",
+  HIGH: "UNASSESSED",
+};
+
+const JUDGMENT_STYLE: Record<RobJudgment, { label: string; short: string; cls: string; fill: string }> = {
+  LOW: {
+    label: "Low risk",
+    short: "+",
+    cls: "bg-emerald-500/15 text-emerald-700 border-emerald-500/30 dark:text-emerald-300",
+    fill: "#22c55e",
+  },
+  SOME_CONCERNS: {
+    label: "Some concerns",
+    short: "–",
+    cls: "bg-amber-500/15 text-amber-800 border-amber-500/40 dark:text-amber-200",
+    fill: "#f59e0b",
+  },
+  HIGH: {
+    label: "High risk",
+    short: "×",
+    cls: "bg-rose-500/15 text-rose-700 border-rose-500/35 dark:text-rose-300",
+    fill: "#ef4444",
+  },
+  UNASSESSED: {
+    label: "Unassessed",
+    short: "?",
+    cls: "bg-slate-100 text-slate-500 border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700",
+    fill: "#94a3b8",
+  },
+};
+
+type StoredRobState = {
+  templateId: string;
+  scores: Record<string, Record<string, RobJudgment>>; // paperId -> domainKey -> judgment
+};
+
+export function QualityAppraisalTab({ project }: { project: WorkspaceProjectDTO }) {
+  const storageKey = `scholarsynth_rob_${project.id}`;
+  const [templateId, setTemplateId] = useState(ROB_TEMPLATES[0].id);
+  const [scores, setScores] = useState<Record<string, Record<string, RobJudgment>>>({});
+  const chartRef = useRef<SVGSVGElement | null>(null);
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(storageKey);
+      if (saved) {
+        const parsed = JSON.parse(saved) as Partial<StoredRobState>;
+        if (parsed.templateId && ROB_TEMPLATES.some((t) => t.id === parsed.templateId)) {
+          setTemplateId(parsed.templateId);
+        }
+        if (parsed.scores && typeof parsed.scores === "object") {
+          setScores(parsed.scores);
+        }
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, [storageKey]);
+
+  const persist = (
+    nextTemplateId: string,
+    nextScores: Record<string, Record<string, RobJudgment>>,
+  ) => {
+    setTemplateId(nextTemplateId);
+    setScores(nextScores);
+    try {
+      window.localStorage.setItem(
+        storageKey,
+        JSON.stringify({ templateId: nextTemplateId, scores: nextScores }),
+      );
+    } catch {
+      // ignore
+    }
+  };
+
+  const template = useMemo(
+    () => ROB_TEMPLATES.find((t) => t.id === templateId) ?? ROB_TEMPLATES[0],
+    [templateId],
+  );
+
+  const includedPapers = useMemo(
+    () => project.papers.filter((p) => p.stage === "INCLUDED" && p.finalStatus === "INCLUDED"),
+    [project.papers],
+  );
+
+  const domainSummary = useMemo(() => {
+    return template.domains.map((d) => {
+      const counts = { LOW: 0, SOME_CONCERNS: 0, HIGH: 0, UNASSESSED: 0 };
+      for (const p of includedPapers) {
+        const j = scores[p.id]?.[d.key] ?? "UNASSESSED";
+        counts[j]++;
+      }
+      return { domain: d, counts };
+    });
+  }, [includedPapers, scores, template.domains]);
+
+  const exportCsv = () => {
+    const header = ["Study", ...template.domains.map((d) => d.label), "Overall"];
+    const rows = includedPapers.map((p) => {
+      const vals = template.domains.map((d) => scores[p.id]?.[d.key] ?? "UNASSESSED");
+      const overall = computeOverallRob(vals);
+      return [p.work.title, ...vals, overall]
+        .map((cell) => `"${String(cell).replace(/"/g, '""')}"`)
+        .join(",");
+    });
+    triggerBlobDownload(
+      [header.map((h) => `"${h}"`).join(","), ...rows].join("\n"),
+      `quality-appraisal-${template.id}.csv`,
+      "text/csv;charset=utf-8",
+    );
+  };
+
+  const exportChartSvg = () => {
+    if (!chartRef.current) return;
+    const xml = new XMLSerializer().serializeToString(chartRef.current);
+    triggerBlobDownload(xml, `robvis-summary-${template.id}.svg`, "image/svg+xml;charset=utf-8");
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-col gap-3 rounded-3xl border border-slate-200/80 bg-white/90 p-4 sm:flex-row sm:items-center sm:justify-between dark:border-slate-800 dark:bg-slate-900/85">
+        <div className="space-y-0.5">
+          <h2 className="flex items-center gap-2 text-sm font-bold text-slate-950 sm:text-base dark:text-white">
+            <ShieldCheck className="h-4 w-4 text-emerald-600" />
+            Risk of Bias &amp; Quality Appraisal ({includedPapers.length} studies)
+          </h2>
+          <p className="text-xs text-slate-500 sm:text-sm">
+            Works across Medicine, Social Science, Mixed Methods, Qualitative, Finance &amp; CS. Click any dot to cycle Low (+) → Some Concerns (–) → High (×).
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <Select
+            value={templateId}
+            onChange={(e) => persist(e.target.value, scores)}
+            aria-label="Appraisal rubric template"
+            containerClassName="w-full sm:w-64"
+            className="text-xs! sm:text-sm!"
+          >
+            {ROB_TEMPLATES.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.label}
+              </option>
+            ))}
+          </Select>
+          <button
+            type="button"
+            onClick={exportCsv}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:hover:bg-slate-800"
+          >
+            <Download className="h-3.5 w-3.5" />
+            CSV
+          </button>
+          <button
+            type="button"
+            onClick={exportChartSvg}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-sky-600 dark:hover:bg-sky-500"
+          >
+            <Download className="h-3.5 w-3.5" />
+            robvis SVG
+          </button>
+        </div>
+      </div>
+
+      {includedPapers.length === 0 ? (
+        <div className="rounded-3xl border border-dashed border-slate-300 bg-white/60 p-10 text-center text-sm text-slate-500 dark:border-slate-700 dark:bg-slate-900/60">
+          Include studies in <strong>2. Screening</strong> to begin domain-level Risk of Bias &amp; quality appraisal.
+        </div>
+      ) : (
+        <>
+          {/* Weighted robvis-style Summary Bar Chart */}
+          <div className="rounded-3xl border border-slate-200/80 bg-white/90 p-4 dark:border-slate-800 dark:bg-slate-900/85">
+            <h3 className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+              {template.label} — Weighted Summary Plot ({template.discipline})
+            </h3>
+            <div className="overflow-x-auto">
+              <svg
+                ref={chartRef}
+                viewBox={`0 0 680 ${Math.max(120, domainSummary.length * 32 + 44)}`}
+                className="w-full min-w-140 max-w-220"
+                role="img"
+                aria-label="Risk of bias weighted summary chart"
+              >
+                {domainSummary.map((row, idx) => {
+                  const y = 16 + idx * 32;
+                  const total = Math.max(1, includedPapers.length);
+                  const barX = 240;
+                  const barW = 410;
+                  let offset = 0;
+                  const segs = (["LOW", "SOME_CONCERNS", "HIGH", "UNASSESSED"] as RobJudgment[]).map((k) => {
+                    const w = (row.counts[k] / total) * barW;
+                    const x = barX + offset;
+                    offset += w;
+                    return { k, x, w };
+                  });
+                  return (
+                    <g key={row.domain.key}>
+                      <text x="10" y={y + 15} fontSize="11.5" fill="#334155">
+                        {row.domain.label.slice(0, 34)}
+                      </text>
+                      {segs.map((s) =>
+                        s.w > 0 ? (
+                          <rect
+                            key={s.k}
+                            x={s.x}
+                            y={y + 3}
+                            width={s.w}
+                            height={18}
+                            fill={JUDGMENT_STYLE[s.k].fill}
+                          />
+                        ) : null,
+                      )}
+                      <rect x={barX} y={y + 3} width={barW} height={18} fill="none" stroke="#cbd5e1" strokeWidth="1" />
+                    </g>
+                  );
+                })}
+                <g transform={`translate(240, ${domainSummary.length * 32 + 24})`}>
+                  {(["LOW", "SOME_CONCERNS", "HIGH", "UNASSESSED"] as RobJudgment[]).map((k, i) => (
+                    <g key={k} transform={`translate(${i * 105}, 0)`}>
+                      <rect width="10" height="10" rx="2" fill={JUDGMENT_STYLE[k].fill} />
+                      <text x="14" y="9" fontSize="10.5" fill="#475569">
+                        {JUDGMENT_STYLE[k].label}
+                      </text>
+                    </g>
+                  ))}
+                </g>
+              </svg>
+            </div>
+          </div>
+
+          {/* Traffic-Light Matrix */}
+          <div className="overflow-x-auto rounded-3xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+            <table className="w-full min-w-180 border-collapse text-left text-xs sm:text-sm">
+              <thead>
+                <tr className="border-b border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-950">
+                  <th className="sticky left-0 z-20 w-72 min-w-72 border-r border-slate-200 bg-slate-50 p-3 font-bold text-slate-800 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-200">
+                    Study
+                  </th>
+                  {template.domains.map((d) => (
+                    <th key={d.key} title={d.guidance} className="p-2.5 text-center font-semibold text-slate-700 dark:text-slate-300">
+                      {d.label.split(":")[0]}
+                    </th>
+                  ))}
+                  <th className="p-2.5 text-center font-bold text-slate-800 dark:text-slate-200">
+                    Overall
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                {includedPapers.map((p) => {
+                  const rowJudgments = template.domains.map(
+                    (d) => scores[p.id]?.[d.key] ?? "UNASSESSED",
+                  );
+                  const overall = computeOverallRob(rowJudgments);
+                  return (
+                    <tr key={p.id}>
+                      <td className="sticky left-0 z-10 w-72 min-w-72 border-r border-slate-200 bg-white p-3 font-medium text-slate-900 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100">
+                        <span className="line-clamp-2">{p.work.title}</span>
+                      </td>
+                      {template.domains.map((d, idx) => {
+                        const j = rowJudgments[idx];
+                        const st = JUDGMENT_STYLE[j];
+                        return (
+                          <td key={d.key} className="p-2 text-center">
+                            <button
+                              type="button"
+                              title={`${d.label}: ${st.label} (click to change)`}
+                              onClick={() => {
+                                const next = NEXT_JUDGMENT[j];
+                                const nextScores = {
+                                  ...scores,
+                                  [p.id]: { ...(scores[p.id] ?? {}), [d.key]: next },
+                                };
+                                persist(templateId, nextScores);
+                              }}
+                              className={`inline-flex h-8 w-8 items-center justify-center rounded-full border text-sm font-bold transition hover:scale-105 ${st.cls}`}
+                            >
+                              {st.short}
+                            </button>
+                          </td>
+                        );
+                      })}
+                      <td className="p-2 text-center">
+                        <span
+                          title={`Overall: ${JUDGMENT_STYLE[overall].label}`}
+                          className={`inline-flex h-8 w-8 items-center justify-center rounded-full border text-sm font-bold ${JUDGMENT_STYLE[overall].cls}`}
+                        >
+                          {JUDGMENT_STYLE[overall].short}
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}

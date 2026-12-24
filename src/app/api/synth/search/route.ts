@@ -10,11 +10,20 @@ import {
   RATE_LIMIT_ERROR,
 } from "@/lib/rate-limit";
 import { searchOpenAlexPapers } from "@/lib/synth/openalex";
+import {
+  searchArxivPapers,
+  searchCrossrefPapers,
+  searchEuropePmcPapers,
+  searchPubMedPapers,
+} from "@/lib/synth/multi-db";
 
 export const runtime = "nodejs";
 
 const searchQuerySchema = z.object({
   q: z.string().trim().max(400).default(""),
+  source: z
+    .enum(["openalex", "crossref", "pubmed", "europepmc", "arxiv"])
+    .default("openalex"),
   yearFrom: z.coerce.number().int().min(1900).max(2100).optional(),
   yearTo: z.coerce.number().int().min(1900).max(2100).optional(),
   oaPdf: z.enum(["true", "false"]).optional(),
@@ -45,6 +54,7 @@ export async function GET(request: Request) {
   const url = new URL(request.url);
   const parsed = searchQuerySchema.safeParse({
     q: url.searchParams.get("q") ?? "",
+    source: url.searchParams.get("source") || "openalex",
     yearFrom: url.searchParams.get("yearFrom") || undefined,
     yearTo: url.searchParams.get("yearTo") || undefined,
     oaPdf: url.searchParams.get("oaPdf") || undefined,
@@ -62,7 +72,7 @@ export async function GET(request: Request) {
 
   const journalFilters = parseFilterParams(JOURNAL_FILTER_SPEC, url.searchParams);
   const activeFilterCount = countActiveFilters(journalFilters);
-  const { q, yearFrom, yearTo, oaPdf, journalId, page, perPage } = parsed.data;
+  const { q, source, yearFrom, yearTo, oaPdf, journalId, page, perPage } = parsed.data;
 
   if (!q && !journalId && activeFilterCount === 0) {
     return NextResponse.json(
@@ -72,7 +82,7 @@ export async function GET(request: Request) {
   }
 
   try {
-    const data = await searchOpenAlexPapers(q, {
+    const sharedFilters = {
       journalFilters,
       yearFrom,
       yearTo,
@@ -80,7 +90,17 @@ export async function GET(request: Request) {
       journalIds: journalId ? [journalId] : undefined,
       page,
       perPage,
-    });
+    };
+    const data =
+      source === "crossref"
+        ? await searchCrossrefPapers(q, sharedFilters)
+        : source === "pubmed"
+          ? await searchPubMedPapers(q, sharedFilters)
+          : source === "europepmc"
+            ? await searchEuropePmcPapers(q, sharedFilters)
+            : source === "arxiv"
+              ? await searchArxivPapers(q, sharedFilters)
+              : await searchOpenAlexPapers(q, sharedFilters);
 
     return NextResponse.json(data);
   } catch (err) {

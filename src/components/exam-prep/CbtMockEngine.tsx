@@ -10,10 +10,12 @@ import {
   Maximize2,
   Minimize2,
   Send,
+  Strikethrough,
 } from "lucide-react";
 import { RichContent } from "@/components/content/RichContent";
 import { MathText } from "@/components/content/MathText";
 import { submitMockAttempt } from "@/app/actions/exam-prep";
+import { Dialog } from "@/components/ui/Dialog";
 import { useToast } from "@/components/ui/Toast";
 import { NumericAnswerInput } from "@/components/exam-prep/NumericAnswerInput";
 
@@ -98,10 +100,13 @@ export function CbtMockEngine({
 }) {
   const router = useRouter();
   const { toast } = useToast();
-  const submitDialogRef = useRef<HTMLDialogElement>(null);
-  const paletteDialogRef = useRef<HTMLDialogElement>(null);
-  const exitDialogRef = useRef<HTMLDialogElement>(null);
+  const workspaceTopRef = useRef<HTMLDivElement>(null);
+  const [submitOpen, setSubmitOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [exitOpen, setExitOpen] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [struckByQuestion, setStruckByQuestion] = useState<Record<string, string[]>>({});
+  const lastScrolledIndexRef = useRef(0);
 
   const storageKey = `sb-cbt-attempt-${sessionKey ?? attemptId}`;
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -256,7 +261,7 @@ export function CbtMockEngine({
     } catch {
       // ignore storage quota
     }
-    exitDialogRef.current?.close();
+    setExitOpen(false);
     router.push("/learn?tab=mocks");
   };
 
@@ -375,6 +380,85 @@ export function CbtMockEngine({
     return summary;
   }, [drafts, questions]);
 
+  // Smoothly scroll back to the top of the question workspace whenever the
+  // user advances, goes back, or jumps via the palette so long stems and the
+  // timer header are never left cut off above the viewport.
+  useEffect(() => {
+    if (!hydrated) return;
+    if (lastScrolledIndexRef.current === currentIndex) return;
+    lastScrolledIndexRef.current = currentIndex;
+    workspaceTopRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [currentIndex, hydrated]);
+
+  // Exam-day keyboard shortcuts (1–4 select option, M mark & next, N next, P previous).
+  useEffect(() => {
+    if (!hydrated || !currentQuestion) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (submitOpen || paletteOpen || exitOpen) return;
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      const target = event.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+
+      const key = event.key.toLowerCase();
+      if (key === "n" && currentIndex < questions.length - 1) {
+        event.preventDefault();
+        setCurrentIndex((i) => Math.min(questions.length - 1, i + 1));
+      } else if (key === "p" && currentIndex > 0) {
+        event.preventDefault();
+        setCurrentIndex((i) => Math.max(0, i - 1));
+      } else if (key === "m") {
+        event.preventDefault();
+        setDrafts((prev) => ({
+          ...prev,
+          [currentQuestion.id]: {
+            selectedOptionIds: prev[currentQuestion.id]?.selectedOptionIds ?? [],
+            isMarkedForReview: !(prev[currentQuestion.id]?.isMarkedForReview ?? false),
+            visited: true,
+            timeSpentSeconds: prev[currentQuestion.id]?.timeSpentSeconds ?? 0,
+          },
+        }));
+        if (currentIndex < questions.length - 1) {
+          setCurrentIndex((i) => i + 1);
+        }
+      } else if (
+        currentQuestion.questionType !== "NUMERIC_ENTRY" &&
+        /^[1-9]$/.test(key)
+      ) {
+        const option = currentQuestion.options[Number(key) - 1];
+        if (!option) return;
+        event.preventDefault();
+        setDrafts((prev) => {
+          const existing = prev[currentQuestion.id] ?? {
+            selectedOptionIds: [],
+            isMarkedForReview: false,
+            visited: true,
+            timeSpentSeconds: 0,
+          };
+          const selectedOptionIds =
+            currentQuestion.questionType === "MULTIPLE_ANSWER"
+              ? existing.selectedOptionIds.includes(option.id)
+                ? existing.selectedOptionIds.filter((id) => id !== option.id)
+                : [...existing.selectedOptionIds, option.id]
+              : [option.id];
+          return {
+            ...prev,
+            [currentQuestion.id]: { ...existing, selectedOptionIds, visited: true },
+          };
+        });
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [currentIndex, currentQuestion, exitOpen, hydrated, paletteOpen, questions.length, submitOpen]);
+
   if (!currentQuestion) {
     return null;
   }
@@ -448,6 +532,16 @@ export function CbtMockEngine({
     }
   };
 
+  const toggleStrikethrough = (questionId: string, optId: string) => {
+    setStruckByQuestion((prev) => {
+      const current = prev[questionId] ?? [];
+      const next = current.includes(optId)
+        ? current.filter((id) => id !== optId)
+        : [...current, optId];
+      return { ...prev, [questionId]: next };
+    });
+  };
+
   const renderPaletteGrid = (closeDialog?: boolean) => (
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-2 text-[11px] text-slate-600 dark:text-slate-300">
@@ -463,6 +557,10 @@ export function CbtMockEngine({
         <span className="flex items-center gap-1.5">
           <span className="h-3 w-3 rounded bg-violet-700 ring-1 ring-emerald-400" /> Ans &amp; Marked ({counts.answeredMarked})
         </span>
+        <span className="col-span-2 flex items-center gap-1.5">
+          <span className="h-3 w-3 rounded border border-slate-300 bg-slate-100 dark:border-slate-700 dark:bg-slate-800" />{" "}
+          Not Visited ({counts.notVisited})
+        </span>
       </div>
 
       <div className="grid grid-cols-5 gap-2">
@@ -474,7 +572,7 @@ export function CbtMockEngine({
               type="button"
               onClick={() => {
                 setCurrentIndex(idx);
-                if (closeDialog) paletteDialogRef.current?.close();
+                if (closeDialog) setPaletteOpen(false);
               }}
               className={`h-9 rounded-lg text-xs font-bold transition-transform active:scale-95 ${paletteBadgeClass(st, idx === currentIndex)}`}
             >
@@ -487,17 +585,19 @@ export function CbtMockEngine({
   );
 
   const lowTime = remainingSeconds < 300;
+  const currentStruck = struckByQuestion[currentQuestion.id] ?? [];
 
   return (
-    <div className="mx-auto max-w-6xl space-y-4 pb-24 lg:pb-8">
-      {/* Top sticky header */}
-      {/* Not sticky: a sticky bar stays pinned while the question scrolls
-          underneath it, hiding the passage/table under the timer row. */}
+    <div
+      ref={workspaceTopRef}
+      className="mx-auto max-w-6xl scroll-mt-4 space-y-4 pb-24 lg:pb-8"
+    >
+      {/* Top header */}
       <header className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm dark:border-slate-800 dark:bg-slate-900">
         <div className="flex min-w-0 items-center gap-2">
           <button
             type="button"
-            onClick={() => exitDialogRef.current?.showModal()}
+            onClick={() => setExitOpen(true)}
             aria-label="Pause and exit test"
             title="Pause and exit"
             className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
@@ -543,7 +643,7 @@ export function CbtMockEngine({
 
           <button
             type="button"
-            onClick={() => paletteDialogRef.current?.showModal()}
+            onClick={() => setPaletteOpen(true)}
             className="inline-flex items-center gap-1 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-semibold lg:hidden dark:border-slate-700"
           >
             <Grid className="h-4 w-4" />
@@ -552,7 +652,7 @@ export function CbtMockEngine({
 
           <button
             type="button"
-            onClick={() => submitDialogRef.current?.showModal()}
+            onClick={() => setSubmitOpen(true)}
             disabled={submitting}
             className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
           >
@@ -576,93 +676,133 @@ export function CbtMockEngine({
             </span>
           </div>
 
-          {currentQuestion.questionGroup ? (
-            <details
-              open
-              className="rounded-2xl border border-amber-200/80 bg-amber-50/70 p-3.5 dark:border-amber-800/60 dark:bg-amber-950/25"
-            >
-              <summary className="cursor-pointer text-xs font-semibold text-amber-950 dark:text-amber-200">
-                {currentQuestion.questionGroup.title || "Passage / Data Interpretation Stimulus"}
-              </summary>
-              <div className="mt-2 space-y-2 border-t border-amber-200/60 pt-2 text-sm dark:border-amber-800/40">
-                {currentQuestion.questionGroup.imageUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={currentQuestion.questionGroup.imageUrl}
-                    alt={currentQuestion.questionGroup.imageAlt || "Stimulus chart"}
-                    className="max-h-80 w-auto rounded-lg border bg-white object-contain"
-                  />
-                ) : null}
-                <RichContent content={currentQuestion.questionGroup.stimulusText} />
-              </div>
-            </details>
-          ) : null}
+          <div
+            className={
+              currentQuestion.questionGroup
+                ? "grid gap-5 lg:grid-cols-2 lg:items-start"
+                : "space-y-4"
+            }
+          >
+            {currentQuestion.questionGroup ? (
+              <details
+                open
+                className="rounded-2xl border border-amber-200/80 bg-amber-50/70 p-3.5 dark:border-amber-800/60 dark:bg-amber-950/25 lg:sticky lg:top-6 lg:max-h-[calc(100vh-8rem)] lg:overflow-y-auto"
+              >
+                <summary className="cursor-pointer text-xs font-semibold text-amber-950 dark:text-amber-200">
+                  {currentQuestion.questionGroup.title || "Passage / Data Interpretation Stimulus"}
+                </summary>
+                <div className="mt-2 space-y-2 border-t border-amber-200/60 pt-2 text-sm dark:border-amber-800/40">
+                  {currentQuestion.questionGroup.imageUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={currentQuestion.questionGroup.imageUrl}
+                      alt={currentQuestion.questionGroup.imageAlt || "Stimulus chart"}
+                      className="max-h-80 w-auto rounded-lg border bg-white object-contain"
+                    />
+                  ) : null}
+                  <RichContent content={currentQuestion.questionGroup.stimulusText} />
+                </div>
+              </details>
+            ) : null}
 
-          <RichContent
-            content={currentQuestion.stem}
-            preserveLineBreaks
-            className="text-base font-medium leading-relaxed text-slate-950 sm:text-lg dark:text-slate-50"
-          />
+            <div className="min-w-0 space-y-4">
+              <RichContent
+                content={currentQuestion.stem}
+                preserveLineBreaks
+                className="text-base font-medium leading-relaxed text-slate-950 sm:text-lg dark:text-slate-50"
+              />
 
-          {currentQuestion.imageUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={currentQuestion.imageUrl}
-              alt={currentQuestion.imageAlt || "Question visual"}
-              className="max-h-80 w-auto rounded-lg border bg-white object-contain"
-            />
-          ) : null}
+              {currentQuestion.imageUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={currentQuestion.imageUrl}
+                  alt={currentQuestion.imageAlt || "Question visual"}
+                  className="max-h-80 w-auto rounded-lg border bg-white object-contain"
+                />
+              ) : null}
 
-          {currentQuestion.questionType === "NUMERIC_ENTRY" ? (
-            <NumericAnswerInput
-              value={currentDraft?.selectedOptionIds[0] ?? ""}
-              onChange={setNumericResponse}
-              label="Your numeric answer"
-            />
-          ) : <div className="space-y-2.5 pt-2">
-            {currentQuestion.options.map((opt) => {
-              const selected = currentDraft?.selectedOptionIds.includes(opt.id) ?? false;
-              return (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => toggleOption(opt.id)}
-                  className={`flex min-h-12 w-full items-start gap-3 rounded-xl border p-3.5 text-left text-sm transition-colors sm:text-base ${
-                    selected
-                      ? "border-emerald-600 bg-emerald-50 text-emerald-950 dark:border-emerald-500 dark:bg-emerald-950/40 dark:text-emerald-100"
-                      : "border-slate-200 bg-white text-slate-900 hover:border-slate-400 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
-                  }`}
-                >
-                  <span
-                    className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-xs font-bold sm:h-7 sm:w-7 ${
-                      selected
-                        ? "border-emerald-600 bg-emerald-600 text-white"
-                        : "border-slate-300 dark:border-slate-600"
-                    }`}
-                  >
-                    {opt.label}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    {opt.text ? (
-                      <MathText
-                        text={opt.text}
-                        className="wrap-anywhere leading-6 sm:leading-7"
-                      />
-                    ) : null}
-                    {opt.imageUrl ? (
-                      // eslint-disable-next-line @next/next/no-img-element -- remote option content; project images are unoptimized.
-                      <img
-                        src={opt.imageUrl}
-                        alt={`Option ${opt.label}`}
-                        loading="lazy"
-                        className="mt-1 max-h-48 w-auto rounded-lg border border-slate-200 bg-white object-contain dark:border-slate-700"
-                      />
-                    ) : null}
-                  </div>
-                </button>
-              );
-            })}
-          </div>}
+              {currentQuestion.questionType === "NUMERIC_ENTRY" ? (
+                <NumericAnswerInput
+                  value={currentDraft?.selectedOptionIds[0] ?? ""}
+                  onChange={setNumericResponse}
+                  label="Your numeric answer"
+                />
+              ) : (
+                <div className="space-y-2.5 pt-1">
+                  {currentQuestion.options.map((opt) => {
+                    const selected =
+                      currentDraft?.selectedOptionIds.includes(opt.id) ?? false;
+                    const struck = currentStruck.includes(opt.id);
+                    return (
+                      <div key={opt.id} className="flex items-stretch gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => toggleOption(opt.id)}
+                          onContextMenu={(event) => {
+                            event.preventDefault();
+                            toggleStrikethrough(currentQuestion.id, opt.id);
+                          }}
+                          className={`flex min-h-12 min-w-0 flex-1 items-start gap-3 rounded-xl border p-3.5 text-left text-sm transition-colors sm:text-base ${
+                            selected
+                              ? "border-emerald-600 bg-emerald-50 text-emerald-950 dark:border-emerald-500 dark:bg-emerald-950/40 dark:text-emerald-100"
+                              : "border-slate-200 bg-white text-slate-900 hover:border-slate-400 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                          } ${struck && !selected ? "opacity-50" : ""}`}
+                        >
+                          <span
+                            className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-xs font-bold sm:h-7 sm:w-7 ${
+                              selected
+                                ? "border-emerald-600 bg-emerald-600 text-white"
+                                : "border-slate-300 dark:border-slate-600"
+                            }`}
+                          >
+                            {opt.label}
+                          </span>
+                          <div className={`min-w-0 flex-1 ${struck && !selected ? "line-through" : ""}`}>
+                            {opt.text ? (
+                              <MathText
+                                text={opt.text}
+                                className="wrap-anywhere leading-6 sm:leading-7"
+                              />
+                            ) : null}
+                            {opt.imageUrl ? (
+                              // eslint-disable-next-line @next/next/no-img-element -- remote option content; project images are unoptimized.
+                              <img
+                                src={opt.imageUrl}
+                                alt={`Option ${opt.label}`}
+                                loading="lazy"
+                                className="mt-1 max-h-48 w-auto rounded-lg border border-slate-200 bg-white object-contain dark:border-slate-700"
+                              />
+                            ) : null}
+                          </div>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => toggleStrikethrough(currentQuestion.id, opt.id)}
+                          aria-label={
+                            struck
+                              ? `Restore option ${opt.label}`
+                              : `Cross out option ${opt.label}`
+                          }
+                          aria-pressed={struck}
+                          title={struck ? "Restore option" : "Eliminate option (or right-click)"}
+                          className={`inline-flex w-9 shrink-0 items-center justify-center rounded-xl border transition-colors ${
+                            struck
+                              ? "border-amber-400 bg-amber-50 text-amber-800 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-300"
+                              : "border-slate-200 text-slate-400 hover:border-slate-300 hover:text-slate-700 dark:border-slate-700 dark:hover:text-slate-200"
+                          }`}
+                        >
+                          <Strikethrough className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    );
+                  })}
+                  <p className="hidden text-[11px] text-slate-400 sm:block dark:text-slate-500">
+                    Shortcuts: <kbd className="rounded border px-1">1</kbd>–<kbd className="rounded border px-1">4</kbd> select · <kbd className="rounded border px-1">M</kbd> mark &amp; next · <kbd className="rounded border px-1">N</kbd>/<kbd className="rounded border px-1">P</kbd> next/prev · right-click or strike icon to eliminate
+                  </p>
+                </div>
+              )}
+            </div>
+          </div>
 
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-4 dark:border-slate-800">
             <div className="flex flex-wrap gap-2">
@@ -703,7 +843,7 @@ export function CbtMockEngine({
               ) : (
                 <button
                   type="button"
-                  onClick={() => submitDialogRef.current?.showModal()}
+                  onClick={() => setSubmitOpen(true)}
                   className="min-h-11 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700"
                 >
                   Finish &amp; Submit
@@ -725,84 +865,96 @@ export function CbtMockEngine({
       </div>
 
       {/* Mobile palette dialog */}
-      <dialog
-        ref={paletteDialogRef}
-        className="m-auto w-[min(92vw,24rem)] rounded-2xl border border-slate-200 bg-white p-5 text-slate-900 shadow-xl backdrop:bg-slate-950/60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+      <Dialog
+        open={paletteOpen}
+        onClose={() => setPaletteOpen(false)}
+        label="Question Palette"
+        className="m-auto w-[min(92vw,24rem)] rounded-2xl"
       >
-        <div className="mb-3 flex items-center justify-between">
-          <h3 className="text-sm font-bold">Question Palette</h3>
-          <button
-            type="button"
-            onClick={() => paletteDialogRef.current?.close()}
-            className="rounded-lg px-2 py-1 text-xs font-semibold text-slate-500"
-          >
-            Close
-          </button>
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 text-slate-900 shadow-2xl dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
+          <div className="mb-3 flex items-center justify-between">
+            <h3 className="text-sm font-bold">Question Palette</h3>
+            <button
+              type="button"
+              onClick={() => setPaletteOpen(false)}
+              className="rounded-lg px-2 py-1 text-xs font-semibold text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+            >
+              Close
+            </button>
+          </div>
+          {renderPaletteGrid(true)}
         </div>
-        {renderPaletteGrid(true)}
-      </dialog>
+      </Dialog>
 
       {/* Pause & exit dialog */}
-      <dialog
-        ref={exitDialogRef}
-        className="m-auto w-[min(92vw,26rem)] rounded-2xl border border-slate-200 bg-white p-5 text-slate-900 shadow-xl backdrop:bg-slate-950/60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+      <Dialog
+        open={exitOpen}
+        onClose={() => setExitOpen(false)}
+        label="Pause and exit"
+        className="m-auto w-[min(92vw,26rem)] rounded-2xl"
       >
-        <h3 className="text-base font-bold">Pause &amp; exit?</h3>
-        <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
-          Your answers stay saved in this browser and the timer stops. Reopen the
-          same paper or drill to continue where you left off.
-        </p>
-        <div className="mt-5 flex justify-end gap-2">
-          <button
-            type="button"
-            onClick={() => exitDialogRef.current?.close()}
-            className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold dark:border-slate-700"
-          >
-            Continue Test
-          </button>
-          <button
-            type="button"
-            onClick={pauseAndExit}
-            className="rounded-xl bg-slate-950 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-slate-100 dark:text-slate-950 dark:hover:bg-slate-200"
-          >
-            Exit &amp; Save
-          </button>
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 text-slate-900 shadow-2xl dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
+          <h3 className="text-base font-bold">Pause &amp; exit?</h3>
+          <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
+            Your answers stay saved in this browser and the timer stops. Reopen the
+            same paper or drill to continue where you left off.
+          </p>
+          <div className="mt-5 flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setExitOpen(false)}
+              className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800"
+            >
+              Continue Test
+            </button>
+            <button
+              type="button"
+              onClick={pauseAndExit}
+              className="rounded-xl bg-slate-950 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-slate-100 dark:text-slate-950 dark:hover:bg-slate-200"
+            >
+              Exit &amp; Save
+            </button>
+          </div>
         </div>
-      </dialog>
+      </Dialog>
 
       {/* Submit confirmation dialog */}
-      <dialog
-        ref={submitDialogRef}
-        className="m-auto w-[min(92vw,26rem)] rounded-2xl border border-slate-200 bg-white p-5 text-slate-900 shadow-xl backdrop:bg-slate-950/60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+      <Dialog
+        open={submitOpen}
+        onClose={() => setSubmitOpen(false)}
+        label="Submit Test"
+        className="m-auto w-[min(92vw,26rem)] rounded-2xl"
       >
-        <h3 className="text-base font-bold">Submit Test?</h3>
-        <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
-          Review your status before final grading:
-        </p>
-        <div className="mt-4 grid grid-cols-2 gap-2 rounded-xl bg-slate-50 p-3 text-xs dark:bg-slate-800/60">
-          <div>Answered: <strong>{counts.answered + counts.answeredMarked}</strong></div>
-          <div>Marked (Unanswered): <strong>{counts.marked}</strong></div>
-          <div>Not Answered: <strong>{counts.notAnswered}</strong></div>
-          <div>Not Visited: <strong>{counts.notVisited}</strong></div>
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 text-slate-900 shadow-2xl dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
+          <h3 className="text-base font-bold">Submit Test?</h3>
+          <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
+            Review your status before final grading:
+          </p>
+          <div className="mt-4 grid grid-cols-2 gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs dark:border-slate-700 dark:bg-slate-800">
+            <div>Answered: <strong>{counts.answered + counts.answeredMarked}</strong></div>
+            <div>Marked (Unanswered): <strong>{counts.marked}</strong></div>
+            <div>Not Answered: <strong>{counts.notAnswered}</strong></div>
+            <div>Not Visited: <strong>{counts.notVisited}</strong></div>
+          </div>
+          <div className="mt-5 flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setSubmitOpen(false)}
+              className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800"
+            >
+              Resume Test
+            </button>
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={() => void performSubmit()}
+              className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+            >
+              {submitting ? "Grading..." : "Confirm Submit"}
+            </button>
+          </div>
         </div>
-        <div className="mt-5 flex justify-end gap-2">
-          <button
-            type="button"
-            onClick={() => submitDialogRef.current?.close()}
-            className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold dark:border-slate-700"
-          >
-            Resume Test
-          </button>
-          <button
-            type="button"
-            disabled={submitting}
-            onClick={() => void performSubmit()}
-            className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
-          >
-            {submitting ? "Grading..." : "Confirm Submit"}
-          </button>
-        </div>
-      </dialog>
+      </Dialog>
     </div>
   );
 }

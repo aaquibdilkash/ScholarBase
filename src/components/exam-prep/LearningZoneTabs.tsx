@@ -1,7 +1,12 @@
 import Link from "next/link";
-import { ClipboardCheck, Flame, HelpCircle, Trophy } from "lucide-react";
+import { BookMarked, ClipboardCheck, Flame, HelpCircle, Trophy } from "lucide-react";
 
-export type LearningZoneTab = "questions" | "mocks" | "leaderboards" | "trending";
+export type LearningZoneTab =
+  | "questions"
+  | "mocks"
+  | "study"
+  | "leaderboards"
+  | "trending";
 
 const TABS: Array<{
   id: LearningZoneTab;
@@ -20,6 +25,12 @@ const TABS: Array<{
     label: "CBT Mocks",
     href: "/learn?tab=mocks",
     icon: <ClipboardCheck className="h-4 w-4" />,
+  },
+  {
+    id: "study",
+    label: "My Study",
+    href: "/learn?tab=study",
+    icon: <BookMarked className="h-4 w-4" />,
   },
   {
     id: "leaderboards",

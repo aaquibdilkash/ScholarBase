@@ -30,10 +30,85 @@ import { readFormValue, readOptionalFormValue, assertRichTextWithinLimit } from 
 import { notifyFollowersOfActivity, notifyUserById, deleteAllNotificationsForContent } from "@/lib/notifications";
 import { COMMENT_PAGE_SIZE, MAX_SURVEY_DESCRIPTION, MAX_SURVEY_CONSENT_TEXT, MAX_SURVEY_BLOCKS, MAX_MATRIX_COLUMNS, MAX_SURVEY_QUESTION_OPTION, MAX_SURVEY_QUESTION_TITLE, MAX_SURVEY_LINEAR_SCALE_VALUE, NEW_QUESTION_ID_PREFIX } from "@/lib/constants";
 import { VISIBLE_PARENT_COMMENT_WHERE } from "@/lib/comment-visibility";
-import { parseSkipLogic, computeSkippedQuestionIds } from "@/lib/surveys/logic";
+import { parseSkipLogic, computeSkippedQuestionIds, evaluateScreenOut, ALLOWED_PANEL_PARAMS } from "@/lib/surveys/logic";
 import { redactRespondentIdentity } from "@/lib/surveys/export";
 import { revalidateProfileContent } from "@/lib/tri-split/modules/profile-tab";
-import type { SurveyBlockInput } from "@/types/survey";
+import { getSafeHttpUrl } from "@/components/ui/SafeExternalLink";
+import type { SurveyBlockInput, SurveyTimestampPrivacy, SurveyVisibility } from "@/types/survey";
+
+const SURVEY_VISIBILITY_VALUES = ["PUBLIC", "UNLISTED"] as const;
+const TIMESTAMP_PRIVACY_VALUES = ["EXACT", "DAY", "NONE"] as const;
+
+function sanitizeRedirectUrl(raw: FormDataEntryValue | null): string | null {
+  if (typeof raw !== "string") return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  return getSafeHttpUrl(trimmed);
+}
+
+function readResearchSettings(formData: FormData) {
+  const rawVis = readFormValue(formData, "visibility");
+  const visibility: SurveyVisibility = (SURVEY_VISIBILITY_VALUES as readonly string[]).includes(rawVis)
+    ? (rawVis as SurveyVisibility)
+    : "PUBLIC";
+
+  const rawTs = readFormValue(formData, "timestampPrivacy");
+  const timestampPrivacy: SurveyTimestampPrivacy = (TIMESTAMP_PRIVACY_VALUES as readonly string[]).includes(rawTs)
+    ? (rawTs as SurveyTimestampPrivacy)
+    : "EXACT";
+
+  const accessCode = readOptionalFormValue(formData, "accessCode")?.trim().slice(0, 64) || null;
+  const irbProtocolId = readOptionalFormValue(formData, "irbProtocolId")?.trim().slice(0, 128) || null;
+  const institutionName = readOptionalFormValue(formData, "institutionName")?.trim().slice(0, 160) || null;
+  const completionCode = readOptionalFormValue(formData, "completionCode")?.trim().slice(0, 64) || null;
+  const completionRedirectUrl = sanitizeRedirectUrl(formData.get("completionRedirectUrl"));
+  const screenOutRedirectUrl = sanitizeRedirectUrl(formData.get("screenOutRedirectUrl"));
+
+  const rawClosesAt = readOptionalFormValue(formData, "closesAt");
+  let closesAt: Date | null = null;
+  if (rawClosesAt) {
+    const parsed = new Date(rawClosesAt);
+    if (!Number.isNaN(parsed.getTime())) closesAt = parsed;
+  }
+
+  const rawQuota = readOptionalFormValue(formData, "responseQuota");
+  let responseQuota: number | null = null;
+  if (rawQuota) {
+    const parsed = Number.parseInt(rawQuota, 10);
+    if (Number.isInteger(parsed) && parsed > 0) responseQuota = parsed;
+  }
+
+  return {
+    visibility,
+    accessCode,
+    closesAt,
+    responseQuota,
+    irbProtocolId,
+    institutionName,
+    completionCode,
+    completionRedirectUrl,
+    screenOutRedirectUrl,
+    timestampPrivacy,
+  };
+}
+
+function sanitizePanelMeta(raw: FormDataEntryValue | null): Prisma.InputJsonValue | null {
+  if (typeof raw !== "string" || !raw.trim()) return null;
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
+    const clean: Record<string, string> = {};
+    for (const key of ALLOWED_PANEL_PARAMS) {
+      const val = (parsed as Record<string, unknown>)[key];
+      if (typeof val === "string" && val.trim()) {
+        clean[key] = val.trim().slice(0, 128);
+      }
+    }
+    return Object.keys(clean).length > 0 ? (clean as Prisma.InputJsonValue) : null;
+  } catch {
+    return null;
+  }
+}
 
 const MAX_RESPONSE_DURATION_MS = 24 * 60 * 60 * 1000;
 
@@ -97,6 +172,10 @@ function parseBlockInputs(json: string | null): SurveyBlockInput[] {
       title: title.slice(0, MAX_SURVEY_QUESTION_TITLE),
       order: Number.isInteger(b.order) ? b.order : i,
       randomizeOrder: b.randomizeOrder === true,
+      randomizerGroup:
+        typeof b.randomizerGroup === "string" && b.randomizerGroup.trim()
+          ? b.randomizerGroup.trim().slice(0, 64)
+          : null,
     };
   });
 }
@@ -108,6 +187,7 @@ function sanitizeSkipLogic(raw: unknown): Prisma.InputJsonValue | null {
     operator: rule.operator,
     value: rule.value.slice(0, MAX_SURVEY_QUESTION_OPTION),
     skipToOrder: rule.skipToOrder,
+    ...(rule.action === "disqualify" ? { action: "disqualify" } : {}),
   })) as Prisma.InputJsonValue;
 }
 
@@ -131,19 +211,40 @@ function buildQuestionExtras(
     columnLabels?: unknown;
     matrixMode?: SurveyMatrixMode;
     blockId?: string | null;
+    isAttentionCheck?: boolean;
+    attentionCheckAnswer?: string | null;
   },
   blockIdMap: Map<string, string>,
 ): Pick<
   Prisma.SurveyQuestionUncheckedCreateInput,
-  "shuffleOptions" | "skipLogic" | "columnLabels" | "matrixMode" | "blockId"
+  | "shuffleOptions"
+  | "skipLogic"
+  | "columnLabels"
+  | "matrixMode"
+  | "blockId"
+  | "isAttentionCheck"
+  | "attentionCheckAnswer"
 > {
   const extras: Pick<
     Prisma.SurveyQuestionUncheckedCreateInput,
-    "shuffleOptions" | "skipLogic" | "columnLabels" | "matrixMode" | "blockId"
+    | "shuffleOptions"
+    | "skipLogic"
+    | "columnLabels"
+    | "matrixMode"
+    | "blockId"
+    | "isAttentionCheck"
+    | "attentionCheckAnswer"
   > = {
     shuffleOptions: question.shuffleOptions === true,
     matrixMode: question.matrixMode === "MULTIPLE" ? "MULTIPLE" : "SINGLE",
     blockId: question.blockId ? blockIdMap.get(question.blockId) : null,
+    isAttentionCheck: question.isAttentionCheck === true,
+    attentionCheckAnswer:
+      question.isAttentionCheck === true &&
+      typeof question.attentionCheckAnswer === "string" &&
+      question.attentionCheckAnswer.trim()
+        ? question.attentionCheckAnswer.trim().slice(0, MAX_SURVEY_QUESTION_OPTION)
+        : null,
   };
   const skipLogic = sanitizeSkipLogic(question.skipLogic);
   if (skipLogic !== null) extras.skipLogic = skipLogic;
@@ -185,6 +286,16 @@ export const getSurvey = cache(async (id: string, userId?: string) => {
       loginRequired: true,
       consentRequired: true,
       consentText: true,
+      visibility: true,
+      accessCode: true,
+      closesAt: true,
+      responseQuota: true,
+      irbProtocolId: true,
+      institutionName: true,
+      completionCode: true,
+      completionRedirectUrl: true,
+      screenOutRedirectUrl: true,
+      timestampPrivacy: true,
       authorId: true,
       createdAt: true,
       updatedAt: true,
@@ -300,6 +411,7 @@ export async function createSurvey(formData: FormData) {
   const questionsJson = readFormValue(formData, "questions");
   const consentRequired = formData.get("consentRequired") === "true";
   const consentText = sanitizeConsentText(formData.get("consentText"));
+  const researchSettings = readResearchSettings(formData);
 
   if (!title) throw new Error("Title is required");
   if (!questionsJson) throw new Error("Questions are required");
@@ -325,6 +437,7 @@ export async function createSurvey(formData: FormData) {
         authorId: user.id,
         consentRequired,
         consentText,
+        ...researchSettings,
         totalQuestions: questionCount,
         totalBlocks: blocksCount,
       },
@@ -340,6 +453,7 @@ export async function createSurvey(formData: FormData) {
           title: block.title,
           order: block.order,
           randomizeOrder: block.randomizeOrder,
+          randomizerGroup: block.randomizerGroup ?? null,
         },
       });
       if (block.id) blockIdMap.set(block.id, created.id);
@@ -459,6 +573,7 @@ export async function updateSurvey(formData: FormData, surveyId: string) {
   const questionsJson = readFormValue(formData, "questions");
   const consentRequired = formData.get("consentRequired") === "true";
   const consentText = sanitizeConsentText(formData.get("consentText"));
+  const researchSettings = readResearchSettings(formData);
 
   if (!title) throw new Error("Title is required");
 
@@ -555,6 +670,7 @@ export async function updateSurvey(formData: FormData, surveyId: string) {
             title: block.title,
             order: block.order,
             randomizeOrder: block.randomizeOrder,
+            randomizerGroup: block.randomizerGroup ?? null,
           },
         });
         if (block.id) blockIdMap.set(block.id, existing.id);
@@ -565,6 +681,7 @@ export async function updateSurvey(formData: FormData, surveyId: string) {
             title: block.title,
             order: block.order,
             randomizeOrder: block.randomizeOrder,
+            randomizerGroup: block.randomizerGroup ?? null,
             ...(isNewBlock && block.id ? { clientKey: block.id } : {}),
           },
         });
@@ -818,6 +935,7 @@ export async function updateSurvey(formData: FormData, surveyId: string) {
         loginRequired,
         consentRequired,
         consentText,
+        ...researchSettings,
         totalQuestions: newQuestionCount,
         totalBlocks: newBlocksCount,
         ...(contentChanged ? { editedAt: new Date() } : {}),
@@ -1088,10 +1206,18 @@ export async function submitSurveyResponse(
       // Content tab embeds this survey's `totalResponses`.
       authorId: true,
       isDeleted: true,
+      status: true,
       title: true,
       privacy: true,
       loginRequired: true,
       consentRequired: true,
+      accessCode: true,
+      closesAt: true,
+      responseQuota: true,
+      totalResponses: true,
+      completionCode: true,
+      completionRedirectUrl: true,
+      screenOutRedirectUrl: true,
       questions: {
         where: { archivedAt: null },
         select: { id: true, order: true, skipLogic: true },
@@ -1103,6 +1229,31 @@ export async function submitSurveyResponse(
   }
   if (surveyForValidation.isDeleted) {
     return { error: "This survey has been deleted and no longer accepts responses." };
+  }
+  if (surveyForValidation.status === "CLOSED") {
+    return { error: "This survey is closed and no longer accepting responses." };
+  }
+  if (surveyForValidation.closesAt && new Date(surveyForValidation.closesAt) <= new Date()) {
+    return { error: "This survey has passed its closing date." };
+  }
+  if (
+    surveyForValidation.responseQuota &&
+    surveyForValidation.totalResponses >= surveyForValidation.responseQuota &&
+    !currentUser
+  ) {
+    return { error: "This survey has reached its target response quota." };
+  }
+  // Lightweight honeypot check for bot traffic
+  const honeypot = formData.get("website");
+  if (typeof honeypot === "string" && honeypot.trim().length > 0) {
+    return { error: "Submission rejected." };
+  }
+  // Optional study access code gate
+  if (surveyForValidation.accessCode) {
+    const submittedCode = String(formData.get("accessCode") ?? "").trim();
+    if (submittedCode !== surveyForValidation.accessCode) {
+      return { error: "A valid access code is required to submit this survey." };
+    }
   }
   // A survey that requires an account refuses guests here, after the read that
   // tells us which mode it is in. The client only ever sees this when the
@@ -1121,8 +1272,14 @@ export async function submitSurveyResponse(
   }
 
   let validatedAnswers = parsedAnswers;
+  let screenedOut = false;
   if (surveyForValidation.questions.some((q) => q.skipLogic != null)) {
     const valueById = new Map(parsedAnswers.map((a) => [a.questionId, a.value]));
+    const screenResult = evaluateScreenOut(
+      surveyForValidation.questions,
+      (id) => valueById.get(id),
+    );
+    screenedOut = screenResult.screenedOut;
     const skippedIds = computeSkippedQuestionIds(
       surveyForValidation.questions,
       (id) => valueById.get(id),
@@ -1132,6 +1289,9 @@ export async function submitSurveyResponse(
     }
   }
   const answers = validatedAnswers;
+  const panelMeta = sanitizePanelMeta(formData.get("meta"));
+  const rawCondition = readOptionalFormValue(formData, "assignedCondition");
+  const assignedCondition = rawCondition ? rawCondition.trim().slice(0, 160) : null;
 
   const activeQuestionCount = await prisma.surveyQuestion.count({
     where: {
@@ -1248,6 +1408,9 @@ export async function submitSurveyResponse(
         startedAt,
         completedAt,
         randomizationSeed,
+        screenedOut,
+        ...(assignedCondition ? { assignedCondition } : {}),
+        ...(panelMeta ? { meta: panelMeta } : {}),
         answers: {
           create: answers.map((a) => ({
             question: { connect: { id: a.questionId } },
@@ -1326,7 +1489,60 @@ export async function submitSurveyResponse(
   revalidateContent("RESEARCH_SURVEY", surveyForValidation.authorId);
   if (currentUser) revalidateProfileContent(currentUser.id);
 
-  return { success: true, data: newResponse };
+  return {
+    success: true,
+    data: newResponse,
+    screenedOut,
+    completionCode: surveyForValidation.completionCode ?? null,
+    completionRedirectUrl: surveyForValidation.completionRedirectUrl ?? null,
+    screenOutRedirectUrl: surveyForValidation.screenOutRedirectUrl ?? null,
+  };
+}
+
+/**
+ * Permanently delete a single survey response (e.g. a pilot/test row or
+ * confirmed bot). Owner or admin only; updates materialized counters inside
+ * one transaction.
+ */
+export async function deleteSurveyResponse(surveyId: string, responseId: string) {
+  const user = await requireCurrentUser("Log in to manage survey responses.");
+  const writeLimit = await enforceRateLimit({ namespace: "survey:edit", key: user.id, limit: 30, window: "10 m" });
+  if (!writeLimit.allowed) return { success: false as const, error: writeLimit.error };
+
+  const survey = await prisma.researchSurvey.findUnique({
+    where: { id: surveyId },
+    select: { authorId: true },
+  });
+  if (!survey) return { success: false as const, error: "Survey not found." };
+  if (!(await isAuthorizedOrAdmin(survey.authorId, user.id))) {
+    return { success: false as const, error: "Not authorized." };
+  }
+
+  const deleted = await prisma.$transaction(async (tx) => {
+    const existing = await tx.surveyResponse.findFirst({
+      where: { id: responseId, surveyId },
+      select: { id: true, answers: { select: { questionId: true } } },
+    });
+    if (!existing) return null;
+
+    const uniqueQIds = [...new Set(existing.answers.map((a) => a.questionId))];
+    await tx.surveyResponse.delete({ where: { id: existing.id } });
+    await tx.researchSurvey.update({
+      where: { id: surveyId },
+      data: { totalResponses: { decrement: 1 } },
+    });
+    if (uniqueQIds.length > 0) {
+      await tx.surveyQuestion.updateMany({
+        where: { id: { in: uniqueQIds } },
+        data: { totalAnswers: { decrement: 1 } },
+      });
+    }
+    return existing.id;
+  });
+
+  if (!deleted) return { success: false as const, error: "Response not found." };
+  revalidateContent("RESEARCH_SURVEY", survey.authorId);
+  return { success: true as const, data: { deletedResponseId: deleted } };
 }
 
 export async function getSurveyResponses(surveyId: string, userId?: string) {
@@ -1383,12 +1599,32 @@ export async function getSurveyResults(surveyId: string) {
       title: true,
       authorId: true,
       shareData: true,
+      privacy: true,
       totalResponses: true,
+      irbProtocolId: true,
+      institutionName: true,
+      consentRequired: true,
+      timestampPrivacy: true,
       questions: {
         orderBy: { order: "asc" },
         include: {
           options: { orderBy: { order: "asc" } },
           answers: true,
+        },
+      },
+      responses: {
+        orderBy: { createdAt: "desc" },
+        select: {
+          id: true,
+          createdAt: true,
+          startedAt: true,
+          completedAt: true,
+          isAnonymous: true,
+          assignedCondition: true,
+          screenedOut: true,
+          meta: true,
+          respondent: { select: { handle: true } },
+          answers: { select: { questionId: true, value: true } },
         },
       },
     },

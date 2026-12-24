@@ -3,11 +3,19 @@
 import { reportError } from "@/lib/report-error";
 
 import { useEffect, useState } from "react";
-import { ChevronDown, Download, Loader2 } from "lucide-react";
+import { ChevronDown, Copy, Download, Loader2, Trash2 } from "lucide-react";
 import type { QuestionResult, SurveyResults } from "@/types/survey";
 import { useToast } from "@/components/ui/Toast";
 import { useAuthModal } from "@/components/interactions/AuthModal";
 import { useUser } from "@/hooks/useUser";
+import { deleteSurveyResponse } from "@/app/actions/surveys";
+import { buildSpssSyntax } from "@/lib/surveys/export";
+import {
+  computeCronbachAlpha,
+  computeNumericStats,
+  extractNumericAnswers,
+  generateApaMethodsParagraph,
+} from "@/lib/surveys/stats";
 
 type ExportFormat = "xlsx" | "csv";
 type ExportStatus = "QUEUED" | "RUNNING" | "DONE" | "FAILED";
@@ -54,6 +62,9 @@ export function SurveyResultsView({
   surveyId?: string;
 }) {
   const [activeQuestion, setActiveQuestion] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<"summary" | "responses">("summary");
+  const [deletedIds, setDeletedIds] = useState<Set<string>>(new Set());
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [exportJob, setExportJob] = useState<StoredExportJob | null>(null);
   const [startingFormat, setStartingFormat] = useState<ExportFormat | null>(null);
   const [exportStatus, setExportStatus] = useState<ExportStatus | null>(null);
@@ -211,18 +222,20 @@ export function SurveyResultsView({
     const answers = q.answers.map((a) => a.value);
     const total = answers.length;
 
-    if (q.type === "RATING" || q.type === "LINEAR_SCALE") {
-      const numericValues = answers.map(Number).filter((n) => !isNaN(n));
-      const avg =
-        numericValues.length > 0
-          ? numericValues.reduce((a, b) => a + b, 0) / numericValues.length
-          : 0;
+    if (q.type === "RATING" || q.type === "LINEAR_SCALE" || q.type === "SLIDER" || q.type === "NUMBER") {
+      const numericValues = extractNumericAnswers(q.answers);
+      const summary = computeNumericStats(numericValues);
       const distribution: Record<string, number> = {};
       numericValues.forEach((v) => {
         distribution[v] = (distribution[v] || 0) + 1;
       });
 
-      return { total, avg: avg.toFixed(1), distribution };
+      return {
+        total,
+        avg: summary ? summary.mean.toFixed(2) : "0",
+        numericStats: summary,
+        distribution,
+      };
     }
 
     if (q.type === "MULTIPLE_CHOICE" || q.type === "DROPDOWN") {
@@ -288,10 +301,103 @@ export function SurveyResultsView({
         });
         return { label: row.label, counts, answered };
       });
-      return { total, rows };
+      const matrixVectors = answers
+        .map((a) => {
+          const obj =
+            a && typeof a === "object" && !Array.isArray(a)
+              ? (a as Record<string, unknown>)
+              : null;
+          if (!obj) return null;
+          return q.options.map((row) => Number(obj[row.value]));
+        })
+        .filter((v): v is number[] => v !== null);
+      const cronbachAlpha =
+        q.matrixMode !== "MULTIPLE" ? computeCronbachAlpha(matrixVectors) : null;
+      return { total, rows, cronbachAlpha };
     }
 
     return { total, answers: answers.filter((a) => a) };
+  };
+
+  const visibleIndividual = (survey.individualResponses ?? []).filter(
+    (r) => !deletedIds.has(r.id),
+  );
+  const speederCount = visibleIndividual.filter((r) => r.isSpeeder).length;
+  const failedAttentionCount = visibleIndividual.filter((r) => r.failedAttentionChecks > 0).length;
+  const screenedOutCount = visibleIndividual.filter((r) => r.screenedOut).length;
+  const validDurations = visibleIndividual
+    .map((r) => r.durationSeconds)
+    .filter((d): d is number => typeof d === "number" && Number.isFinite(d))
+    .toSorted((a, b) => a - b);
+  const medianSeconds =
+    validDurations.length > 0
+      ? validDurations[Math.floor(validDurations.length / 2)]
+      : null;
+
+  const handleDownloadSpssSyntax = () => {
+    const syntax = buildSpssSyntax({
+      title: survey.title,
+      privacy: "ANONYMOUS",
+      questions: survey.questions.map((q) => ({
+        id: q.id,
+        type: q.type,
+        title: q.title,
+        required: false,
+        order: q.order,
+        minValue: q.minValue ?? null,
+        maxValue: q.maxValue ?? null,
+        archivedAt: q.archivedAt ? new Date(q.archivedAt) : null,
+        shuffleOptions: false,
+        skipLogic: null,
+        columnLabels: q.columnLabels ?? null,
+        matrixMode: q.matrixMode,
+        options: q.options,
+      })),
+    });
+    const blob = new Blob([syntax], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `ScholarBase_${survey.title.replace(/[^a-zA-Z0-9_-]/g, "_")}.sps`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    toast("SPSS syntax (.sps) downloaded.", "success");
+  };
+
+  const handleCopyApaParagraph = () => {
+    const text = generateApaMethodsParagraph({
+      title: survey.title,
+      totalResponses: Math.max(0, totalResponses - deletedIds.size),
+      institutionName: survey.institutionName,
+      irbProtocolId: survey.irbProtocolId,
+      consentRequired: survey.consentRequired,
+      medianSeconds,
+      speederCount,
+      failedAttentionCount,
+      screenedOutCount,
+    });
+    void navigator.clipboard?.writeText(text);
+    toast("APA Methods paragraph copied to clipboard!", "success");
+  };
+
+  const handleDeleteResponse = async (responseId: string) => {
+    if (!surveyId) return;
+    setDeletingId(responseId);
+    try {
+      const res = await deleteSurveyResponse(surveyId, responseId);
+      if (res.success) {
+        setDeletedIds((prev) => new Set(prev).add(responseId));
+        toast("Response removed.", "success");
+      } else {
+        toast(res.error ?? "Failed to remove response.", "error");
+      }
+    } catch {
+      toast("Failed to remove response.", "error");
+    } finally {
+      setDeletingId(null);
+    }
   };
 
   return (
@@ -364,10 +470,59 @@ export function SurveyResultsView({
                   )}
                 </span>
               </button>
+
+              <button
+                type="button"
+                onClick={handleDownloadSpssSyntax}
+                className="sb-button-soft text-sm inline-flex w-full min-w-0 max-w-full items-center justify-center gap-2 text-center min-[420px]:w-auto lg:whitespace-nowrap"
+              >
+                <Download className="h-5 w-5 shrink-0" />
+                <span className="flex min-w-0 flex-col items-center leading-tight">
+                  <span className="font-semibold">SPSS</span>
+                  <span className="text-[11px] font-normal opacity-80">(.sps syntax)</span>
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleCopyApaParagraph}
+                className="sb-button-soft text-sm inline-flex w-full min-w-0 max-w-full items-center justify-center gap-2 text-center min-[420px]:w-auto lg:whitespace-nowrap"
+              >
+                <Copy className="h-4 w-4 shrink-0" />
+                <span className="font-semibold">APA Text</span>
+              </button>
             </>
           )}
         </div>
       </div>
+
+      {/* View Switcher Tabs */}
+      {visibleIndividual.length > 0 && (
+        <div className="flex gap-2 border-b border-slate-200 pb-2 dark:border-slate-700">
+          <button
+            type="button"
+            onClick={() => setActiveTab("summary")}
+            className={`rounded-lg px-4 py-2 text-sm font-semibold transition ${
+              activeTab === "summary"
+                ? "bg-blue-600 text-white"
+                : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+            }`}
+          >
+            Summary &amp; Stats
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab("responses")}
+            className={`rounded-lg px-4 py-2 text-sm font-semibold transition ${
+              activeTab === "responses"
+                ? "bg-blue-600 text-white"
+                : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+            }`}
+          >
+            Individual Responses ({visibleIndividual.length})
+          </button>
+        </div>
+      )}
 
       {exportJob && (
         <div className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900 dark:border-blue-900/60 dark:bg-blue-950/30 dark:text-blue-100" role="status">
@@ -390,7 +545,124 @@ export function SurveyResultsView({
         </div>
       )}
 
-      {survey.questions.map((q, idx) => {
+      {activeTab === "responses" && visibleIndividual.length > 0 && (
+        <div className="space-y-3">
+          {/* Mobile stacked cards */}
+          <div className="space-y-3 sm:hidden">
+            {visibleIndividual.map((r) => (
+              <dl
+                key={r.id}
+                className="rounded-xl border border-slate-200 bg-white p-4 text-xs dark:border-slate-700 dark:bg-slate-900 space-y-1.5"
+              >
+                <div className="flex justify-between gap-2">
+                  <dt className="font-semibold text-slate-500">ID</dt>
+                  <dd className="font-mono text-slate-800 dark:text-slate-200">{r.id.slice(-8)}</dd>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <dt className="font-semibold text-slate-500">Duration</dt>
+                  <dd className="text-slate-800 dark:text-slate-200">
+                    {r.durationSeconds !== null ? `${r.durationSeconds}s` : "—"}
+                  </dd>
+                </div>
+                {r.assignedCondition && (
+                  <div className="flex justify-between gap-2">
+                    <dt className="font-semibold text-slate-500">Condition</dt>
+                    <dd className="text-slate-800 dark:text-slate-200">{r.assignedCondition}</dd>
+                  </div>
+                )}
+                <div className="flex flex-wrap gap-1 pt-1">
+                  {r.isSpeeder && (
+                    <span className="rounded bg-amber-100 px-2 py-0.5 font-semibold text-amber-800">Speeder</span>
+                  )}
+                  {r.failedAttentionChecks > 0 && (
+                    <span className="rounded bg-red-100 px-2 py-0.5 font-semibold text-red-800">
+                      Failed {r.failedAttentionChecks} attn
+                    </span>
+                  )}
+                  {r.screenedOut && (
+                    <span className="rounded bg-slate-200 px-2 py-0.5 font-semibold text-slate-700">Screened out</span>
+                  )}
+                </div>
+                {survey.isOwner && (
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteResponse(r.id)}
+                    disabled={deletingId === r.id}
+                    className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-red-600 hover:text-red-800 disabled:opacity-50"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" /> Remove
+                  </button>
+                )}
+              </dl>
+            ))}
+          </div>
+
+          {/* Desktop table */}
+          <div className="hidden overflow-x-auto rounded-2xl border border-slate-200 bg-white sm:block dark:border-slate-700 dark:bg-slate-900">
+            <table className="w-full text-left text-sm">
+              <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                <tr>
+                  <th className="px-4 py-3">ID</th>
+                  <th className="px-4 py-3">Date</th>
+                  <th className="px-4 py-3">Duration</th>
+                  <th className="px-4 py-3">Condition</th>
+                  <th className="px-4 py-3">Quality Flags</th>
+                  {survey.isOwner && <th className="px-4 py-3 text-right">Actions</th>}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                {visibleIndividual.map((r) => (
+                  <tr key={r.id}>
+                    <td className="px-4 py-3 font-mono text-xs">{r.id.slice(-8)}</td>
+                    <td className="px-4 py-3 text-xs text-slate-600 dark:text-slate-300">
+                      {r.createdAt.slice(0, 10)}
+                    </td>
+                    <td className="px-4 py-3 text-xs">
+                      {r.durationSeconds !== null ? `${r.durationSeconds}s` : "—"}
+                    </td>
+                    <td className="px-4 py-3 text-xs text-slate-600 dark:text-slate-300">
+                      {r.assignedCondition ?? "—"}
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="flex flex-wrap gap-1 text-[11px]">
+                        {r.isSpeeder && (
+                          <span className="rounded bg-amber-100 px-2 py-0.5 font-semibold text-amber-800">Speeder</span>
+                        )}
+                        {r.failedAttentionChecks > 0 && (
+                          <span className="rounded bg-red-100 px-2 py-0.5 font-semibold text-red-800">
+                            Failed {r.failedAttentionChecks} attn
+                          </span>
+                        )}
+                        {r.screenedOut && (
+                          <span className="rounded bg-slate-200 px-2 py-0.5 font-semibold text-slate-700">Screened out</span>
+                        )}
+                        {!r.isSpeeder && r.failedAttentionChecks === 0 && !r.screenedOut && (
+                          <span className="text-emerald-600 font-medium">OK</span>
+                        )}
+                      </div>
+                    </td>
+                    {survey.isOwner && (
+                      <td className="px-4 py-3 text-right">
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteResponse(r.id)}
+                          disabled={deletingId === r.id}
+                          aria-label={`Delete response ${r.id}`}
+                          className="inline-flex items-center gap-1 rounded px-2 py-1 text-xs font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50 dark:hover:bg-red-950/30"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" /> Remove
+                        </button>
+                      </td>
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {activeTab === "summary" && survey.questions.map((q, idx) => {
         const stats = getQuestionStats(q);
         const isExpanded = activeQuestion === q.id;
 
@@ -413,7 +685,16 @@ export function SurveyResultsView({
                 </h3>
                 <p className="text-xs text-slate-400 mt-1 dark:text-slate-300">
                   {stats.total} response{stats.total !== 1 ? "s" : ""}
-                  {"avg" in stats && ` • Avg: ${stats.avg}`}
+                  {"numericStats" in stats && stats.numericStats && (
+                    <>
+                      {` • Mean: ${stats.numericStats.mean}`}
+                      {` • Median: ${stats.numericStats.median}`}
+                      {` • SD: ${stats.numericStats.sd}`}
+                    </>
+                  )}
+                  {"cronbachAlpha" in stats && stats.cronbachAlpha !== null && (
+                    <>{` • Cronbach’s α: ${stats.cronbachAlpha}`}</>
+                  )}
                 </p>
               </div>
               <ChevronDown

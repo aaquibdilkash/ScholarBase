@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronUp,
+  ShieldCheck,
   XCircle,
 } from "lucide-react";
 import type { VoteType } from "@prisma/client";
@@ -60,6 +61,8 @@ export interface ExamQuestionCardData {
   totalBookmarks: number;
   totalComments: number;
   totalAnswers?: number;
+  paperId?: string | null;
+  reviewStatus?: string | null;
   isFrozen?: boolean;
   hasActiveAppeal?: boolean;
   authorId: string;
@@ -117,6 +120,9 @@ export function ExamQuestionCard({
 
   const options = normalizeQuestionOptions(question.options);
   const isUnanswered = question.answerStatus === "UNANSWERED";
+  const isVerifiedPyq = Boolean(
+    question.paperId || question.paper || question.reviewStatus === "VERIFIED",
+  );
   const isNumeric = question.questionType === "NUMERIC_ENTRY";
   const isMultipleAnswer = question.questionType === "MULTIPLE_ANSWER" || question.answerStatus === "MULTIPLE";
   const multipleAnswerCorrect = isOptionAnswerSetCorrect(selectedIds, question.correctOptionIds, question.acceptedAnswers);
@@ -216,6 +222,12 @@ export function ExamQuestionCard({
         <span className="rounded-full bg-slate-900 px-2.5 py-0.5 font-semibold text-white dark:bg-slate-100 dark:text-slate-950">
           {EXAM_TYPE_LABELS[question.examType]}
         </span>
+        {isVerifiedPyq ? (
+          <span className="inline-flex items-center gap-1 rounded-full border border-sky-200 bg-sky-50 px-2.5 py-0.5 font-semibold text-sky-800 dark:border-sky-800/60 dark:bg-sky-950/40 dark:text-sky-300">
+            <ShieldCheck className="h-3 w-3" />
+            Verified PYQ
+          </span>
+        ) : null}
         {question.subject ? (
           <Link
             href={withReturnTo(`/learn/subjects/${question.subject.slug}`, returnTo)}

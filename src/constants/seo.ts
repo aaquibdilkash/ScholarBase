@@ -49,7 +49,7 @@ export const SEO_SITE = {
     imageAlt: `${SITE_NAME} - Academic community for scholars and researchers`,
     category: "Education",
     description:
-        "Share research, run PRISMA 2020 systematic literature reviews in Scholar Synth, prepare for UGC-NET, SET & BET in the Learning Zone, and discover journals, PhD supervisors, admissions, grants, and academic opportunities.",
+        "Share research, run PRISMA 2020 systematic literature reviews in Scholar Synth, prepare for UGC-NET in the Learning Zone, and discover journals, PhD supervisors, admissions, grants, and academic opportunities.",
     keywords: [
         "academic community",
         "research platform",
@@ -90,7 +90,7 @@ export const SEO_PAGES = {
     home: {
         title: "Research Community Platform | ScholarBase",
         description:
-            "Join ScholarBase to run PRISMA 2020 systematic reviews in Scholar Synth, prepare for UGC-NET, SET & BET in the Learning Zone, and discover journals, supervisors, admissions, and opportunities — plus on-device AI detection with Scholar Shield.",
+            "Join ScholarBase to run PRISMA 2020 systematic reviews in Scholar Synth, prepare for UGC-NET in the Learning Zone, and discover journals, supervisors, admissions, and opportunities — plus on-device AI detection with Scholar Shield.",
         path: "/",
     },
     login: {
@@ -582,7 +582,7 @@ export const LIST_PAGE_TEXT = {
     learn: {
         title: "Learning Zone",
         description:
-            "Free UGC-NET, SET & BET preparation hub — attempt timed CBT mocks and practice unit-wise PYQs with peer explanations.",
+            "Free UGC-NET preparation hub — attempt timed CBT mocks and practice unit-wise PYQs with peer explanations.",
     },
     grants: {
         title: "Research Grants",

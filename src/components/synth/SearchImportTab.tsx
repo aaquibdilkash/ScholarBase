@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { importPapersToProjectAction } from "@/app/actions/synth";
 import { ListFilterBar } from "@/components/ui/filters/ListFilterBar";
+import { Select } from "@/components/ui/Select";
 import { useToast } from "@/components/ui/Toast";
 import { useFormDraft } from "@/hooks/useFormDraft";
 import { JOURNAL_FILTER_SPEC } from "@/lib/list-filters/journal";
@@ -108,6 +109,9 @@ export function SearchImportTab({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [searching, setSearching] = useState(false);
+  const [liveSource, setLiveSource] = useState<
+    "openalex" | "crossref" | "pubmed" | "europepmc" | "arxiv"
+  >("openalex");
   const [importing, setImporting] = useState(false);
   const [results, setResults] = useState<PaperCandidate[]>([]);
   const [totalHits, setTotalHits] = useState(0);
@@ -166,6 +170,7 @@ export function SearchImportTab({
     try {
       const params = new URLSearchParams({
         q: effectiveQuery,
+        source: liveSource,
         page: String(clampedPage),
         perPage: String(SEARCH_PAGE_SIZE),
       });
@@ -217,7 +222,12 @@ export function SearchImportTab({
     try {
       const res = await importPapersToProjectAction({
         projectId,
-        sourceDatabase: "OPENALEX",
+        sourceDatabase:
+          liveSource === "pubmed" || liveSource === "europepmc"
+            ? "PUBMED_IMPORT"
+            : liveSource === "openalex"
+              ? "OPENALEX"
+              : "OTHER_IMPORT",
         addedVia: "SEARCH",
         queryString: effectiveQuery || "Journal tier filtered search",
         filtersJson: {
@@ -274,7 +284,11 @@ export function SearchImportTab({
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({
-            items: batch.map((r, idx) => ({ index: idx, issn: r.journalIssn })),
+            items: batch.map((r, idx) => ({
+              index: idx,
+              issn: r.journalIssn,
+              journalTitle: r.journalName,
+            })),
           }),
         }),
         uniqueDois.length > 0
@@ -384,7 +398,7 @@ export function SearchImportTab({
           </div>
         </div>
 
-        <div className="grid gap-3 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
           {blocks.map((block) => (
             <div
               key={block.id}
@@ -456,6 +470,28 @@ export function SearchImportTab({
         {/* Search Controls + Journal Quality Filters */}
         <div className="mt-4 space-y-3">
           <div className="flex flex-col gap-2 sm:flex-row">
+            <Select
+              value={liveSource}
+              onChange={(e) =>
+                setLiveSource(
+                  e.target.value as
+                    | "openalex"
+                    | "crossref"
+                    | "pubmed"
+                    | "europepmc"
+                    | "arxiv",
+                )
+              }
+              aria-label="Live academic database"
+              containerClassName="w-full sm:w-44 shrink-0"
+              className="py-2.5! text-sm!"
+            >
+              <option value="openalex">OpenAlex (All Fields)</option>
+              <option value="pubmed">PubMed (Medicine/Bio)</option>
+              <option value="europepmc">Europe PMC (Life Sci)</option>
+              <option value="crossref">Crossref (All DOIs)</option>
+              <option value="arxiv">arXiv (CS/Physics/Math)</option>
+            </Select>
             <input
               type="text"
               value={rawQuery}
@@ -476,14 +512,23 @@ export function SearchImportTab({
               type="button"
               onClick={() => void runSearch(1)}
               disabled={searching}
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-60 dark:bg-sky-600 dark:hover:bg-sky-500"
+              className="inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-60 dark:bg-sky-600 dark:hover:bg-sky-500"
             >
               {searching ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
               ) : (
                 <Search className="h-4 w-4" />
               )}
-              Search OpenAlex
+              Search{" "}
+              {liveSource === "pubmed"
+                ? "PubMed"
+                : liveSource === "europepmc"
+                  ? "Europe PMC"
+                  : liveSource === "crossref"
+                    ? "Crossref"
+                    : liveSource === "arxiv"
+                      ? "arXiv"
+                      : "OpenAlex"}
             </button>
           </div>
 
@@ -698,11 +743,11 @@ export function SearchImportTab({
       })()}
 
       {/* Multi-Database RIS / BIB / CSV Import */}
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <input
           ref={fileInputRef}
           type="file"
-          accept=".ris,.bib,.csv,.txt"
+          accept=".ris,.bib,.csv,.nbib,.ciw,.enw,.xml,.txt"
           multiple
           className="hidden"
           onChange={(e) => {
@@ -718,7 +763,7 @@ export function SearchImportTab({
         >
           <UploadCloud className="h-7 w-7 text-sky-600" />
           <p className="mt-2 text-sm font-semibold text-slate-900 dark:text-white">
-            Import Scopus / WoS / PubMed Exports (.ris, .bib, .csv)
+            Import Scopus / WoS / PubMed / EndNote (.ris, .bib, .nbib, .ciw, .xml, .csv)
           </p>
           <p className="mt-1 text-xs text-slate-500 sm:text-sm">
             Auto-deduplicates against papers already in this review and logs PRISMA duplicate counts.

@@ -172,8 +172,10 @@ export function LeaderboardsView({
             <div className="flex items-center gap-2 font-semibold text-emerald-950 dark:text-emerald-200">
               <Award className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
               <span>
-                Your Best Rank: #{viewerRank.rank} of {viewerRank.totalParticipants} (
-                {viewerRank.percentile}th percentile)
+                Your Best Rank: #{viewerRank.rank} of {viewerRank.totalParticipants}
+                {viewerRank.totalParticipants >= 10
+                  ? ` (${viewerRank.percentile}th percentile)`
+                  : " (percentile unlocks at 10+ ranked scholars)"}
               </span>
             </div>
             <span className="font-medium text-emerald-800 dark:text-emerald-300">
@@ -346,7 +348,7 @@ export function LeaderboardsView({
                         {row.examQuestionCount}
                       </td>
                       <td className="py-2.5 text-slate-600 dark:text-slate-400">
-                        {row.reputation} pts
+                        {row.reputation} {Math.abs(row.reputation) === 1 ? "pt" : "pts"}
                       </td>
                     </tr>
                   );

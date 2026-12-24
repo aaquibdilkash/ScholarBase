@@ -280,7 +280,8 @@ export function MockLauncherClient({
                     <Clock className="h-3.5 w-3.5" /> {paper.durationMinutes} min
                   </span>
                   <span className="inline-flex items-center gap-1">
-                    <Trophy className="h-3.5 w-3.5" /> {paper.attemptCount} attempts
+                    <Trophy className="h-3.5 w-3.5" /> {paper.attemptCount}{" "}
+                    {paper.attemptCount === 1 ? "attempt" : "attempts"}
                   </span>
                 </div>
               </div>

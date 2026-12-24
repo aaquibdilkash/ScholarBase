@@ -152,10 +152,12 @@ export function SurveyCard({
             {survey.totalQuestions} question
             {survey.totalQuestions !== 1 ? "s" : ""}
           </span>
-          <span className="rounded-full bg-orange-100 px-3 py-1 text-xs font-semibold text-orange-700">
-            {survey.totalBlocks} section
-            {survey.totalBlocks !== 1 ? "s" : ""}
-          </span>
+          {survey.totalBlocks > 0 && (
+            <span className="rounded-full bg-orange-100 px-3 py-1 text-xs font-semibold text-orange-700">
+              {survey.totalBlocks} section
+              {survey.totalBlocks !== 1 ? "s" : ""}
+            </span>
+          )}
         </div>
 
         <h2 className="mb-2 text-lg font-semibold leading-tight text-slate-950 dark:text-slate-50 wrap-anywhere">

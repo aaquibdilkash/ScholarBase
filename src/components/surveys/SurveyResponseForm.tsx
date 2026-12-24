@@ -8,7 +8,12 @@ import { submitSurveyResponse } from "@/app/actions/surveys";
 import { useToast } from "@/components/ui/Toast";
 import { useAuthModal } from "@/components/interactions/AuthModal";
 import { Loader2, PencilLine, RefreshCw } from "lucide-react";
-import { computeSkippedQuestionIds,
+import {
+  computeSkippedQuestionIds,
+  evaluateScreenOut,
+  interpolatePiping,
+  assignRandomizerGroups,
+  extractPanelParams,
   seededShuffle,
   hashString,
 } from "@/lib/surveys/logic";
@@ -70,6 +75,7 @@ export function SurveyResponseForm({
   consentText,
   isGuest = false,
   loginRequired = true,
+  accessCodeRequired = false,
 }: {
   surveyId: string;
   questions: Question[];
@@ -81,6 +87,7 @@ export function SurveyResponseForm({
   consentText?: string | null;
   isGuest?: boolean;
   loginRequired?: boolean;
+  accessCodeRequired?: boolean;
 }) {
   const router = useRouter();
   const { toast } = useToast();
@@ -92,6 +99,14 @@ export function SurveyResponseForm({
   const [draftRestored, setDraftRestored] = useState(false);
   const [hasHydrated, setHasHydrated] = useState(false);
   const [guestSubmitted, setGuestSubmitted] = useState(false);
+  const [completionInfo, setCompletionInfo] = useState<{
+    screenedOut: boolean;
+    completionCode: string | null;
+    redirectUrl: string | null;
+  } | null>(null);
+  const [accessCodeInput, setAccessCodeInput] = useState("");
+  const [honeypot, setHoneypot] = useState("");
+  const [panelMeta, setPanelMeta] = useState<Record<string, string>>({});
   const [turnstileToken, setTurnstileToken] = useState("");
   const turnstileRef = useRef<TurnstileWidgetHandle>(null);
   // Guests only face a challenge when the survey actually accepts guests; a
@@ -120,7 +135,18 @@ export function SurveyResponseForm({
   useEffect(() => {
     mountedAtRef.current = Date.now();
     setSeed(Math.floor(Math.random() * 2 ** 31) + 1);
+    if (typeof window !== "undefined") {
+      setPanelMeta(extractPanelParams(new URLSearchParams(window.location.search)));
+    }
   }, []);
+
+  // A/B experiment randomizer: pick 1 block per randomizerGroup using seed.
+  const conditionAssignment = useMemo(() => {
+    if (seed === null || blocks.length === 0) {
+      return { excludedBlockIds: new Set<string>(), assignedCondition: null };
+    }
+    return assignRandomizerGroups(blocks, seed);
+  }, [blocks, seed]);
 
   // Option randomization (order-bias control): per-question display order.
   const optionsByQuestion = useMemo(() => {
@@ -189,8 +215,13 @@ export function SurveyResponseForm({
     [questions, answers],
   );
   const visibleQuestions = useMemo(
-    () => orderedQuestions.filter((q) => !skippedQuestionIds.has(q.id)),
-    [orderedQuestions, skippedQuestionIds],
+    () =>
+      orderedQuestions.filter(
+        (q) =>
+          !skippedQuestionIds.has(q.id) &&
+          !(q.blockId && conditionAssignment.excludedBlockIds.has(q.blockId)),
+      ),
+    [orderedQuestions, skippedQuestionIds, conditionAssignment.excludedBlockIds],
   );
 
   // Pagination mirrors the builder preview exactly: visible-only questions
@@ -232,7 +263,7 @@ export function SurveyResponseForm({
 
   const pageComplete = (qs: Question[]) =>
     qs.every((q) => {
-      if (!q.required) return true;
+      if (!q.required || q.type === "INFO_BLOCK") return true;
       if (q.type === "MATRIX_LIKERT") {
         const filled = answers[q.id]
           ? Object.values(JSON.parse(answers[q.id]) as Record<string, number | number[]>).filter((answer) =>
@@ -240,6 +271,16 @@ export function SurveyResponseForm({
             ).length
           : 0;
         return filled >= q.options.length;
+      }
+      if (q.type === "CONSTANT_SUM") {
+        if (!answers[q.id]) return false;
+        try {
+          const obj = JSON.parse(answers[q.id]) as Record<string, number>;
+          const total = q.options.reduce((s, o) => s + (Number(obj[o.value]) || 0), 0);
+          return total === (q.maxValue ?? 100);
+        } catch {
+          return false;
+        }
       }
       return answers[q.id] !== undefined && answers[q.id] !== "";
     });
@@ -387,7 +428,7 @@ export function SurveyResponseForm({
     // Validate required answers against VISIBLE questions only — a question
     // hidden by skip logic is not applicable and must not block submission.
     for (const q of visibleQuestions) {
-      if (!q.required) continue;
+      if (!q.required || q.type === "INFO_BLOCK") continue;
       if (q.type === "MATRIX_LIKERT") {
         const filled = answers[q.id]
           ? Object.values(JSON.parse(answers[q.id]) as Record<string, number | number[]>).filter((answer) =>
@@ -396,6 +437,19 @@ export function SurveyResponseForm({
           : 0;
         if (filled < q.options.length) {
           toast(`Please answer all rows of: "${q.title}"`, "error");
+          return;
+        }
+      } else if (q.type === "CONSTANT_SUM") {
+        const target = q.maxValue ?? 100;
+        let total = 0;
+        try {
+          const obj = answers[q.id] ? (JSON.parse(answers[q.id]) as Record<string, number>) : {};
+          total = q.options.reduce((s, o) => s + (Number(obj[o.value]) || 0), 0);
+        } catch {
+          total = 0;
+        }
+        if (total !== target) {
+          toast(`Please allocate exactly ${target} points for: "${q.title}"`, "error");
           return;
         }
       } else if (!answers[q.id]) {
@@ -427,14 +481,34 @@ export function SurveyResponseForm({
       );
       if (seed !== null) formData.set("seed", String(seed));
       if (consentRequired) formData.set("consented", String(consented));
+      if (honeypot) formData.set("website", honeypot);
+      if (accessCodeRequired && accessCodeInput.trim()) {
+        formData.set("accessCode", accessCodeInput.trim());
+      }
+      if (conditionAssignment.assignedCondition) {
+        formData.set("assignedCondition", conditionAssignment.assignedCondition);
+      }
+      if (Object.keys(panelMeta).length > 0) {
+        formData.set("meta", JSON.stringify(panelMeta));
+      }
       formData.set(
         "answers",
         JSON.stringify(
           visibleQuestions
-            .filter((q) => answers[q.id] !== undefined && answers[q.id] !== "")
+            .filter((q) => q.type !== "INFO_BLOCK" && answers[q.id] !== undefined && answers[q.id] !== "")
             .map((q) => ({ questionId: q.id, value: answers[q.id] })),
         ),
       );
+
+      const screenCheck = evaluateScreenOut(questions, (id) => {
+        const raw = answers[id];
+        if (raw === undefined) return undefined;
+        try {
+          return JSON.parse(raw);
+        } catch {
+          return raw;
+        }
+      });
 
       const result = await submitSurveyResponse(formData, surveyId);
       if ("error" in result) {
@@ -449,16 +523,37 @@ export function SurveyResponseForm({
         return;
       }
       if (result.success) {
-        toast("Response submitted successfully!", "success");
+        const resMeta = result as {
+          screenedOut?: boolean;
+          completionCode?: string | null;
+          completionRedirectUrl?: string | null;
+          screenOutRedirectUrl?: string | null;
+        };
+        const wasScreenedOut = Boolean(resMeta.screenedOut || screenCheck.screenedOut);
+        const targetRedirect = wasScreenedOut
+          ? resMeta.screenOutRedirectUrl ?? null
+          : resMeta.completionRedirectUrl ?? null;
+
+        toast(
+          wasScreenedOut
+            ? "Thank you — based on your responses, you are not eligible for the rest of this study."
+            : "Response submitted successfully!",
+          "success",
+        );
         try {
           localStorage.removeItem(draftKey);
         } catch {
           // ignore
         }
         turnstileRef.current?.reset();
-        // A guest has no saved row to refresh into, so show a confirmation with
-        // a "submit another response" action instead of resetting to the same
-        // filled form (which invites an accidental duplicate).
+        if (resMeta.completionCode || targetRedirect || wasScreenedOut) {
+          setCompletionInfo({
+            screenedOut: wasScreenedOut,
+            completionCode: wasScreenedOut ? null : resMeta.completionCode ?? null,
+            redirectUrl: targetRedirect,
+          });
+          return;
+        }
         if (isGuest) {
           setGuestSubmitted(true);
           return;
@@ -472,6 +567,51 @@ export function SurveyResponseForm({
       setIsSubmitting(false);
     }
   };
+
+  if (completionInfo) {
+    return (
+      <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-6 text-center dark:border-emerald-500/30 dark:bg-emerald-500/10">
+        <p className="text-base font-semibold text-emerald-900 dark:text-emerald-200">
+          {completionInfo.screenedOut
+            ? "Thank you for your interest."
+            : "Thank you — your response has been recorded!"}
+        </p>
+        {completionInfo.screenedOut && (
+          <p className="mt-1 text-sm text-emerald-800 dark:text-emerald-300">
+            Based on your answers to the screening question, you do not meet the criteria for the remainder of this study.
+          </p>
+        )}
+        {completionInfo.completionCode && (
+          <div className="mx-auto mt-4 max-w-sm rounded-xl border border-emerald-300 bg-white p-4 dark:border-emerald-600 dark:bg-slate-900">
+            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+              Completion Code
+            </p>
+            <p className="mt-1 select-all font-mono text-2xl font-bold tracking-wider text-slate-900 dark:text-slate-100">
+              {completionInfo.completionCode}
+            </p>
+            <button
+              type="button"
+              className="sb-button-soft mt-2 text-xs"
+              onClick={() => {
+                void navigator.clipboard?.writeText(completionInfo.completionCode!);
+                toast("Completion code copied!", "success");
+              }}
+            >
+              Copy Code
+            </button>
+          </div>
+        )}
+        {completionInfo.redirectUrl && (
+          <a
+            href={completionInfo.redirectUrl}
+            className="sb-button-accent mt-4 inline-flex items-center justify-center"
+          >
+            Continue to return link
+          </a>
+        )}
+      </div>
+    );
+  }
 
   if (guestSubmitted) {
     return (
@@ -502,6 +642,33 @@ export function SurveyResponseForm({
 
   return (
     <form onSubmit={handleSubmit} noValidate className="space-y-8">
+      {/* Honeypot anti-bot field (hidden from real users) */}
+      <input
+        type="text"
+        name="website"
+        value={honeypot}
+        onChange={(e) => setHoneypot(e.target.value)}
+        tabIndex={-1}
+        autoComplete="off"
+        aria-hidden="true"
+        className="hidden"
+      />
+
+      {accessCodeRequired && (
+        <div className="rounded-xl border border-blue-200 bg-blue-50/70 p-4 dark:border-blue-800 dark:bg-blue-950/30">
+          <label className="mb-1 block text-sm font-semibold text-slate-800 dark:text-slate-200">
+            Study Access Code
+          </label>
+          <input
+            type="text"
+            value={accessCodeInput}
+            onChange={(e) => setAccessCodeInput(e.target.value)}
+            placeholder="Enter the access code provided by the researcher"
+            className="sb-input w-full sm:max-w-xs"
+            required
+          />
+        </div>
+      )}
       {/* Status banner: editing previous response / draft restored */}
       {response ? (
         <div className="rounded-2xl border border-blue-200 bg-blue-50 p-4 flex items-start gap-3 dark:border-blue-500/30 dark:bg-blue-500/10">
@@ -648,22 +815,35 @@ export function SurveyResponseForm({
       )}
 
       {/* Questions (paginated, visible only — skip logic hides non-applicable ones) */}
-      {!isConsentPage && currentQuestions.map((q) => (
-        <SurveyQuestionCard
-          key={q.id}
-          question={q}
-          number={visibleQuestions.findIndex((question) => question.id === q.id) + 1}
-          value={answers[q.id] || ""}
-          options={optionsByQuestion.get(q.id) ?? q.options}
-          onChange={(value) => handleAnswerChange(q.id, value)}
-          onCheckboxChange={(optionValue, checked) =>
-            handleCheckboxChange(q.id, optionValue, checked)
-          }
-          onMatrixChange={(rowValue, columnIndex, checked) =>
-            handleMatrixChange(q.id, rowValue, columnIndex, checked)
-          }
-        />
-      ))}
+      {!isConsentPage && currentQuestions.map((q) => {
+        const pipedTitle = q.title.includes("{{")
+          ? interpolatePiping(q.title, questions, (id) => {
+              const raw = answers[id];
+              if (raw === undefined) return undefined;
+              try {
+                return JSON.parse(raw);
+              } catch {
+                return raw;
+              }
+            })
+          : q.title;
+        return (
+          <SurveyQuestionCard
+            key={q.id}
+            question={pipedTitle !== q.title ? { ...q, title: pipedTitle } : q}
+            number={visibleQuestions.findIndex((question) => question.id === q.id) + 1}
+            value={answers[q.id] || ""}
+            options={optionsByQuestion.get(q.id) ?? q.options}
+            onChange={(value) => handleAnswerChange(q.id, value)}
+            onCheckboxChange={(optionValue, checked) =>
+              handleCheckboxChange(q.id, optionValue, checked)
+            }
+            onMatrixChange={(rowValue, columnIndex, checked) =>
+              handleMatrixChange(q.id, rowValue, columnIndex, checked)
+            }
+          />
+        );
+      })}
 
       {/* Cloudflare Turnstile: guests only, and only for surveys that accept
           them. Signed-in scholars never see it. */}

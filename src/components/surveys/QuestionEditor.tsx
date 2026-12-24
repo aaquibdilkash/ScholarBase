@@ -29,13 +29,18 @@ export const QUESTION_TYPES = [
   { value: "DROPDOWN", label: "Dropdown" },
   { value: "RATING", label: "Rating (1-5)" },
   { value: "LINEAR_SCALE", label: "Linear Scale" },
+  { value: "SLIDER", label: "Slider (0-100 VAS)" },
+  { value: "NUMBER", label: "Number" },
+  { value: "RANKING", label: "Ranking (Order)" },
+  { value: "CONSTANT_SUM", label: "Constant Sum (100 pts)" },
   { value: "DATE", label: "Date" },
   { value: "LIKERT_SCALE", label: "Likert Scale" },
   { value: "MATRIX_LIKERT", label: "Matrix / Grid (Likert)" },
+  { value: "INFO_BLOCK", label: "Info / Vignette Stimulus" },
 ];
 
 const CHOICE_TYPES = ["MULTIPLE_CHOICE", "CHECKBOXES", "DROPDOWN"];
-const SHUFFLEABLE_TYPES = [...CHOICE_TYPES, "LIKERT_SCALE"];
+const SHUFFLEABLE_TYPES = [...CHOICE_TYPES, "LIKERT_SCALE", "RANKING"];
 
 export const LIKERT_OPTIONS: Record<number, string[]> = {
   3: ["Disagree", "Neutral", "Agree"],
@@ -104,7 +109,7 @@ export function QuestionEditor({
   onMoveToSection: (blockId: string | null) => void;
   onDragHandlePointerDown: (event: React.PointerEvent<HTMLElement>) => void;
 }) {
-  const needsOptions = [...CHOICE_TYPES, "MATRIX_LIKERT"].includes(
+  const needsOptions = [...CHOICE_TYPES, "MATRIX_LIKERT", "RANKING", "CONSTANT_SUM"].includes(
     question.type,
   );
   const isLikert = question.type === "LIKERT_SCALE";
@@ -112,8 +117,12 @@ export function QuestionEditor({
   const isMatrix = question.type === "MATRIX_LIKERT";
   const supportsShuffle = SHUFFLEABLE_TYPES.includes(question.type);
   const laterQuestions = allQuestions.filter((q) => q.order > question.order);
-  const canHaveSkipLogic =
-    CHOICE_TYPES.includes(question.type) && laterQuestions.length > 0;
+  const canHaveSkipLogic = CHOICE_TYPES.includes(question.type);
+  const canAddOther =
+    (question.type === "MULTIPLE_CHOICE" || question.type === "CHECKBOXES") &&
+    !question.options.some((o) => o.label.toLowerCase().startsWith("other"));
+  const canBeAttentionCheck =
+    CHOICE_TYPES.includes(question.type) || question.type === "LIKERT_SCALE";
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [linearScaleError, setLinearScaleError] = useState("");
@@ -507,8 +516,14 @@ export function QuestionEditor({
          {needsOptions && (
            <div>
              <label className="mb-2 block text-sm font-semibold text-slate-700 inline-flex items-center gap-1.5">
-               Options
-               <InfoTooltip message={SURVEY_QUESTION_OPTION_TIP} />
+               {isMatrix ? "Rows" : "Options"}
+               <InfoTooltip
+                 message={
+                   isMatrix
+                     ? "Add each statement or item that appears as a row in the grid."
+                     : SURVEY_QUESTION_OPTION_TIP
+                 }
+               />
              </label>
             <div className="space-y-2">
               {question.options.map((opt, optIndex) => (
@@ -519,7 +534,7 @@ export function QuestionEditor({
                     value={opt.label}
                     onChange={(e) => updateOption(optIndex, e.target.value)}
                     className="min-w-0 flex-1 rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    placeholder={`Option ${optIndex + 1}`}
+                    placeholder={isMatrix ? `Row ${optIndex + 1}` : `Option ${optIndex + 1}`}
                     required
                     maxLength={MAX_SURVEY_QUESTION_OPTION}
                   />
@@ -537,13 +552,36 @@ export function QuestionEditor({
                 </div>
               ))}
             </div>
-            <button
-              type="button"
-              onClick={addOption}
-              className="mt-2 text-sm font-semibold text-blue-600 hover:text-blue-800"
-            >
-              + Add Option
-            </button>
+            <div className="mt-2 flex flex-wrap items-center gap-4">
+              <button
+                type="button"
+                onClick={addOption}
+                className="text-sm font-semibold text-blue-600 hover:text-blue-800"
+              >
+                {isMatrix ? "+ Add Row" : "+ Add Option"}
+              </button>
+              {canAddOther && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    onChange({
+                      ...question,
+                      options: [
+                        ...question.options,
+                        {
+                          value: `other_${generateId()}`,
+                          label: "Other (please specify)",
+                          order: question.options.length,
+                        },
+                      ],
+                    })
+                  }
+                  className="text-sm font-semibold text-slate-600 hover:text-blue-700 dark:text-slate-400 dark:hover:text-blue-300"
+                >
+                  + Add &ldquo;Other (please specify)&rdquo;
+                </button>
+              )}
+            </div>
           </div>
         )}
 
@@ -646,6 +684,56 @@ export function QuestionEditor({
           </label>
         )}
 
+        {canBeAttentionCheck && (
+          <div className="space-y-2 rounded-lg border border-slate-200/80 bg-slate-50/70 p-3 dark:border-slate-700 dark:bg-slate-800/50">
+            <label className="flex min-w-0 cursor-pointer items-center gap-2 leading-5">
+              <input
+                type="checkbox"
+                checked={question.isAttentionCheck === true}
+                onChange={(e) =>
+                  onChange({
+                    ...question,
+                    isAttentionCheck: e.target.checked,
+                    attentionCheckAnswer: e.target.checked
+                      ? question.attentionCheckAnswer ?? question.options[0]?.value ?? null
+                      : null,
+                  })
+                }
+                className="rounded border-slate-300 text-amber-600 focus:ring-amber-500"
+              />
+              <span className="min-w-0 text-sm font-semibold text-slate-700 dark:text-slate-300">
+                Mark as Attention Check
+              </span>
+              <InfoTooltip message="Flags careless responses in Results when the respondent does not select the expected answer." />
+            </label>
+            {question.isAttentionCheck && question.options.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                  Expected answer:
+                </span>
+                <Select
+                  value={question.attentionCheckAnswer ?? ""}
+                  onChange={(e) =>
+                    onChange({
+                      ...question,
+                      attentionCheckAnswer: e.target.value || null,
+                    })
+                  }
+                  containerClassName="min-w-0 w-full sm:max-w-52"
+                  className="sb-select pr-10!"
+                >
+                  <option value="">select answer…</option>
+                  {question.options.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+            )}
+          </div>
+        )}
+
         {canHaveSkipLogic && (
           <div className="border-t border-slate-200 bg-transparent px-0 pb-0 pt-4 dark:border-slate-700 sm:rounded-lg sm:border sm:bg-slate-50 sm:p-3 sm:dark:bg-slate-800">
             <label className="mb-1 block text-sm font-semibold text-slate-700 inline-flex items-center gap-1.5 dark:text-slate-200">
@@ -692,28 +780,45 @@ export function QuestionEditor({
                       </option>
                     ))}
                   </Select>
-                  <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">skip to</span>
                   <Select
-                    value={String(rule.skipToOrder)}
+                    value={rule.action ?? "skip"}
                     onChange={(e) => {
                       const next = [...(question.skipLogic ?? [])];
                       next[ri] = {
                         ...rule,
-                        skipToOrder: parseInt(e.target.value, 10),
+                        action: e.target.value === "disqualify" ? "disqualify" : "skip",
                       };
                       onChange({ ...question, skipLogic: next });
                     }}
-                    containerClassName="min-w-0 w-full sm:max-w-52"
+                    containerClassName="min-w-0 w-full sm:max-w-44"
                     className="sb-select pr-10!"
                   >
-                    <option value="">choose question…</option>
-                    {laterQuestions.map((q) => (
-                      <option key={q.id} value={String(q.order)}>
-                        Q{q.order + 1}: {q.title.slice(0, 40)}
-                        {q.title.length > 40 ? "…" : ""}
-                      </option>
-                    ))}
+                    <option value="skip">skip to</option>
+                    <option value="disqualify">disqualify (end)</option>
                   </Select>
+                  {(rule.action ?? "skip") !== "disqualify" && (
+                    <Select
+                      value={String(rule.skipToOrder)}
+                      onChange={(e) => {
+                        const next = [...(question.skipLogic ?? [])];
+                        next[ri] = {
+                          ...rule,
+                          skipToOrder: parseInt(e.target.value, 10),
+                        };
+                        onChange({ ...question, skipLogic: next });
+                      }}
+                      containerClassName="min-w-0 w-full sm:max-w-52"
+                      className="sb-select pr-10!"
+                    >
+                      <option value="">choose question…</option>
+                      {laterQuestions.map((q) => (
+                        <option key={q.id} value={String(q.order)}>
+                          Q{q.order + 1}: {q.title.slice(0, 40)}
+                          {q.title.length > 40 ? "…" : ""}
+                        </option>
+                      ))}
+                    </Select>
+                  )}
                   <button
                     type="button"
                     onClick={() =>

@@ -7,15 +7,20 @@ import {
   ArrowRight,
   BookOpen,
   CheckCircle2,
+  Copy,
   Edit3,
+  Flag,
   Lightbulb,
   Plus,
+  ShieldCheck,
   XCircle,
 } from "lucide-react";
 import { RichContent } from "@/components/content/RichContent";
 import { MathText } from "@/components/content/MathText";
+import { useToast } from "@/components/ui/Toast";
 import { useUser } from "@/hooks/useUser";
 import { useAuthModal } from "@/components/interactions/AuthModal";
+import type { PeerOptionDistribution } from "@/app/actions/exam-prep";
 import {
   type LocalPracticeStatus,
   practiceStorageKey,
@@ -25,6 +30,8 @@ import {
 import { EXAM_TYPE_LABELS, QUESTION_TYPE_LABELS } from "@/lib/exam-prep/syllabus";
 import { normalizeQuestionOptions } from "@/lib/exam-prep/validation";
 import { withReturnTo } from "@/lib/exam-prep/navigation";
+import { formatPaperSessionLabel } from "@/lib/format";
+import { stripHtmlTags } from "@/lib/html";
 import {
   PracticeStatusBadge,
   PracticeStatusControls,
@@ -55,6 +62,8 @@ interface QuestionPracticeClientProps {
     attemptCount: number;
     correctCount: number;
     totalAnswers?: number;
+    paperId?: string | null;
+    reviewStatus?: string | null;
     subject?: { name: string; slug: string } | null;
     unit?: { unitNumber: number; title: string; slug: string } | null;
     paper?: { title: string; slug: string; year?: number | null; session?: string | null } | null;
@@ -70,14 +79,17 @@ interface QuestionPracticeClientProps {
     answers?: ExamQuestionAnswerItem[];
   };
   returnTo?: string | null;
+  peerDistribution?: PeerOptionDistribution;
 }
 
 export function QuestionPracticeClient({
   question,
   returnTo,
+  peerDistribution,
 }: QuestionPracticeClientProps) {
   const { user } = useUser();
   const { openAuthModal } = useAuthModal();
+  const { toast } = useToast();
 
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [numericAnswer, setNumericAnswer] = useState("");
@@ -101,6 +113,9 @@ export function QuestionPracticeClient({
   const answers = question.answers ?? [];
   const answerCount = Math.max(answers.length, question.totalAnswers ?? 0);
   const isUnanswered = question.answerStatus === "UNANSWERED";
+  const isVerifiedPyq = Boolean(
+    question.paperId || question.paper || question.reviewStatus === "VERIFIED",
+  );
   const isNumeric = question.questionType === "NUMERIC_ENTRY";
   const isMultipleAnswer = question.questionType === "MULTIPLE_ANSWER" || question.answerStatus === "MULTIPLE";
   const multipleAnswerCorrect = isOptionAnswerSetCorrect(selectedIds, question.correctOptionIds, question.acceptedAnswers);
@@ -139,6 +154,36 @@ export function QuestionPracticeClient({
     setAnswerComposerOpen(true);
   };
 
+  const handleCopyAiPrompt = async () => {
+    const stemPlain = stripHtmlTags(question.stem).replace(/\s+/g, " ").trim();
+    const optionLines = options.map(
+      (opt) => `(${opt.label}) ${stripHtmlTags(opt.text ?? "").trim()}`,
+    );
+    const lines = [
+      `Help me understand this ${examLabel} ${question.subject?.name ?? ""} question step-by-step.`,
+      "",
+      `Question: ${stemPlain}`,
+      ...(optionLines.length > 0 ? ["", "Options:", ...optionLines] : []),
+      ...(selectedIds.length > 0 ? ["", `My choice: (${selectedIds.join(", ")})`] : []),
+      ...(question.correctOptionIds.length > 0
+        ? [`Official key: (${question.correctOptionIds.join(", ")})`]
+        : question.correctAnswerText
+          ? [`Official numeric answer: ${question.correctAnswerText}`]
+          : []),
+      ...(question.explanation
+        ? ["", `Reference explanation: ${stripHtmlTags(question.explanation).trim()}`]
+        : []),
+      "",
+      "Explain why the correct answer is right, why each distractor is wrong, and give a quick memory trick.",
+    ];
+    try {
+      await navigator.clipboard.writeText(lines.join("\n"));
+      toast("AI study prompt copied to clipboard.", "success");
+    } catch {
+      toast("Could not access clipboard. Please copy manually.", "error");
+    }
+  };
+
   const examLabel = EXAM_TYPE_LABELS[question.examType] ?? question.examType;
   const currentQuestionUrl = withReturnTo(`/learn/questions/${question.slug}`, returnTo);
 
@@ -148,6 +193,12 @@ export function QuestionPracticeClient({
         <span className="rounded-full bg-slate-900 px-2.5 py-0.5 font-semibold text-white dark:bg-slate-100 dark:text-slate-950">
           {examLabel}
         </span>
+        {isVerifiedPyq ? (
+          <span className="inline-flex items-center gap-1 rounded-full border border-sky-200 bg-sky-50 px-2.5 py-0.5 font-semibold text-sky-800 dark:border-sky-800/60 dark:bg-sky-950/40 dark:text-sky-300">
+            <ShieldCheck className="h-3 w-3" />
+            Verified PYQ
+          </span>
+        ) : null}
         {question.subject ? (
           <Link
             href={withReturnTo(`/learn/subjects/${question.subject.slug}`, returnTo)}
@@ -172,7 +223,7 @@ export function QuestionPracticeClient({
             className="rounded-full border border-slate-200 px-2.5 py-0.5 text-slate-600 hover:underline dark:border-slate-700 dark:text-slate-300"
             prefetch={false}
           >
-            {question.paper.session ?? question.paper.year ?? question.paper.title}
+            {formatPaperSessionLabel(question.paper)}
             {question.questionNumber ? ` · Q${question.questionNumber}` : ""}
           </Link>
         ) : null}
@@ -302,6 +353,31 @@ export function QuestionPracticeClient({
                         className="mt-1 max-h-48 w-auto rounded-lg border border-slate-200 bg-white object-contain dark:border-slate-700"
                       />
                     ) : null}
+                    {!isUnanswered &&
+                    checked &&
+                    peerDistribution &&
+                    peerDistribution.totalResponses > 0 ? (
+                      (() => {
+                        const stat = peerDistribution.byOptionId[opt.id];
+                        const pct = stat?.percent ?? 0;
+                        return (
+                          <div className="mt-2 space-y-1">
+                            <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200/80 dark:bg-slate-700/70">
+                              <div
+                                className={`h-full rounded-full ${
+                                  isCorrect ? "bg-emerald-500" : "bg-slate-500 dark:bg-slate-400"
+                                }`}
+                                style={{ width: `${pct}%` }}
+                              />
+                            </div>
+                            <p className="text-[11px] font-medium text-slate-600 dark:text-slate-300">
+                              {pct}% of scholars chose ({opt.label})
+                              {stat ? ` (${stat.count})` : ""}
+                            </p>
+                          </div>
+                        );
+                      })()
+                    ) : null}
                   </div>
                   {!isUnanswered && checked && isCorrect ? (
                     <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
@@ -381,6 +457,13 @@ export function QuestionPracticeClient({
                 </span>
               ) : null}
             </button>
+            <a
+              href="#question-report-anchor"
+              className="inline-flex items-center gap-1 rounded-xl border border-slate-200 px-3 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+            >
+              <Flag className="h-3.5 w-3.5" />
+              Report Error
+            </a>
           </div>
 
           {!isUnanswered && solveRate !== null ? (
@@ -393,15 +476,25 @@ export function QuestionPracticeClient({
 
       {!isUnanswered && checked ? (
         <section className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-4 dark:border-emerald-800/60 dark:bg-emerald-950/25">
-          <div className="mb-2 flex items-center gap-2 text-sm font-semibold text-emerald-950 dark:text-emerald-200">
-            <Lightbulb className="h-4 w-4 shrink-0" />
-            <span>
-              {question.answerStatus === "DROPPED"
-                ? "Official Final Key: Dropped Question (full marks awarded)"
-                : isNumeric
-                  ? `Official Numeric Answer: ${question.correctAnswerText || "Pending"}`
-                  : `Correct Option: (${question.correctOptionIds.join(", ") || "Pending"})`}
-            </span>
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-sm font-semibold text-emerald-950 dark:text-emerald-200">
+              <Lightbulb className="h-4 w-4 shrink-0" />
+              <span>
+                {question.answerStatus === "DROPPED"
+                  ? "Official Final Key: Dropped Question (full marks awarded)"
+                  : isNumeric
+                    ? `Official Numeric Answer: ${question.correctAnswerText || "Pending"}`
+                    : `Correct Option: (${question.correctOptionIds.join(", ") || "Pending"})`}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={handleCopyAiPrompt}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-white/80 px-2.5 py-1 text-xs font-semibold text-emerald-900 hover:bg-white dark:border-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-200 dark:hover:bg-emerald-900/50"
+            >
+              <Copy className="h-3 w-3" />
+              Copy Prompt for AI
+            </button>
           </div>
           {question.explanation ? (
             <RichContent

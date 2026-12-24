@@ -9,9 +9,37 @@ import {
 import type { Prisma2020Counts } from "@/lib/synth/types";
 import { triggerBlobDownload } from "./clientExports";
 
-function formatReasonLine(reason: string): string {
-  const clean = reason.trim();
-  return clean.length > 34 ? `${clean.slice(0, 32)}…` : clean;
+function wrapReasonText(text: string, maxChars = 36): string[] {
+  const words = text.trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return [""];
+  const lines: string[] = [];
+  let current = "";
+  for (const word of words) {
+    const candidate = current ? `${current} ${word}` : word;
+    if (candidate.length <= maxChars) {
+      current = candidate;
+    } else {
+      if (current) lines.push(current);
+      current = word.length > maxChars ? word.slice(0, maxChars) : word;
+    }
+  }
+  if (current) lines.push(current);
+  return lines;
+}
+
+function layoutReasonItems(
+  reasons: Array<{ reason: string; count: number }>,
+  lineHeight: number,
+  itemGap: number,
+) {
+  let cursor = 0;
+  const laidOut = reasons.map((r) => {
+    const lines = wrapReasonText(`• ${r.reason} (n = ${r.count})`, 38);
+    const startOffset = cursor;
+    cursor += lines.length * lineHeight + itemGap;
+    return { key: r.reason, lines, startOffset };
+  });
+  return { items: laidOut, totalHeight: cursor };
 }
 
 export function PrismaDiagram({
@@ -39,19 +67,21 @@ export function PrismaDiagram({
 
   const topTitleAbstractReasons = summarizeExclusionReasons(
     counts.titleAbstractExclusionReasons,
-    5,
+    6,
   );
   const topFullTextReasons = summarizeExclusionReasons(
     counts.fullTextExclusionReasons,
-    5,
+    6,
   );
 
-  // Dynamically size exclusion boxes so every category sums cleanly to `n`
-  // without overflowing or colliding with downstream boxes.
-  const box4Height = Math.max(76, 62 + topTitleAbstractReasons.length * 16);
+  // Word-wrap exclusion reasons cleanly and dynamically size SVG boxes so
+  // zero words are truncated and every count sums cleanly to `n`.
+  const taLayout = layoutReasonItems(topTitleAbstractReasons, 14, 4);
+  const ftLayout = layoutReasonItems(topFullTextReasons, 15, 4);
+  const box4Height = Math.max(76, 66 + taLayout.totalHeight);
   const row3Y = 138 + Math.max(68, box4Height) + 18;
   const row4Y = row3Y + 58 + 20;
-  const box8Height = Math.max(92, 54 + Math.max(1, topFullTextReasons.length) * 17);
+  const box8Height = Math.max(92, 52 + (topFullTextReasons.length > 0 ? ftLayout.totalHeight : 20));
   const row5Y = row4Y + Math.max(60, box8Height) + 18;
   const totalHeight = row5Y + 84 + 22;
   const screeningBandHeight = row4Y + Math.max(60, box8Height) - 132 + 6;
@@ -226,9 +256,13 @@ export function PrismaDiagram({
           <text x="406" y="186" fontSize="13" fill="#7f1d1d">
             n = {counts.excludedTitleAbstract}
           </text>
-          {topTitleAbstractReasons.map((r, idx) => (
-            <text key={r.reason} x="406" y={204 + idx * 16} fontSize="12" fill="#991b1b">
-              • {formatReasonLine(r.reason)} (n = {r.count})
+          {taLayout.items.map((item) => (
+            <text key={item.key} x="406" y={204 + item.startOffset} fontSize="12" fill="#991b1b">
+              {item.lines.map((line, lineIdx) => (
+                <tspan key={lineIdx} x={lineIdx === 0 ? "406" : "415"} dy={lineIdx === 0 ? 0 : 14}>
+                  {line}
+                </tspan>
+              ))}
             </text>
           ))}
 
@@ -270,14 +304,18 @@ export function PrismaDiagram({
           <text x="406" y={row4Y + 22} fontSize="13" fontWeight="700" fill="#7f1d1d">
             Reports excluded (Full-Text): n = {counts.excludedFullText}
           </text>
-          {topFullTextReasons.length === 0 ? (
+          {ftLayout.items.length === 0 ? (
             <text x="406" y={row4Y + 46} fontSize="13" fill="#991b1b">
               No full-text exclusions recorded
             </text>
           ) : (
-            topFullTextReasons.map((r, idx) => (
-              <text key={r.reason} x="406" y={row4Y + 44 + idx * 17} fontSize="12" fill="#7f1d1d">
-                • {formatReasonLine(r.reason)} (n = {r.count})
+            ftLayout.items.map((item) => (
+              <text key={item.key} x="406" y={row4Y + 44 + item.startOffset} fontSize="12" fill="#7f1d1d">
+                {item.lines.map((line, lineIdx) => (
+                  <tspan key={lineIdx} x={lineIdx === 0 ? "406" : "415"} dy={lineIdx === 0 ? 0 : 15}>
+                    {line}
+                  </tspan>
+                ))}
               </text>
             ))
           )}

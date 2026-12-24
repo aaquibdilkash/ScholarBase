@@ -235,6 +235,206 @@ case "DROPDOWN":
       );
     }
 
+    case "INFO_BLOCK":
+      return null;
+
+    case "NUMBER":
+      return (
+        <div>
+          <input
+            type="number"
+            value={value}
+            min={question.minValue ?? undefined}
+            max={question.maxValue ?? undefined}
+            onChange={(e) => onChange(e.target.value)}
+            className="sb-input w-full sm:max-w-xs"
+            placeholder="Enter a number..."
+            required={question.required}
+          />
+          {(question.minValue !== null && question.minValue !== undefined) ||
+          (question.maxValue !== null && question.maxValue !== undefined) ? (
+            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+              {question.minValue !== null && question.minValue !== undefined
+                ? `Min: ${question.minValue}`
+                : ""}
+              {question.minValue !== null &&
+              question.minValue !== undefined &&
+              question.maxValue !== null &&
+              question.maxValue !== undefined
+                ? " · "
+                : ""}
+              {question.maxValue !== null && question.maxValue !== undefined
+                ? `Max: ${question.maxValue}`
+                : ""}
+            </p>
+          ) : null}
+        </div>
+      );
+
+    case "SLIDER": {
+      const min = question.minValue ?? 0;
+      const max = question.maxValue ?? 100;
+      const numeric = value !== "" ? Number(value) : Math.round((min + max) / 2);
+      return (
+        <div className="space-y-2 py-2">
+          <div className="flex items-center justify-between text-xs font-medium text-slate-500 dark:text-slate-400">
+            <span>{min}</span>
+            <span className="rounded-md bg-blue-50 px-2.5 py-0.5 text-sm font-bold text-blue-700 dark:bg-blue-900/40 dark:text-blue-300">
+              {value === "" ? "Slide to select" : numeric}
+            </span>
+            <span>{max}</span>
+          </div>
+          <input
+            type="range"
+            min={min}
+            max={max}
+            value={Number.isFinite(numeric) ? numeric : min}
+            onChange={(e) => onChange(e.target.value)}
+            className="h-2 w-full cursor-pointer appearance-none rounded-lg bg-slate-200 accent-blue-600 dark:bg-slate-700"
+            required={question.required}
+          />
+        </div>
+      );
+    }
+
+    case "RANKING": {
+      let currentOrder: string[] = [];
+      try {
+        const parsed = value ? JSON.parse(value) : null;
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          currentOrder = parsed.map(String);
+        }
+      } catch {
+        currentOrder = [];
+      }
+      const optionByValue = new Map(orderedOptions.map((o) => [o.value, o]));
+      const fallbackOrder = orderedOptions.map((o) => o.value);
+      const validSaved = currentOrder.filter((v) => optionByValue.has(v));
+      const missing = fallbackOrder.filter((v) => !validSaved.includes(v));
+      const activeOrder = [...validSaved, ...missing];
+
+      const moveItem = (idx: number, delta: number) => {
+        const target = idx + delta;
+        if (target < 0 || target >= activeOrder.length) return;
+        const next = [...activeOrder];
+        [next[idx], next[target]] = [next[target], next[idx]];
+        onChange(JSON.stringify(next));
+      };
+
+      return (
+        <div className="space-y-2">
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            Use the arrows to rank from most preferred (1) to least preferred ({activeOrder.length}).
+          </p>
+          {activeOrder.map((val, idx) => {
+            const opt = optionByValue.get(val);
+            if (!opt) return null;
+            return (
+              <div
+                key={val}
+                className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 dark:border-slate-700 dark:bg-slate-900"
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-blue-100 text-xs font-bold text-blue-700 dark:bg-blue-900/40 dark:text-blue-300">
+                    {idx + 1}
+                  </span>
+                  <span className="wrap-break-word text-sm font-medium text-slate-800 dark:text-slate-200">
+                    {opt.label}
+                  </span>
+                </div>
+                <div className="flex shrink-0 items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => moveItem(idx, -1)}
+                    disabled={idx === 0}
+                    aria-label={`Move ${opt.label} up`}
+                    className="rounded-md border border-slate-200 px-2 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-100 disabled:opacity-40 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+                  >
+                    ↑
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => moveItem(idx, 1)}
+                    disabled={idx === activeOrder.length - 1}
+                    aria-label={`Move ${opt.label} down`}
+                    className="rounded-md border border-slate-200 px-2 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-100 disabled:opacity-40 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+                  >
+                    ↓
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      );
+    }
+
+    case "CONSTANT_SUM": {
+      const targetTotal = question.maxValue ?? 100;
+      let allocations: Record<string, number> = {};
+      if (value) {
+        try {
+          allocations = JSON.parse(value) as Record<string, number>;
+        } catch {
+          allocations = {};
+        }
+      }
+      const total = orderedOptions.reduce(
+        (sum, opt) => sum + (Number.isFinite(Number(allocations[opt.value])) ? Number(allocations[opt.value]) : 0),
+        0,
+      );
+      const remaining = targetTotal - total;
+
+      return (
+        <div className="space-y-2">
+          {orderedOptions.map((opt) => (
+            <div
+              key={opt.id ?? opt.value}
+              className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 px-3 py-2 dark:border-slate-700"
+            >
+              <span className="wrap-break-word text-sm font-medium text-slate-700 dark:text-slate-300">
+                {opt.label}
+              </span>
+              <input
+                type="number"
+                min={0}
+                max={targetTotal}
+                value={allocations[opt.value] ?? ""}
+                onChange={(e) => {
+                  const next = { ...allocations };
+                  const raw = e.target.value;
+                  if (raw === "") {
+                    delete next[opt.value];
+                  } else {
+                    next[opt.value] = Math.max(0, Number(raw));
+                  }
+                  onChange(JSON.stringify(next));
+                }}
+                className="sb-input w-24 text-right"
+                placeholder="0"
+              />
+            </div>
+          ))}
+          <div
+            className={`text-xs font-semibold ${
+              remaining === 0
+                ? "text-emerald-600 dark:text-emerald-400"
+                : remaining < 0
+                  ? "text-red-600 dark:text-red-400"
+                  : "text-amber-600 dark:text-amber-400"
+            }`}
+          >
+            Total: {total} / {targetTotal}{" "}
+            {remaining === 0
+              ? "✓"
+              : remaining > 0
+                ? `(${remaining} remaining)`
+                : `(${Math.abs(remaining)} over limit)`}
+          </div>
+        </div>
+      );
+    }
+
     case "RATING":
       return (
         <div className="flex gap-2">

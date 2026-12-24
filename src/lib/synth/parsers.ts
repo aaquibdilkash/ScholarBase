@@ -320,11 +320,204 @@ export function parseBibliographicCsv(content: string): ParsedBibRecord[] {
   return records;
 }
 
+/**
+ * Parse PubMed MEDLINE (.nbib) tagged exports.
+ */
+export function parsePubMedNbib(content: string): ParsedBibRecord[] {
+  const blocks = content.replace(/\r\n/g, "\n").split(/\n\s*\n+/);
+  const records: ParsedBibRecord[] = [];
+
+  for (const block of blocks) {
+    const lines = block.split("\n");
+    let currentTag = "";
+    const fields: Record<string, string[]> = {};
+    for (const line of lines) {
+      const m = line.match(/^([A-Z]{2,4})\s*-\s?(.*)$/);
+      if (m) {
+        currentTag = m[1];
+        const val = m[2].trim();
+        if (val) (fields[currentTag] ??= []).push(val);
+      } else if (currentTag && /^\s{2,}/.test(line) && fields[currentTag]?.length) {
+        const lastIdx = fields[currentTag].length - 1;
+        fields[currentTag][lastIdx] = `${fields[currentTag][lastIdx]} ${line.trim()}`.trim();
+      }
+    }
+    const title = fields.TI?.[0]?.trim();
+    if (!title) continue;
+    const aidDoi = (fields.LID ?? [])
+      .concat(fields.AID ?? [])
+      .find((v) => /\[doi\]/i.test(v))
+      ?.replace(/\s*\[doi\]\s*/i, "");
+    const rawIssn = fields.IS?.[0]?.split(/[\s(]+/)[0];
+    const pmid = fields.PMID?.[0]?.trim();
+    records.push({
+      title,
+      authors: fields.FAU ?? fields.AU ?? [],
+      publicationYear: parseYear(fields.DP?.[0] ?? fields.DEP?.[0]),
+      abstract: fields.AB?.join(" ") || null,
+      doi: normalizeDoi(aidDoi),
+      journalName: fields.JT?.[0] || fields.TA?.[0] || null,
+      journalIssn: normalizeIssn(rawIssn),
+      landingUrl: aidDoi
+        ? `https://doi.org/${normalizeDoi(aidDoi)}`
+        : pmid
+          ? `https://pubmed.ncbi.nlm.nih.gov/${pmid}/`
+          : null,
+      keywords: fields.OT ?? fields.MH ?? [],
+      sourceFormat: "nbib",
+    });
+  }
+  return records;
+}
+
+/**
+ * Parse Web of Science plain-text (.ciw) exports.
+ */
+export function parseWosCiw(content: string): ParsedBibRecord[] {
+  const blocks = content.replace(/\r\n/g, "\n").split(/^ER\s*$/m);
+  const records: ParsedBibRecord[] = [];
+  for (const block of blocks) {
+    const lines = block.split("\n");
+    let tag = "";
+    const fields: Record<string, string[]> = {};
+    for (const line of lines) {
+      const m = line.match(/^([A-Z0-9]{2})\s+(.*)$/);
+      if (m) {
+        tag = m[1];
+        const val = m[2].trim();
+        if (val) (fields[tag] ??= []).push(val);
+      } else if (tag && /^\s{3,}/.test(line) && fields[tag]?.length) {
+        const idx = fields[tag].length - 1;
+        fields[tag][idx] = `${fields[tag][idx]} ${line.trim()}`.trim();
+      }
+    }
+    const title = fields.TI?.[0]?.trim();
+    if (!title) continue;
+    const doi = normalizeDoi(fields.DI?.[0]);
+    records.push({
+      title,
+      authors: fields.AF ?? fields.AU ?? [],
+      publicationYear: parseYear(fields.PY?.[0] ?? fields.PD?.[0]),
+      abstract: fields.AB?.join(" ") || null,
+      doi,
+      journalName: fields.SO?.[0] || fields.JI?.[0] || null,
+      journalIssn: normalizeIssn(fields.SN?.[0] ?? fields.EI?.[0]),
+      landingUrl: doi ? `https://doi.org/${doi}` : null,
+      keywords: (fields.DE ?? fields.ID ?? [])
+        .flatMap((k) => k.split(";"))
+        .map((s) => s.trim())
+        .filter(Boolean),
+      sourceFormat: "ciw",
+    });
+  }
+  return records;
+}
+
+/**
+ * Parse EndNote tagged (.enw) exports.
+ */
+export function parseEndnoteEnw(content: string): ParsedBibRecord[] {
+  const blocks = content.replace(/\r\n/g, "\n").split(/\n\s*\n+/);
+  const records: ParsedBibRecord[] = [];
+  for (const block of blocks) {
+    const fields: Record<string, string[]> = {};
+    for (const line of block.split("\n")) {
+      const m = line.match(/^%([A-Za-z0-9])\s+(.*)$/);
+      if (m) (fields[m[1]] ??= []).push(m[2].trim());
+    }
+    const title = fields.T?.[0]?.trim();
+    if (!title) continue;
+    const doi = normalizeDoi(fields.R?.[0]);
+    records.push({
+      title,
+      authors: fields.A ?? [],
+      publicationYear: parseYear(fields.D?.[0]),
+      abstract: fields.X?.join(" ") || null,
+      doi,
+      journalName: fields.J?.[0] || fields.B?.[0] || null,
+      journalIssn: normalizeIssn(fields["@"]?.[0]),
+      landingUrl: fields.U?.[0] && /^https?:\/\//i.test(fields.U[0]) ? fields.U[0] : doi ? `https://doi.org/${doi}` : null,
+      keywords: (fields.K ?? []).flatMap((k) => k.split(/[;,]/)).map((s) => s.trim()).filter(Boolean),
+      sourceFormat: "enw",
+    });
+  }
+  return records;
+}
+
+/**
+ * Parse EndNote XML (.xml) record exports without an external XML parser dependency.
+ */
+export function parseEndnoteXml(content: string): ParsedBibRecord[] {
+  const decode = (s: string) =>
+    s
+      .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
+      .replace(/<[^>]+>/g, " ")
+      .replace(/&amp;/g, "&")
+      .replace(/&lt;/g, "<")
+      .replace(/&gt;/g, ">")
+      .replace(/&quot;/g, '"')
+      .replace(/&#39;/g, "'")
+      .replace(/\s+/g, " ")
+      .trim();
+
+  const records: ParsedBibRecord[] = [];
+  const recMatches = content.matchAll(/<record\b[^>]*>([\s\S]*?)<\/record>/gi);
+  for (const match of recMatches) {
+    const body = match[1];
+    const titleMatch = body.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i);
+    const title = titleMatch ? decode(titleMatch[1]) : "";
+    if (!title) continue;
+
+    const authors = Array.from(body.matchAll(/<author\b[^>]*>([\s\S]*?)<\/author>/gi))
+      .map((m) => decode(m[1]))
+      .filter(Boolean);
+    const yearMatch = body.match(/<year\b[^>]*>([\s\S]*?)<\/year>/i);
+    const absMatch = body.match(/<abstract\b[^>]*>([\s\S]*?)<\/abstract>/i);
+    const doiMatch = body.match(/<electronic-resource-num\b[^>]*>([\s\S]*?)<\/electronic-resource-num>/i);
+    const journalMatch = body.match(/<full-title\b[^>]*>([\s\S]*?)<\/full-title>/i)
+      ?? body.match(/<secondary-title\b[^>]*>([\s\S]*?)<\/secondary-title>/i);
+    const issnMatch = body.match(/<isbn\b[^>]*>([\s\S]*?)<\/isbn>/i);
+    const urlMatch = body.match(/<url\b[^>]*>([\s\S]*?)<\/url>/i);
+    const keywords = Array.from(body.matchAll(/<keyword\b[^>]*>([\s\S]*?)<\/keyword>/gi))
+      .map((m) => decode(m[1]))
+      .filter(Boolean);
+
+    const doi = doiMatch ? normalizeDoi(decode(doiMatch[1])) : null;
+    const rawUrl = urlMatch ? decode(urlMatch[1]) : "";
+    records.push({
+      title,
+      authors,
+      publicationYear: yearMatch ? parseYear(decode(yearMatch[1])) : null,
+      abstract: absMatch ? decode(absMatch[1]) || null : null,
+      doi,
+      journalName: journalMatch ? decode(journalMatch[1]) || null : null,
+      journalIssn: issnMatch ? normalizeIssn(decode(issnMatch[1]).split(/[;,\s]+/)[0]) : null,
+      landingUrl: rawUrl && /^https?:\/\//i.test(rawUrl) ? rawUrl : doi ? `https://doi.org/${doi}` : null,
+      keywords,
+      sourceFormat: "xml",
+    });
+  }
+  return records;
+}
+
 export function parseBibliographicFile(
   filename: string,
   content: string,
 ): ParsedBibRecord[] {
   const ext = filename.split(".").pop()?.toLowerCase();
+  if (ext === "nbib" || /^PMID-\s*\d+/m.test(content)) {
+    return parsePubMedNbib(content);
+  }
+  if (ext === "ciw" || /^FN\s+Clarivate|^PT\s+[JCB]/m.test(content)) {
+    return parseWosCiw(content);
+  }
+  if (ext === "enw" || /^%0\s+/m.test(content)) {
+    return parseEndnoteEnw(content);
+  }
+  if (ext === "xml" || /<records\b|<record\b/i.test(content)) {
+    const xml = parseEndnoteXml(content);
+    if (xml.length > 0) return xml;
+  }
   if (ext === "ris" || /^TY\s{1,2}-/m.test(content)) {
     return parseRis(content);
   }
@@ -339,7 +532,93 @@ export function parseBibliographicFile(
   if (ris.length > 0) return ris;
   const bib = parseBibtex(content);
   if (bib.length > 0) return bib;
+  const nbib = parsePubMedNbib(content);
+  if (nbib.length > 0) return nbib;
   return parseBibliographicCsv(content);
+}
+
+export interface FuzzyDuplicatePair {
+  aId: string;
+  bId: string;
+  aTitle: string;
+  bTitle: string;
+  aYear: number | null;
+  bYear: number | null;
+  similarity: number;
+  reason: "DOI" | "TITLE";
+}
+
+function tokenJaccardSimilarity(a: string, b: string): number {
+  const tokensA = new Set(a.split(" ").filter((t) => t.length > 1));
+  const tokensB = new Set(b.split(" ").filter((t) => t.length > 1));
+  if (tokensA.size === 0 || tokensB.size === 0) return 0;
+  let intersect = 0;
+  for (const tok of tokensA) {
+    if (tokensB.has(tok)) intersect++;
+  }
+  return intersect / (tokensA.size + tokensB.size - intersect);
+}
+
+/**
+ * Rayyan-style fuzzy duplicate finder for preprints vs published versions and
+ * minor title/punctuation differences (O(n²) guarded to bounded batches).
+ */
+export function findFuzzyDuplicates(
+  items: Array<{ id: string; title: string; doi?: string | null; publicationYear?: number | null }>,
+  threshold = 0.82,
+): FuzzyDuplicatePair[] {
+  const bounded = items.slice(0, 400);
+  const prepped = bounded.map((item) => ({
+    ...item,
+    normDoi: normalizeDoi(item.doi),
+    normTitle: normalizeTitleKey(item.title),
+  }));
+  const pairs: FuzzyDuplicatePair[] = [];
+
+  for (let i = 0; i < prepped.length; i++) {
+    for (let j = i + 1; j < prepped.length; j++) {
+      const a = prepped[i];
+      const b = prepped[j];
+      if (a.normDoi && b.normDoi && a.normDoi === b.normDoi) {
+        pairs.push({
+          aId: a.id,
+          bId: b.id,
+          aTitle: a.title,
+          bTitle: b.title,
+          aYear: a.publicationYear ?? null,
+          bYear: b.publicationYear ?? null,
+          similarity: 1,
+          reason: "DOI",
+        });
+        continue;
+      }
+      if (!a.normTitle || !b.normTitle) continue;
+      if (
+        a.publicationYear &&
+        b.publicationYear &&
+        Math.abs(a.publicationYear - b.publicationYear) > 1
+      ) {
+        continue;
+      }
+      const sim =
+        a.normTitle === b.normTitle
+          ? 1
+          : tokenJaccardSimilarity(a.normTitle, b.normTitle);
+      if (sim >= threshold) {
+        pairs.push({
+          aId: a.id,
+          bId: b.id,
+          aTitle: a.title,
+          bTitle: b.title,
+          aYear: a.publicationYear ?? null,
+          bYear: b.publicationYear ?? null,
+          similarity: Number(sim.toFixed(2)),
+          reason: "TITLE",
+        });
+      }
+    }
+  }
+  return pairs.toSorted((x, y) => y.similarity - x.similarity);
 }
 
 /**

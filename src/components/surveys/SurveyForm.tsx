@@ -11,6 +11,7 @@ import { useFormDraft } from "@/hooks/useFormDraft";
 import { QuestionEditor, generateId } from "./QuestionEditor";
 import { SurveyPreview } from "./SurveyPreview";
 import { DEMOGRAPHIC_BLOCKS } from "@/lib/surveys/demographics";
+import { VALIDATED_SCALES, instantiateScalePreset } from "@/lib/surveys/scales";
 import {
   getQuestionPosition,
   moveQuestion as moveQuestionInStructure,
@@ -23,7 +24,6 @@ import { useQuestionDrag } from "./useQuestionDrag";
 import { Editor } from "@/components/ui/Editor";
 import { useQueryClient } from "@tanstack/react-query";
 import { upsertToList } from "@/utils/cacheMutation";
-import { CautionNote } from "@/components/ui/CautionNote";
 import { FormCancelButton } from "@/components/ui/FormCancelButton";
 import type { Question, QuestionOption, BlockInput, SurveyMatrixMode } from "@/types/survey";
 import type { SurveyWithAuthor } from "@/types/cards";
@@ -61,6 +61,16 @@ export type SurveyFormValues = {
   consentRequired?: boolean;
   consentText?: string | null;
   loginRequired?: boolean;
+  visibility?: "PUBLIC" | "UNLISTED";
+  accessCode?: string | null;
+  closesAt?: string | null;
+  responseQuota?: number | null;
+  irbProtocolId?: string | null;
+  institutionName?: string | null;
+  completionCode?: string | null;
+  completionRedirectUrl?: string | null;
+  screenOutRedirectUrl?: string | null;
+  timestampPrivacy?: "EXACT" | "DAY" | "NONE";
   blocks?: BlockInput[];
   questions: Question[];
 };
@@ -103,6 +113,7 @@ export default function SurveyForm({
       title: b.title,
       order: b.order ?? i,
       randomizeOrder: b.randomizeOrder === true,
+      randomizerGroup: b.randomizerGroup ?? "",
     }),
   );
 
@@ -114,11 +125,21 @@ export default function SurveyForm({
       initialData?.loginRequired === false &&
       initialData.privacy === "NON_ANONYMOUS"
         ? "HYBRID"
-        : initialData?.privacy || "NON_ANONYMOUS",
+        : initialData?.privacy || "ANONYMOUS",
     shareData: initialData?.shareData || false,
     consentRequired: initialData?.consentRequired || false,
     consentText: initialData?.consentText || "",
-    loginRequired: initialData?.loginRequired !== false,
+    loginRequired: mode === "edit" ? initialData?.loginRequired !== false : Boolean(initialData?.loginRequired),
+    visibility: initialData?.visibility || "PUBLIC",
+    accessCode: initialData?.accessCode || "",
+    closesAt: initialData?.closesAt || "",
+    responseQuota: initialData?.responseQuota ? String(initialData.responseQuota) : "",
+    irbProtocolId: initialData?.irbProtocolId || "",
+    institutionName: initialData?.institutionName || "",
+    completionCode: initialData?.completionCode || "",
+    completionRedirectUrl: initialData?.completionRedirectUrl || "",
+    screenOutRedirectUrl: initialData?.screenOutRedirectUrl || "",
+    timestampPrivacy: initialData?.timestampPrivacy || "EXACT",
     blocks: initialBlocks,
     questions: initialQuestions,
   });
@@ -145,13 +166,43 @@ export default function SurveyForm({
     },
   });
 
-  const { title, description, privacy, shareData, consentRequired, consentText, loginRequired, blocks, questions } = draft;
+  const {
+    title,
+    description,
+    privacy,
+    shareData,
+    consentRequired,
+    consentText,
+    loginRequired,
+    visibility,
+    accessCode,
+    closesAt,
+    responseQuota,
+    irbProtocolId,
+    institutionName,
+    completionCode,
+    completionRedirectUrl,
+    screenOutRedirectUrl,
+    timestampPrivacy,
+    blocks,
+    questions,
+  } = draft;
   const generalQuestions = questions.filter((q) => (q.blockId ?? null) === null);
 
   const [activeTab, setActiveTab] = useState<"build" | "preview">("build");
   const [collapsedSections, setCollapsedSections] = useState<Set<string>>(new Set());
   const [movedQuestionId, setMovedQuestionId] = useState<string | null>(null);
   const [selectedDemographic, setSelectedDemographic] = useState<string>("");
+  const [selectedScale, setSelectedScale] = useState<string>("");
+  const [showResearchSettings, setShowResearchSettings] = useState(
+    Boolean(
+      initialData?.visibility === "UNLISTED" ||
+        initialData?.accessCode ||
+        initialData?.irbProtocolId ||
+        initialData?.completionCode ||
+        initialData?.completionRedirectUrl,
+    ),
+  );
   const [demographicTargetBlock, setDemographicTargetBlock] =
     useState<string>("");
   const [showBlockDeleteModal, setShowBlockDeleteModal] = useState<{
@@ -381,6 +432,16 @@ export default function SurveyForm({
     formData.set("consentRequired", String(consentRequired === true));
     formData.set("consentText", consentText ?? "");
     formData.set("loginRequired", String(loginRequired !== false));
+    formData.set("visibility", visibility || "PUBLIC");
+    formData.set("accessCode", accessCode ?? "");
+    formData.set("closesAt", closesAt ?? "");
+    formData.set("responseQuota", responseQuota ?? "");
+    formData.set("irbProtocolId", irbProtocolId ?? "");
+    formData.set("institutionName", institutionName ?? "");
+    formData.set("completionCode", completionCode ?? "");
+    formData.set("completionRedirectUrl", completionRedirectUrl ?? "");
+    formData.set("screenOutRedirectUrl", screenOutRedirectUrl ?? "");
+    formData.set("timestampPrivacy", timestampPrivacy || "EXACT");
     formData.set("blocks", JSON.stringify(blocks));
     formData.set("questions", JSON.stringify(questions));
 
@@ -574,7 +635,7 @@ export default function SurveyForm({
           onSubmit={handleFormSubmit}
           className="sb-surface-strong flex flex-col gap-6 p-4 sm:p-6 md:p-10"
         >
-      <CautionNote />
+      {/* Header removed duplicate-post community warning for formal IRB instruments */}
       {/* Survey Details Section */}
       <div className="space-y-5">
         <h2 className="text-lg font-semibold text-slate-900">Survey Details</h2>
@@ -686,6 +747,11 @@ export default function SurveyForm({
                   ? "Only signed-in scholars can respond. Each scholar submits once and can edit that response until the survey closes."
                   : "Anyone with the link can respond without signing in. Guest responses are always anonymous, can be submitted more than once, and cannot be edited or withdrawn later. Signed-in scholars still submit once and can edit."}
               </p>
+              {loginRequired !== false && privacy === "ANONYMOUS" && (
+                <p className="mt-1.5 text-xs font-medium text-blue-700 dark:text-blue-300">
+                  Note: ScholarBase checks the signed-in account solely to prevent duplicate entries; exported CSV/XLSX files and author results always strip respondent identity.
+                </p>
+              )}
             </div>
           </label>
         </div>
@@ -708,10 +774,163 @@ export default function SurveyForm({
               <InfoTooltip message={SURVEY_SHARE_DATA_TIP} />
             </label>
             <p className="mt-0.5 text-xs text-slate-500">
-              Allow other researchers to view aggregated response data on the
-              results page.
+              When enabled, anonymized aggregated results are viewable on the results page.
             </p>
           </div>
+        </div>
+
+        {/* Collapsible Research, Ethics & Distribution Settings */}
+        <div className="rounded-xl border border-slate-200 bg-slate-50/70 dark:border-slate-700 dark:bg-slate-800/40">
+          <button
+            type="button"
+            onClick={() => setShowResearchSettings((v) => !v)}
+            className="flex w-full items-center justify-between px-4 py-3 text-left text-sm font-semibold text-slate-800 dark:text-slate-200"
+          >
+            <span>Research, Ethics &amp; Distribution Settings (Optional)</span>
+            <ChevronDown
+              className={`h-4 w-4 text-slate-500 transition-transform ${
+                showResearchSettings ? "rotate-180" : ""
+              }`}
+            />
+          </button>
+          {showResearchSettings && (
+            <div className="grid grid-cols-1 gap-4 border-t border-slate-200 p-4 sm:grid-cols-2 dark:border-slate-700">
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  Visibility
+                </label>
+                <Select
+                  value={visibility || "PUBLIC"}
+                  onChange={(e) =>
+                    updateDraft("visibility", e.target.value as "PUBLIC" | "UNLISTED")
+                  }
+                  className="sb-select h-10 min-h-10 text-sm pr-10!"
+                >
+                  <option value="PUBLIC">Public (listed on /surveys feed)</option>
+                  <option value="UNLISTED">Unlisted (link-only, ideal for pilots/IRB)</option>
+                </Select>
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  Export Timestamp Privacy
+                </label>
+                <Select
+                  value={timestampPrivacy || "EXACT"}
+                  onChange={(e) =>
+                    updateDraft(
+                      "timestampPrivacy",
+                      e.target.value as "EXACT" | "DAY" | "NONE",
+                    )
+                  }
+                  className="sb-select h-10 min-h-10 text-sm pr-10!"
+                >
+                  <option value="EXACT">Exact ISO timestamp</option>
+                  <option value="DAY">Date only (YYYY-MM-DD)</option>
+                  <option value="NONE">Strip timestamps (strict anonymity)</option>
+                </Select>
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  Institution / Lab Name
+                </label>
+                <input
+                  type="text"
+                  value={institutionName ?? ""}
+                  onChange={(e) => updateDraft("institutionName", e.target.value)}
+                  maxLength={160}
+                  placeholder="e.g. Department of Psychology, Oxford"
+                  className="sb-input w-full text-sm"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  IRB / Ethics Approval ID
+                </label>
+                <input
+                  type="text"
+                  value={irbProtocolId ?? ""}
+                  onChange={(e) => updateDraft("irbProtocolId", e.target.value)}
+                  maxLength={128}
+                  placeholder="e.g. IRB-2026-0412"
+                  className="sb-input w-full text-sm"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  Access Code (Optional gate)
+                </label>
+                <input
+                  type="text"
+                  value={accessCode ?? ""}
+                  onChange={(e) => updateDraft("accessCode", e.target.value)}
+                  maxLength={64}
+                  placeholder="Leave blank for open access"
+                  className="sb-input w-full text-sm"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  Response Quota Cap
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  value={responseQuota ?? ""}
+                  onChange={(e) => updateDraft("responseQuota", e.target.value)}
+                  placeholder="e.g. 300 (blank = unlimited)"
+                  className="sb-input w-full text-sm"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  Scheduled Close Date
+                </label>
+                <input
+                  type="datetime-local"
+                  value={closesAt ? String(closesAt).slice(0, 16) : ""}
+                  onChange={(e) => updateDraft("closesAt", e.target.value)}
+                  className="sb-input w-full text-sm"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  Completion Code (Prolific / MTurk / SONA)
+                </label>
+                <input
+                  type="text"
+                  value={completionCode ?? ""}
+                  onChange={(e) => updateDraft("completionCode", e.target.value)}
+                  maxLength={64}
+                  placeholder="e.g. C1ABC2DE"
+                  className="sb-input w-full text-sm"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  Completion Redirect URL
+                </label>
+                <input
+                  type="url"
+                  value={completionRedirectUrl ?? ""}
+                  onChange={(e) => updateDraft("completionRedirectUrl", e.target.value)}
+                  placeholder="https://app.prolific.com/submissions/complete?cc=..."
+                  className="sb-input w-full text-sm"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  Screen-Out Redirect URL (Disqualified)
+                </label>
+                <input
+                  type="url"
+                  value={screenOutRedirectUrl ?? ""}
+                  onChange={(e) => updateDraft("screenOutRedirectUrl", e.target.value)}
+                  placeholder="https://..."
+                  className="sb-input w-full text-sm"
+                />
+              </div>
+            </div>
+          )}
         </div>
 
         {/* IRB Consent Gate */}
@@ -809,6 +1028,20 @@ export default function SurveyForm({
                     />
                     Randomize order
                     </label>
+                    <input
+                      type="text"
+                      value={block.randomizerGroup ?? ""}
+                      onChange={(e) =>
+                        updateBlock(i, {
+                          ...block,
+                          randomizerGroup: e.target.value,
+                        })
+                      }
+                      placeholder="A/B group (optional)"
+                      maxLength={64}
+                      title="Blocks sharing the same A/B group key are randomized so each respondent sees only 1."
+                      className="w-36 rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs dark:border-slate-600 dark:bg-slate-700 dark:text-slate-100"
+                    />
                     <div className="ml-auto flex items-center gap-3">
                   <button
                     type="button"
@@ -901,6 +1134,57 @@ export default function SurveyForm({
               className="sb-button-accent w-full text-sm disabled:cursor-not-allowed disabled:opacity-40 sm:w-auto"
             >
               Insert
+            </button>
+          </div>
+          <div className="flex flex-col items-stretch gap-2 sm:flex-row sm:items-center">
+            <Select
+              value={selectedScale}
+              onChange={(e) => setSelectedScale(e.target.value)}
+              containerClassName="min-w-0 w-full sm:min-w-[22rem] sm:flex-1"
+              className="sb-select h-10 min-h-10 text-sm pr-10!"
+              aria-label="Import a validated academic scale"
+            >
+              <option value="">+ Import Validated Scale Library…</option>
+              {VALIDATED_SCALES.map((scale) => (
+                <option key={scale.id} value={scale.id}>
+                  {scale.name} — {scale.citation}
+                </option>
+              ))}
+            </Select>
+            <button
+              type="button"
+              onClick={() => {
+                const preset = VALIDATED_SCALES.find((s) => s.id === selectedScale);
+                if (!preset) return;
+                const newBlockId = `${NEW_QUESTION_ID_PREFIX}${generateId()}`;
+                const nextBlocks = [
+                  ...blocks,
+                  {
+                    id: newBlockId,
+                    title: preset.blockTitle,
+                    order: blocks.length,
+                    randomizeOrder: false,
+                  },
+                ];
+                const newQs = instantiateScalePreset(
+                  preset,
+                  newBlockId,
+                  questions.length,
+                  () => `${NEW_QUESTION_ID_PREFIX}${generateId()}`,
+                );
+                const normalized = normalizeSurveyStructure(
+                  [...questions, ...newQs],
+                  nextBlocks,
+                );
+                updateDraft("blocks", normalized.blocks);
+                updateDraft("questions", normalized.questions);
+                setSelectedScale("");
+                toast(`Added ${preset.shortName} (${preset.citation})!`);
+              }}
+              disabled={!selectedScale}
+              className="sb-button-accent w-full text-sm disabled:cursor-not-allowed disabled:opacity-40 sm:w-auto"
+            >
+              Import Scale
             </button>
           </div>
           {/* Questions, grouped into visible sections so boundaries are

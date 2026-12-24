@@ -44,7 +44,11 @@ export function SurveyPager({
         type="button"
         onClick={onBack}
         disabled={backDisabled}
-        className="sb-button-soft order-2 inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap px-3 py-2 text-xs sm:order-none sm:gap-2 sm:px-5 sm:py-3 sm:text-sm"
+        className={`sb-button-soft order-2 inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap px-3 py-2 text-xs sm:order-none sm:gap-2 sm:px-5 sm:py-3 sm:text-sm${
+          backDisabled ? " invisible pointer-events-none" : ""
+        }`}
+        aria-hidden={backDisabled || undefined}
+        tabIndex={backDisabled ? -1 : undefined}
       >
         <ChevronLeft className="h-4 w-4" />
         Back

@@ -98,6 +98,7 @@ vi.mock("@/lib/notifications", () => ({
 }));
 vi.mock("next/cache", () => ({
   revalidateTag: vi.fn(),
+  unstable_cache: <T extends (...args: never[]) => unknown>(fn: T) => fn,
 }));
 vi.mock("@/lib/content-images", () => ({
   promoteContentImages: vi.fn(

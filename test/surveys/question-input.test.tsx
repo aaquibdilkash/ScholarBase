@@ -59,9 +59,14 @@ type QuestionType =
   | "DROPDOWN"
   | "RATING"
   | "LINEAR_SCALE"
+  | "SLIDER"
+  | "NUMBER"
+  | "RANKING"
+  | "CONSTANT_SUM"
   | "LIKERT_SCALE"
   | "DATE"
-  | "MATRIX_LIKERT";
+  | "MATRIX_LIKERT"
+  | "INFO_BLOCK";
 
 /** Every type the product ships. */
 const ALL_TYPES: QuestionType[] = [
@@ -72,9 +77,14 @@ const ALL_TYPES: QuestionType[] = [
   "DROPDOWN",
   "RATING",
   "LINEAR_SCALE",
+  "SLIDER",
+  "NUMBER",
+  "RANKING",
+  "CONSTANT_SUM",
   "LIKERT_SCALE",
   "DATE",
   "MATRIX_LIKERT",
+  "INFO_BLOCK",
 ];
 
 /**
@@ -91,6 +101,9 @@ const NO_REQUIRED_ATTRIBUTE: QuestionType[] = [
   "LINEAR_SCALE",
   "MATRIX_LIKERT",
   "CHECKBOXES",
+  "RANKING",
+  "CONSTANT_SUM",
+  "INFO_BLOCK",
 ];
 
 function questionFor(type: QuestionType, required: boolean) {
@@ -203,6 +216,10 @@ describe("SurveyQuestionInput — every question type", () => {
       // Guards against a new type shipping without a test here.
       for (const type of ALL_TYPES) {
         const dom = draw(type);
+        if (type === "INFO_BLOCK") {
+          expect(dom.querySelector("input, select, textarea, button")).toBeNull();
+          continue;
+        }
         expect(
           dom.querySelector("input, select, textarea, button"),
           `type: ${type}`,

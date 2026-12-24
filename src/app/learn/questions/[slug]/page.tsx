@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import {
   deleteExamQuestion,
   getExamQuestionBySlugOrId,
+  getPeerOptionDistribution,
 } from "@/app/actions/exam-prep";
 import { buildMetadata, buildNoindexMetadata } from "@/lib/seo";
 import { SEO_PAGES } from "@/constants/seo";
@@ -114,7 +115,10 @@ export default async function ExamQuestionDetailPage({
   const isOwner = Boolean(user && user.id === question.author?.id);
   // Only pay for the admin lookup when the viewer is not the author.
   const isAdmin = user && !isOwner ? await isUserAdmin(user.id) : false;
-  const relatedQuestions = await getRelatedExamQuestions(question);
+  const [relatedQuestions, peerDistribution] = await Promise.all([
+    getRelatedExamQuestions(question),
+    getPeerOptionDistribution(question.id),
+  ]);
   const answerList = question.answers ?? [];
   const topCommunityAnswer = answerList[0];
   const answerSummary =
@@ -243,15 +247,17 @@ export default async function ExamQuestionDetailPage({
       footerCommentsHref={`/learn/questions/${question.slug}#comments`}
       footerCommentsCount={question.totalComments}
       footerReportMenu={
-        <ReportMenu
-          entityId={question.id}
-          entityType="POST"
-          module="EXAM_QUESTION"
-          ownerId={question.author?.id ?? null}
-          currentUserId={user?.id ?? null}
-          isFrozen={question.isFrozen}
-          hasActiveAppeal={question.hasActiveAppeal}
-        />
+        <div id="question-report-anchor">
+          <ReportMenu
+            entityId={question.id}
+            entityType="POST"
+            module="EXAM_QUESTION"
+            ownerId={question.author?.id ?? null}
+            currentUserId={user?.id ?? null}
+            isFrozen={question.isFrozen}
+            hasActiveAppeal={question.hasActiveAppeal}
+          />
+        </div>
       }
       discussion={
         <CommentSection
@@ -272,7 +278,11 @@ export default async function ExamQuestionDetailPage({
         />
       }
     >
-      <QuestionPracticeClient question={question} returnTo={returnTo} />
+      <QuestionPracticeClient
+        question={question}
+        returnTo={returnTo}
+        peerDistribution={peerDistribution}
+      />
     </DetailPageCardShell>
   );
 }

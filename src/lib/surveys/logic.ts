@@ -19,7 +19,13 @@ export function parseSkipLogic(raw: unknown): SkipRule[] {
       typeof (item as SkipRule).value === "string" &&
       Number.isInteger((item as SkipRule).skipToOrder)
     ) {
-      rules.push(item as SkipRule);
+      const candidate = item as SkipRule;
+      rules.push({
+        operator: candidate.operator,
+        value: candidate.value,
+        skipToOrder: candidate.skipToOrder,
+        ...(candidate.action === "disqualify" ? { action: "disqualify" as const } : {}),
+      });
     }
   }
   return rules;
@@ -71,6 +77,7 @@ export function computeSkippedQuestionIds(
   const skipped = new Set<string>();
   for (const question of questions) {
     for (const rule of parseSkipLogic(question.skipLogic)) {
+      if (rule.action === "disqualify") continue;
       if (ruleMatches(rule, getAnswerValue(question.id))) {
         for (const other of questions) {
           if (
@@ -84,6 +91,120 @@ export function computeSkippedQuestionIds(
     }
   }
   return skipped;
+}
+
+/**
+ * Check whether any question's `action: "disqualify"` rule matches the current
+ * answers. Returns the triggering question id when screened out.
+ */
+export function evaluateScreenOut(
+  questions: Array<{ id: string; order: number; skipLogic?: unknown }>,
+  getAnswerValue: (questionId: string) => unknown,
+): { screenedOut: boolean; reasonQuestionId?: string } {
+  for (const question of questions.toSorted((a, b) => a.order - b.order)) {
+    for (const rule of parseSkipLogic(question.skipLogic)) {
+      if (rule.action !== "disqualify") continue;
+      if (ruleMatches(rule, getAnswerValue(question.id))) {
+        return { screenedOut: true, reasonQuestionId: question.id };
+      }
+    }
+  }
+  return { screenedOut: false };
+}
+
+/**
+ * Interpolate answer piping tokens like `{{Q1}}` or `{{q2}}` inside a question
+ * title using 1-indexed question numbers (`order + 1`). Unanswered tokens
+ * render as `___` so the respondent always sees a clean placeholder.
+ */
+export function interpolatePiping(
+  text: string,
+  questions: Array<{ id: string; order: number; options?: Array<{ value: string; label: string }> }>,
+  getAnswerValue: (questionId: string) => unknown,
+): string {
+  if (!text.includes("{{")) return text;
+  const byNumber = new Map(questions.map((q) => [q.order + 1, q]));
+  return text.replace(/\{\{\s*[Qq](\d+)\s*\}\}/g, (_, numStr: string) => {
+    const q = byNumber.get(Number(numStr));
+    if (!q) return "___";
+    const raw = getAnswerValue(q.id);
+    if (raw === undefined || raw === null || raw === "") return "___";
+    const optionLabels = q.options
+      ? new Map(q.options.map((o) => [o.value, o.label]))
+      : null;
+    if (Array.isArray(raw)) {
+      const labels = raw
+        .map((v) => optionLabels?.get(String(v)) ?? String(v))
+        .filter(Boolean);
+      return labels.length > 0 ? labels.join(", ") : "___";
+    }
+    const str = String(raw);
+    return optionLabels?.get(str) ?? (str || "___");
+  });
+}
+
+/**
+ * For A/B vignette experiments: given blocks with optional `randomizerGroup`,
+ * deterministically assign ONE block per group using `seed`. Returns the set of
+ * excluded block ids and a human-readable condition label string for logging.
+ */
+export function assignRandomizerGroups(
+  blocks: Array<{ id: string; title: string; order: number; randomizerGroup?: string | null }>,
+  seed: number,
+): { excludedBlockIds: Set<string>; assignedCondition: string | null } {
+  const groups = new Map<string, Array<{ id: string; title: string; order: number }>>();
+  for (const block of blocks) {
+    const key = block.randomizerGroup?.trim();
+    if (!key) continue;
+    const list = groups.get(key);
+    if (list) list.push(block);
+    else groups.set(key, [block]);
+  }
+
+  const excludedBlockIds = new Set<string>();
+  const assignedLabels: string[] = [];
+
+  for (const [groupKey, groupBlocks] of groups.entries()) {
+    if (groupBlocks.length < 2) continue;
+    const sorted = groupBlocks.toSorted((a, b) => a.order - b.order);
+    const pickIdx = ((seed ^ hashString(groupKey)) >>> 0) % sorted.length;
+    const chosen = sorted[pickIdx];
+    assignedLabels.push(`${groupKey}:${chosen.title}`);
+    for (let i = 0; i < sorted.length; i++) {
+      if (i !== pickIdx) excludedBlockIds.add(sorted[i].id);
+    }
+  }
+
+  return {
+    excludedBlockIds,
+    assignedCondition: assignedLabels.length > 0 ? assignedLabels.join(" | ") : null,
+  };
+}
+
+/**
+ * Extract safe URL query parameters for panel integration (Prolific,
+ * CloudResearch, MTurk, SONA, or custom academic IDs).
+ */
+export const ALLOWED_PANEL_PARAMS = [
+  "PROLIFIC_PID",
+  "STUDY_ID",
+  "SESSION_ID",
+  "workerId",
+  "assignmentId",
+  "hitId",
+  "id",
+  "sona_id",
+  "utm_source",
+  "utm_campaign",
+] as const;
+
+export function extractPanelParams(searchParams: URLSearchParams): Record<string, string> {
+  const meta: Record<string, string> = {};
+  for (const key of ALLOWED_PANEL_PARAMS) {
+    const val = searchParams.get(key)?.trim();
+    if (val) meta[key] = val.slice(0, 128);
+  }
+  return meta;
 }
 
 /** Deterministic PRNG (mulberry32) + Fisher-Yates shuffle. The seed is stored

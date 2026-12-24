@@ -245,8 +245,8 @@ export const MAX_OUTREACH_BATCH_SIZE = 10;
 export const MAX_OUTREACH_IMPORT_ROWS = 8192;
 export const MAX_OUTREACH_IMPORT_FILE_BYTES = 6 * 1024 * 1024;
 
-export const MAX_AUTH_EMAIL = 32;
-export const MAX_AUTH_PASSWORD = 16;
+export const MAX_AUTH_EMAIL = 254;
+export const MAX_AUTH_PASSWORD = 128;
 export const ACCOUNT_RECOVERY_DAYS = 30;
 export const MAX_INSTITUTION_NAME = 128;
 export const MAX_INSTITUTION_REQUEST_EMAIL = 32;

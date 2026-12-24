@@ -25,10 +25,22 @@ export async function register(): Promise<void> {
   }
 }
 
+const IGNORED_REQUEST_ERRORS = new Set([
+  // Fired by Next.js's PassThrough stream when a client aborts or navigates
+  // away mid-response (e.g. cancelling a Server Action POST).
+  "The destination stream closed early.",
+]);
+
 export const onRequestError: Instrumentation.onRequestError = (
   error,
   request,
   context,
 ) => {
+  if (
+    error instanceof Error &&
+    IGNORED_REQUEST_ERRORS.has(error.message)
+  ) {
+    return;
+  }
   Sentry.captureRequestError(error, request, context);
 };
