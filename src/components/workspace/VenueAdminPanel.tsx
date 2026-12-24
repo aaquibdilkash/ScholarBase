@@ -22,12 +22,12 @@ import { FieldLabel } from "@/components/ui/FieldLabel";
 import { Select } from "@/components/ui/Select";
 import { TextField } from "@/components/ui/TextField";
 import { ConfirmationModal } from "@/components/ui/ConfirmationModal";
+import { LocalDateTime } from "@/components/ui/LocalDateTime";
 import { ContentImageUploadField } from "@/components/upload/ContentImageUploadField";
 import { SetupProgress, type SetupProgressStep } from "@/components/workspace/SetupProgress";
 import { useToast } from "@/components/ui/Toast";
 import { useFormDraft, useResetDraftOnSuccess } from "@/hooks/useFormDraft";
 import { useDebouncedTerm } from "@/hooks/useDebouncedTerm";
-import { formatDateTime } from "@/utils/date";
 import {
   MAX_VENUE_NAME,
   MAX_VENUE_SLUG,
@@ -323,7 +323,7 @@ function VenueCard({ venue }: { venue: VenueAdminRow }) {
               {identifier ? ` · ISSN ${identifier}` : " · no ISSN yet"}
             </p>
             <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-              Created {formatDateTime(venue.createdAt)}
+              Created <LocalDateTime date={venue.createdAt} />
             </p>
           </div>
         </div>
