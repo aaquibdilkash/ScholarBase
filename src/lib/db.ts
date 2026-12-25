@@ -99,7 +99,9 @@ const getPool = () => {
       connectionString: process.env.DATABASE_URL,
       // Uses application pool limit or defaults to 10
       max: Number(process.env.DB_POOL_MAX ?? 10),
-      idleTimeoutMillis: 15000,
+      // Keep warmed Node -> Supavisor sockets alive for 60s instead of 15s so
+      // normal browsing lulls do not trigger a burst of `:auth_query` reconnects.
+      idleTimeoutMillis: 60_000,
       // Env-overridable: a local run reaches the database through an SSH
       // tunnel, where 10 s is tight under load. Production keeps the default.
       connectionTimeoutMillis: Number(
