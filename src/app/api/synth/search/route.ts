@@ -13,8 +13,10 @@ import { searchOpenAlexPapers } from "@/lib/synth/openalex";
 import {
   searchArxivPapers,
   searchCrossrefPapers,
+  searchDoajPapers,
   searchEuropePmcPapers,
   searchPubMedPapers,
+  searchSemanticScholarPapers,
 } from "@/lib/synth/multi-db";
 
 export const runtime = "nodejs";
@@ -22,7 +24,15 @@ export const runtime = "nodejs";
 const searchQuerySchema = z.object({
   q: z.string().trim().max(400).default(""),
   source: z
-    .enum(["openalex", "crossref", "pubmed", "europepmc", "arxiv"])
+    .enum([
+      "openalex",
+      "crossref",
+      "pubmed",
+      "europepmc",
+      "arxiv",
+      "semanticscholar",
+      "doaj",
+    ])
     .default("openalex"),
   yearFrom: z.coerce.number().int().min(1900).max(2100).optional(),
   yearTo: z.coerce.number().int().min(1900).max(2100).optional(),
@@ -100,7 +110,11 @@ export async function GET(request: Request) {
             ? await searchEuropePmcPapers(q, sharedFilters)
             : source === "arxiv"
               ? await searchArxivPapers(q, sharedFilters)
-              : await searchOpenAlexPapers(q, sharedFilters);
+              : source === "semanticscholar"
+                ? await searchSemanticScholarPapers(q, sharedFilters)
+                : source === "doaj"
+                  ? await searchDoajPapers(q, sharedFilters)
+                  : await searchOpenAlexPapers(q, sharedFilters);
 
     return NextResponse.json(data);
   } catch (err) {

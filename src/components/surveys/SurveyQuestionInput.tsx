@@ -203,7 +203,7 @@ case "DROPDOWN":
               </tr>
             </thead>
             <tbody>
-              {question.options.map((row) => (
+              {orderedOptions.map((row) => (
                 <tr
                   key={row.id ?? row.value}
                   className="border-t border-slate-100 dark:border-slate-700"

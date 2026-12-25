@@ -576,7 +576,10 @@ export async function submitScreeningDecisionAction(
     const multiReviewerMode =
       project.isBlindScreening && project._count.collaborators > 0;
 
-    if (multiReviewerMode && !(resolveConflict && role === "OWNER")) {
+    if (
+      multiReviewerMode &&
+      !(resolveConflict && (role === "OWNER" || role === "ADJUDICATOR"))
+    ) {
       if (stageDecisions.length < 2) {
         // Keep waiting for second reviewer in blind mode
         nextStatus = "PENDING";
@@ -717,7 +720,7 @@ const inviteCollaboratorSchema = z
     projectId: z.string().trim().min(1),
     identifier: z.string().trim().min(2).max(120).optional(),
     userId: z.string().trim().min(1).max(64).optional(),
-    role: z.enum(["REVIEWER", "VIEWER"]).default("REVIEWER"),
+    role: z.enum(["ADJUDICATOR", "REVIEWER", "VIEWER"]).default("REVIEWER"),
   })
   .refine((data) => Boolean(data.userId || data.identifier), {
     message: "Select a scholar or enter a handle or email address.",
@@ -993,12 +996,394 @@ export async function updatePaperQualityAction(
   }
 }
 
+const mergeDuplicatesSchema = z.object({
+  projectId: z.string().cuid(),
+  removePaperIds: z.array(z.string().cuid()).min(1).max(200),
+});
+
+/**
+ * Batched duplicate merge inside a single transaction (no per-row round trips).
+ * Marks duplicate ReviewPaper rows as EXCLUDED with PRISMA reason "Duplicate record".
+ */
+export async function mergeDuplicatePapersAction(
+  input: z.infer<typeof mergeDuplicatesSchema>,
+): Promise<ActionResult<{ mergedCount: number }>> {
+  const active = await getActiveUser();
+  if (active.frozen) return { success: false, error: active.message };
+
+  const limitErr = await enforceWriteLimit(active.user.id, "synth:screen", 120);
+  if (limitErr) return { success: false, error: limitErr };
+
+  const parsed = mergeDuplicatesSchema.safeParse(input);
+  if (!parsed.success) {
+    return { success: false, error: "Invalid duplicate merge request." };
+  }
+
+  const { projectId, removePaperIds } = parsed.data;
+  try {
+    await assertProjectRole(projectId, active.user.id, "REVIEWER");
+  } catch (err) {
+    return { success: false, error: err instanceof Error ? err.message : "Forbidden" };
+  }
+
+  const uniqueIds = Array.from(new Set(removePaperIds));
+
+  const mergedCount = await prisma.$transaction(async (tx) => {
+    const eligible = await tx.reviewPaper.findMany({
+      where: {
+        projectId,
+        id: { in: uniqueIds },
+        finalStatus: { not: "EXCLUDED" },
+      },
+      select: { id: true, stage: true },
+    });
+    if (eligible.length === 0) return 0;
+
+    const eligibleIds = eligible.map((p) => p.id);
+    const updated = await tx.reviewPaper.updateMany({
+      where: {
+        projectId,
+        id: { in: eligibleIds },
+      },
+      data: {
+        finalStatus: "EXCLUDED",
+        exclusionReason: "Duplicate record",
+        updatedAt: new Date(),
+      },
+    });
+
+    await tx.screeningDecision.createMany({
+      data: eligible.map((p) => ({
+        projectId,
+        reviewPaperId: p.id,
+        userId: active.user.id,
+        stage: p.stage,
+        decision: "EXCLUDED",
+        reasonTag: "Duplicate record",
+        notes: "Merged via fuzzy duplicate review queue.",
+      })),
+      skipDuplicates: true,
+    });
+
+    return updated.count;
+  });
+
+  revalidatePath(`/synth/${projectId}`);
+  return { success: true, data: { mergedCount } };
+}
+
 export async function refreshWorkspaceAction(projectId: string) {
   const active = await getActiveUser();
   if (active.frozen) return { success: false as const, error: active.message };
   const loaded = await loadProjectWorkspace(projectId, active.user.id);
   if (!loaded) return { success: false as const, error: "Project not found." };
   return { success: true as const, data: loaded };
+}
+
+const saveQualityAppraisalSchema = z.object({
+  projectId: z.string().cuid(),
+  templateId: z.string().trim().min(1).max(60),
+  scores: z.record(
+    z.string(),
+    z.record(z.string(), z.enum(["UNASSESSED", "LOW", "SOME_CONCERNS", "HIGH"])),
+  ),
+});
+
+export async function saveQualityAppraisalAction(
+  input: z.infer<typeof saveQualityAppraisalSchema>,
+): Promise<ActionResult<{ savedAt: string }>> {
+  const active = await getActiveUser();
+  if (active.frozen) return { success: false, error: active.message };
+
+  const limitErr = await enforceWriteLimit(active.user.id, "synth:rob", 60);
+  if (limitErr) return { success: false, error: limitErr };
+
+  const parsed = saveQualityAppraisalSchema.safeParse(input);
+  if (!parsed.success) {
+    return { success: false, error: "Invalid quality appraisal data." };
+  }
+
+  try {
+    await assertProjectRole(parsed.data.projectId, active.user.id, "REVIEWER");
+  } catch (err) {
+    return { success: false, error: err instanceof Error ? err.message : "Forbidden" };
+  }
+
+  const savedAt = new Date().toISOString();
+  await prisma.reviewProject.update({
+    where: { id: parsed.data.projectId },
+    data: {
+      qualityAppraisalJson: {
+        templateId: parsed.data.templateId,
+        scores: parsed.data.scores,
+        updatedById: active.user.id,
+        updatedAt: savedAt,
+      },
+    },
+    select: { id: true },
+  });
+
+  return { success: true, data: { savedAt } };
+}
+
+const saveMetaAnalysisSchema = z.object({
+  projectId: z.string().cuid(),
+  model: z.enum(["fixed", "random"]),
+  rows: z
+    .array(
+      z.object({
+        id: z.string().trim().min(1).max(120),
+        label: z.string().trim().max(200),
+        effect: z.number().finite().nullable(),
+        standardError: z.number().finite().nullable(),
+      }),
+    )
+    .max(200),
+});
+
+export async function saveMetaAnalysisAction(
+  input: z.infer<typeof saveMetaAnalysisSchema>,
+): Promise<ActionResult<{ savedAt: string }>> {
+  const active = await getActiveUser();
+  if (active.frozen) return { success: false, error: active.message };
+
+  const limitErr = await enforceWriteLimit(active.user.id, "synth:meta", 60);
+  if (limitErr) return { success: false, error: limitErr };
+
+  const parsed = saveMetaAnalysisSchema.safeParse(input);
+  if (!parsed.success) {
+    return { success: false, error: "Invalid meta-analysis data." };
+  }
+
+  try {
+    await assertProjectRole(parsed.data.projectId, active.user.id, "REVIEWER");
+  } catch (err) {
+    return { success: false, error: err instanceof Error ? err.message : "Forbidden" };
+  }
+
+  const savedAt = new Date().toISOString();
+  await prisma.reviewProject.update({
+    where: { id: parsed.data.projectId },
+    data: {
+      metaAnalysisJson: {
+        model: parsed.data.model,
+        rows: parsed.data.rows,
+        updatedById: active.user.id,
+        updatedAt: savedAt,
+      },
+    },
+    select: { id: true },
+  });
+
+  return { success: true, data: { savedAt } };
+}
+
+/**
+ * Mints a real citable Zenodo DOI (10.5281/zenodo.*) for a Scholar Synth
+ * PRISMA 2020 Open Science Audit Package (protocol, PRISMA-S queries,
+ * screening decisions, RoB appraisal, meta-analysis inputs, and extraction matrix).
+ * Reuses src/lib/publishing/zenodo.ts and resumes draft deposits safely.
+ */
+export async function mintPrismaZenodoDoiAction(
+  projectId: string,
+): Promise<ActionResult<{ doi: string; recordUrl: string }>> {
+  const active = await getActiveUser();
+  if (active.frozen) return { success: false, error: active.message };
+
+  const limitErr = await enforceWriteLimit(active.user.id, "synth:zenodo", 5);
+  if (limitErr) return { success: false, error: limitErr };
+
+  try {
+    await assertProjectRole(projectId, active.user.id, "OWNER");
+  } catch (err) {
+    return { success: false, error: err instanceof Error ? err.message : "Forbidden" };
+  }
+
+  const {
+    createZenodoDeposit,
+    getZenodoDeposit,
+    isZenodoConfigured,
+    publishZenodoDeposit,
+    setZenodoMetadata,
+    uploadZenodoFile,
+  } = await import("@/lib/publishing/zenodo");
+  const { getBaseUrl } = await import("@/lib/url");
+
+  if (!isZenodoConfigured()) {
+    return {
+      success: false,
+      error: "Zenodo DOI minting is not configured on this server (missing ZENODO_TOKEN).",
+    };
+  }
+
+  const project = await prisma.reviewProject.findUnique({
+    where: { id: projectId },
+    include: {
+      owner: { select: { name: true, handle: true } },
+      searchLogs: { orderBy: { executedAt: "desc" } },
+      columns: { orderBy: { sortOrder: "asc" } },
+      papers: {
+        include: {
+          work: {
+            select: {
+              title: true,
+              doi: true,
+              publicationYear: true,
+              journalName: true,
+              journalIssn: true,
+              abdcSnapshot: true,
+              scopusSnapshot: true,
+              wosSnapshot: true,
+            },
+          },
+          cells: {
+            select: {
+              columnId: true,
+              value: true,
+              verbatimQuote: true,
+              isQuoteVerified: true,
+            },
+          },
+        },
+      },
+    },
+  });
+
+  if (!project) {
+    return { success: false, error: "Review project not found." };
+  }
+  if (project.zenodoDoi && project.zenodoRecordUrl) {
+    return {
+      success: true,
+      data: { doi: project.zenodoDoi, recordUrl: project.zenodoRecordUrl },
+    };
+  }
+
+  try {
+    const deposit = project.zenodoDepositId
+      ? await getZenodoDeposit(project.zenodoDepositId)
+      : await createZenodoDeposit();
+
+    if (!project.zenodoDepositId) {
+      await prisma.reviewProject.update({
+        where: { id: projectId },
+        data: { zenodoDepositId: deposit.id },
+        select: { id: true },
+      });
+    }
+
+    const colKeyById = new Map(project.columns.map((c) => [c.id, c.key]));
+    const auditPayload = {
+      schemaVersion: "1.0",
+      generator: "ScholarBase Scholar Synth",
+      exportedAt: new Date().toISOString(),
+      protocol: {
+        title: project.title,
+        researchQuestion: project.researchQuestion,
+        framework: project.framework,
+        inclusionCriteria: project.inclusionCriteria,
+        exclusionCriteria: project.exclusionCriteria,
+        isBlindScreening: project.isBlindScreening,
+      },
+      searchLogs: project.searchLogs.map((log) => ({
+        sourceDatabase: log.sourceDatabase,
+        queryString: log.queryString,
+        totalHits: log.totalHits,
+        importedCount: log.importedCount,
+        duplicatesSkipped: log.duplicatesSkipped,
+        executedAt: log.executedAt.toISOString(),
+      })),
+      qualityAppraisal: project.qualityAppraisalJson ?? null,
+      metaAnalysis: project.metaAnalysisJson ?? null,
+      records: project.papers.map((p) => ({
+        title: p.work.title,
+        doi: p.work.doi,
+        year: p.work.publicationYear,
+        journal: p.work.journalName,
+        issn: p.work.journalIssn,
+        abdc: p.work.abdcSnapshot,
+        scopus: p.work.scopusSnapshot,
+        wos: p.work.wosSnapshot,
+        stage: p.stage,
+        status: p.finalStatus,
+        exclusionReason: p.exclusionReason,
+        qualityScore: p.qualityScore,
+        cells: Object.fromEntries(
+          p.cells
+            .map((c) => {
+              const key = colKeyById.get(c.columnId);
+              return key
+                ? [
+                    key,
+                    {
+                      value: c.value,
+                      verbatimQuote: c.verbatimQuote,
+                      isQuoteVerified: c.isQuoteVerified,
+                    },
+                  ]
+                : null;
+            })
+            .filter((entry): entry is [string, { value: string; verbatimQuote: string | null; isQuoteVerified: boolean }] => entry !== null),
+        ),
+      })),
+    };
+
+    const fileName = `prisma-audit-${project.slug}.json`;
+    if (deposit.bucketUrl && !deposit.fileNames.includes(fileName)) {
+      const encoded = new TextEncoder().encode(JSON.stringify(auditPayload, null, 2));
+      const buf = encoded.buffer.slice(
+        encoded.byteOffset,
+        encoded.byteOffset + encoded.byteLength,
+      ) as ArrayBuffer;
+      await uploadZenodoFile(deposit.bucketUrl, fileName, buf);
+    }
+
+    const baseUrl = getBaseUrl();
+    const projectUrl = `${baseUrl}/synth/${project.id}`;
+    await setZenodoMetadata(deposit.id, {
+      title: `PRISMA 2020 Audit Package: ${project.title}`,
+      upload_type: "dataset",
+      description: `Reproducible systematic literature review audit package generated with ScholarBase Scholar Synth (${project.framework} framework). Includes PRISMA-S search logs, screening decisions, quality appraisal, meta-analysis inputs, and grounded extraction matrix.`,
+      creators: [
+        {
+          name: project.owner.name || project.owner.handle || "ScholarBase Author",
+        },
+      ],
+      access_right: "open",
+      license: "cc-by-4.0",
+      keywords: ["PRISMA 2020", "systematic literature review", "ScholarBase", project.framework],
+      related_identifiers: [
+        { identifier: projectUrl, relation: "isIdenticalTo", scheme: "url" },
+      ],
+    });
+
+    const published = await publishZenodoDeposit(deposit.id);
+    if (!published.doi) {
+      return {
+        success: false,
+        error: "Zenodo accepted the package, but no DOI was returned yet. Retry in a moment.",
+      };
+    }
+
+    const recordUrl = published.recordUrl || `https://doi.org/${published.doi}`;
+    await prisma.reviewProject.update({
+      where: { id: projectId },
+      data: {
+        zenodoDoi: published.doi,
+        zenodoRecordUrl: recordUrl,
+        zenodoMintedAt: new Date(),
+      },
+      select: { id: true },
+    });
+
+    revalidatePath(`/synth/${projectId}`);
+    return { success: true, data: { doi: published.doi, recordUrl } };
+  } catch (err) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : "Could not mint Zenodo DOI.",
+    };
+  }
 }
 
 export type CandidateImportPayload = Omit<PaperCandidate, "tempId">;

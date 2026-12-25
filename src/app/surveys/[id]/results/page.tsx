@@ -92,6 +92,7 @@ export default async function SurveyResultsPage({
       failedAttentionChecks,
       isSpeeder: false,
       meta,
+      answers: Object.fromEntries(r.answers.map((a) => [a.questionId, a.value])),
     };
   });
   const { speederIds } = computeSpeederSet(rawIndividual);

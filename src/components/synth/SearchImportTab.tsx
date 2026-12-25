@@ -14,7 +14,10 @@ import {
   Trash2,
   UploadCloud,
 } from "lucide-react";
-import { importPapersToProjectAction } from "@/app/actions/synth";
+import {
+  importPapersToProjectAction,
+  mergeDuplicatePapersAction,
+} from "@/app/actions/synth";
 import { ListFilterBar } from "@/components/ui/filters/ListFilterBar";
 import { Select } from "@/components/ui/Select";
 import { useToast } from "@/components/ui/Toast";
@@ -29,7 +32,11 @@ import {
   toggleSynthJournalFilter,
 } from "@/lib/synth/filters";
 import { toImportCandidatePayload } from "@/lib/synth/paper-seo";
-import { deduplicateRecords, parseBibliographicFile } from "@/lib/synth/parsers";
+import {
+  deduplicateRecords,
+  findFuzzyDuplicates,
+  parseBibliographicFile,
+} from "@/lib/synth/parsers";
 import type {
   ConceptBlock,
   JournalTierBadge,
@@ -40,7 +47,8 @@ import type {
 import { JournalTierBadges } from "./JournalTierBadges";
 import type { WorkspaceSearchLogDTO } from "./workspaceTypes";
 
-const SEARCH_PAGE_SIZE = 40;
+const DEFAULT_SEARCH_PAGE_SIZE = 20;
+const SEARCH_PAGE_SIZE_OPTIONS = [10, 20, 40] as const;
 const MAX_SEARCH_PAGES = 50;
 
 interface SearchDraft extends Record<string, unknown> {
@@ -60,14 +68,24 @@ export function SearchImportTab({
   initialBlocks,
   searchLogs,
   existingWorkKeys,
+  reviewPapers = [],
   onImported,
+  onDuplicatesMerged,
 }: {
   projectId: string;
   framework: string;
   initialBlocks: ConceptBlock[] | null;
   searchLogs: WorkspaceSearchLogDTO[];
   existingWorkKeys: { openAlexIds: string[]; dois: string[] };
+  reviewPapers?: Array<{
+    id: string;
+    title: string;
+    doi: string | null;
+    publicationYear: number | null;
+    finalStatus: string;
+  }>;
   onImported: () => Promise<void>;
+  onDuplicatesMerged?: () => Promise<void>;
 }) {
   const { toast } = useToast();
   const fw = (["PICO", "SPIDER", "PCC", "CUSTOM"].includes(framework)
@@ -110,12 +128,75 @@ export function SearchImportTab({
 
   const [searching, setSearching] = useState(false);
   const [liveSource, setLiveSource] = useState<
-    "openalex" | "crossref" | "pubmed" | "europepmc" | "arxiv"
+    | "openalex"
+    | "crossref"
+    | "pubmed"
+    | "europepmc"
+    | "arxiv"
+    | "semanticscholar"
+    | "doaj"
   >("openalex");
   const [importing, setImporting] = useState(false);
+  const [mergingDuplicates, setMergingDuplicates] = useState(false);
+  const [dismissedPairs, setDismissedPairs] = useState<string[]>(() => {
+    if (typeof window === "undefined") return [];
+    try {
+      const raw = window.localStorage.getItem(`scholarsynth_dedup_dismiss_${projectId}`);
+      return raw ? (JSON.parse(raw) as string[]) : [];
+    } catch {
+      return [];
+    }
+  });
   const [results, setResults] = useState<PaperCandidate[]>([]);
+
+  const fuzzyPairs = useMemo(() => {
+    const active = reviewPapers.filter((p) => p.finalStatus !== "EXCLUDED");
+    if (active.length < 2) return [];
+    const dismissed = new Set(dismissedPairs);
+    return findFuzzyDuplicates(active, 0.82).filter(
+      (pair) => !dismissed.has(`${pair.aId}:${pair.bId}`),
+    );
+  }, [reviewPapers, dismissedPairs]);
+
+  const dismissPair = (key: string) => {
+    setDismissedPairs((prev) => {
+      const next = [...prev, key];
+      try {
+        window.localStorage.setItem(
+          `scholarsynth_dedup_dismiss_${projectId}`,
+          JSON.stringify(next),
+        );
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  };
+
+  const handleMergeDuplicates = async (removePaperIds: string[]) => {
+    if (removePaperIds.length === 0) return;
+    setMergingDuplicates(true);
+    try {
+      const res = await mergeDuplicatePapersAction({
+        projectId,
+        removePaperIds,
+      });
+      if (!res.success) {
+        toast(res.error, "error");
+        return;
+      }
+      toast(
+        `Merged ${res.data.mergedCount} duplicate record${res.data.mergedCount === 1 ? "" : "s"} into PRISMA log.`,
+        "success",
+      );
+      await (onDuplicatesMerged ? onDuplicatesMerged() : onImported());
+    } finally {
+      setMergingDuplicates(false);
+    }
+  };
   const [totalHits, setTotalHits] = useState(0);
   const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState<number>(DEFAULT_SEARCH_PAGE_SIZE);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 
   const existingOpenAlexIds = useMemo(
@@ -160,11 +241,12 @@ export function SearchImportTab({
     [journalFilters],
   );
 
-  const runSearch = async (targetPage = 1) => {
+  const runSearch = async (targetPage = 1, pageSizeOverride?: number) => {
     if (!effectiveQuery && !hasActiveJournalFilter) {
       toast("Enter search terms or select a journal quality filter.", "error");
       return;
     }
+    const effectiveSize = pageSizeOverride ?? pageSize;
     const clampedPage = Math.max(1, Math.min(MAX_SEARCH_PAGES, targetPage));
     setSearching(true);
     try {
@@ -172,7 +254,7 @@ export function SearchImportTab({
         q: effectiveQuery,
         source: liveSource,
         page: String(clampedPage),
-        perPage: String(SEARCH_PAGE_SIZE),
+        perPage: String(effectiveSize),
       });
       appendJournalFiltersToSearchParams(params, journalFilters);
       if (yearFrom) params.set("yearFrom", yearFrom);
@@ -479,7 +561,9 @@ export function SearchImportTab({
                     | "crossref"
                     | "pubmed"
                     | "europepmc"
-                    | "arxiv",
+                    | "arxiv"
+                    | "semanticscholar"
+                    | "doaj",
                 )
               }
               aria-label="Live academic database"
@@ -487,9 +571,11 @@ export function SearchImportTab({
               className="py-2.5! text-sm!"
             >
               <option value="openalex">OpenAlex (All Fields)</option>
+              <option value="semanticscholar">Semantic Scholar (All / TL;DR)</option>
               <option value="pubmed">PubMed (Medicine/Bio)</option>
               <option value="europepmc">Europe PMC (Life Sci)</option>
               <option value="crossref">Crossref (All DOIs)</option>
+              <option value="doaj">DOAJ (Open Access)</option>
               <option value="arxiv">arXiv (CS/Physics/Math)</option>
             </Select>
             <input
@@ -528,7 +614,11 @@ export function SearchImportTab({
                     ? "Crossref"
                     : liveSource === "arxiv"
                       ? "arXiv"
-                      : "OpenAlex"}
+                      : liveSource === "semanticscholar"
+                        ? "Semantic Scholar"
+                        : liveSource === "doaj"
+                          ? "DOAJ"
+                          : "OpenAlex"}
             </button>
           </div>
 
@@ -580,14 +670,14 @@ export function SearchImportTab({
 
       {/* Results Import Bar */}
       {results.length > 0 && (() => {
-        const startItem = (currentPage - 1) * SEARCH_PAGE_SIZE + 1;
+        const startItem = (currentPage - 1) * pageSize + 1;
         const endItem = startItem + results.length - 1;
         const totalBrowsablePages = Math.min(
           MAX_SEARCH_PAGES,
-          Math.max(1, Math.ceil(totalHits / SEARCH_PAGE_SIZE)),
+          Math.max(1, Math.ceil(totalHits / pageSize)),
         );
         const hasNextPage =
-          currentPage < totalBrowsablePages && results.length === SEARCH_PAGE_SIZE;
+          currentPage < totalBrowsablePages && results.length === pageSize;
 
         return (
         <div className="space-y-3 rounded-3xl border border-slate-200/80 bg-white/90 p-4 sm:p-5 dark:border-slate-800 dark:bg-slate-900/85">
@@ -703,14 +793,33 @@ export function SearchImportTab({
             })}
           </div>
 
-          {/* OpenAlex Pagination Footer */}
+          {/* Pagination Footer */}
           <div className="flex flex-col gap-2 border-t border-slate-200/80 pt-3 sm:flex-row sm:items-center sm:justify-between dark:border-slate-800">
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Page {currentPage} of {totalBrowsablePages}
-              {totalHits > SEARCH_PAGE_SIZE * MAX_SEARCH_PAGES
-                ? " (capped at 2,000 browsable OpenAlex results — add terms or filters to narrow)"
-                : ""}
-            </p>
+            <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+              <span>
+                Page {currentPage} of {totalBrowsablePages}
+                {totalHits > pageSize * MAX_SEARCH_PAGES
+                  ? ` (capped at ${(pageSize * MAX_SEARCH_PAGES).toLocaleString()} browsable hits — narrow terms or filters)`
+                  : ""}
+              </span>
+              <Select
+                value={String(pageSize)}
+                onChange={(e) => {
+                  const nextSize = Number(e.target.value);
+                  setPageSize(nextSize);
+                  void runSearch(1, nextSize);
+                }}
+                aria-label="Results per page"
+                containerClassName="w-28"
+                className="py-1! text-xs!"
+              >
+                {SEARCH_PAGE_SIZE_OPTIONS.map((opt) => (
+                  <option key={opt} value={String(opt)}>
+                    {opt} / page
+                  </option>
+                ))}
+              </Select>
+            </div>
             <div className="flex items-center gap-2">
               <button
                 type="button"
@@ -719,7 +828,7 @@ export function SearchImportTab({
                 className="inline-flex items-center gap-1 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-45 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200 dark:hover:bg-slate-800"
               >
                 <ChevronLeft className="h-3.5 w-3.5" />
-                Previous 40
+                Previous {pageSize}
               </button>
               <button
                 type="button"
@@ -731,7 +840,7 @@ export function SearchImportTab({
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
                 ) : (
                   <>
-                    Next 40
+                    Next {pageSize}
                     <ChevronRight className="h-3.5 w-3.5" />
                   </>
                 )}
@@ -763,7 +872,7 @@ export function SearchImportTab({
         >
           <UploadCloud className="h-7 w-7 text-sky-600" />
           <p className="mt-2 text-sm font-semibold text-slate-900 dark:text-white">
-            Import Scopus / WoS / PubMed / EndNote (.ris, .bib, .nbib, .ciw, .xml, .csv)
+            Import Scopus / WoS / PubMed / EndNote (.ris, .bib, .nbib, .ciw, .enw, .xml, .csv, .txt)
           </p>
           <p className="mt-1 text-xs text-slate-500 sm:text-sm">
             Auto-deduplicates against papers already in this review and logs PRISMA duplicate counts.
@@ -804,6 +913,96 @@ export function SearchImportTab({
           )}
         </div>
       </div>
+
+      {/* Fuzzy Duplicate Review Queue (100% client-side detection + single batched DB write) */}
+      {fuzzyPairs.length > 0 && (
+        <div className="space-y-3 rounded-3xl border border-amber-500/35 bg-amber-500/5 p-4 dark:bg-amber-950/20">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-bold text-amber-900 dark:text-amber-200">
+                Possible Fuzzy Duplicates Detected ({fuzzyPairs.length})
+              </h3>
+              <p className="text-xs text-amber-800/80 dark:text-amber-300/80">
+                Review preprint vs. published pairs or near-matching titles before screening. Merged records are logged under PRISMA &ldquo;Duplicate record&rdquo;.
+              </p>
+            </div>
+            {fuzzyPairs.some((p) => p.similarity >= 0.95) && (
+              <button
+                type="button"
+                disabled={mergingDuplicates}
+                onClick={() => {
+                  const ids = Array.from(
+                    new Set(
+                      fuzzyPairs
+                        .filter((p) => p.similarity >= 0.95)
+                        .map((p) => p.bId),
+                    ),
+                  );
+                  void handleMergeDuplicates(ids);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-500 disabled:opacity-50"
+              >
+                {mergingDuplicates ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  `Merge All ≥95% (${fuzzyPairs.filter((p) => p.similarity >= 0.95).length})`
+                )}
+              </button>
+            )}
+          </div>
+
+          <div className="max-h-64 space-y-2 overflow-y-auto pr-1">
+            {fuzzyPairs.slice(0, 20).map((pair) => {
+              const pairKey = `${pair.aId}:${pair.bId}`;
+              return (
+                <div
+                  key={pairKey}
+                  className="flex flex-col gap-2 rounded-2xl border border-amber-500/25 bg-white/90 p-3 text-xs sm:flex-row sm:items-center sm:justify-between dark:bg-slate-900/90"
+                >
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="rounded-md bg-amber-500/15 px-1.5 py-0.5 font-mono text-[11px] font-bold text-amber-800 dark:text-amber-300">
+                        {Math.round(pair.similarity * 100)}% · {pair.reason}
+                      </span>
+                    </div>
+                    <p className="truncate font-semibold text-slate-900 dark:text-slate-100">
+                      A: {pair.aTitle} ({pair.aYear ?? "n.d."})
+                    </p>
+                    <p className="truncate text-slate-600 dark:text-slate-400">
+                      B: {pair.bTitle} ({pair.bYear ?? "n.d."})
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 flex-wrap gap-1.5">
+                    <button
+                      type="button"
+                      disabled={mergingDuplicates}
+                      onClick={() => void handleMergeDuplicates([pair.bId])}
+                      className="rounded-lg bg-slate-900 px-2.5 py-1 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-50 dark:bg-sky-600 dark:hover:bg-sky-500"
+                    >
+                      Keep A
+                    </button>
+                    <button
+                      type="button"
+                      disabled={mergingDuplicates}
+                      onClick={() => void handleMergeDuplicates([pair.aId])}
+                      className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200"
+                    >
+                      Keep B
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => dismissPair(pairKey)}
+                      className="rounded-lg px-2 py-1 text-xs font-medium text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
+                    >
+                      Ignore
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

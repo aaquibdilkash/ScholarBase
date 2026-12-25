@@ -12,7 +12,7 @@ import {
   assignRandomizerGroups,
   extractPanelParams,
 } from "@/lib/surveys/logic";
-import { buildSpssSyntax, buildNumericCsv } from "@/lib/surveys/export";
+import { buildRawData, buildSpssSyntax, buildNumericCsv } from "@/lib/surveys/export";
 import { VALIDATED_SCALES, instantiateScalePreset } from "@/lib/surveys/scales";
 
 describe("survey descriptive statistics & reliability", () => {
@@ -198,5 +198,58 @@ describe("SPSS syntax, numeric CSV & validated scale library", () => {
     expect(qs[0].options).toHaveLength(10);
     expect(qs[0].blockId).toBe("blk_1");
     expect(qs[0].order).toBe(5);
+  });
+
+  it("buildRawData respects timestampPrivacy and appends condition, screen-out, and URL meta columns", () => {
+    const rows = buildRawData(
+      { ...sampleSurvey, timestampPrivacy: "DAY" },
+      [
+        {
+          id: "r1",
+          createdAt: new Date("2026-12-24T12:34:56.000Z"),
+          editedAt: null,
+          startedAt: new Date("2026-12-24T12:30:00.000Z"),
+          completedAt: new Date("2026-12-24T12:34:56.000Z"),
+          consentedAt: null,
+          isAnonymous: true,
+          assignedCondition: "exp1:Control",
+          screenedOut: true,
+          meta: { PROLIFIC_PID: "P123", STUDY_ID: "S9" },
+          respondent: null,
+          answers: [{ questionId: "q1", value: "yes" }],
+        },
+      ],
+      false,
+      true,
+    );
+    const [header, row] = rows;
+    expect(header).toContain("assigned_condition");
+    expect(header).toContain("screened_out");
+    expect(header).toContain("PROLIFIC_PID");
+    expect(header).toContain("STUDY_ID");
+    expect(row[1]).toBe("2026-12-24");
+    expect(row).toContain("exp1:Control");
+    expect(row).toContain("true");
+    expect(row).toContain("P123");
+    expect(row).toContain("S9");
+  });
+
+  it("buildNumericCsv includes allowlisted URL meta columns", () => {
+    const csv = buildNumericCsv(sampleSurvey, [
+      {
+        id: "r1",
+        createdAt: new Date("2026-12-24T12:34:56.000Z"),
+        editedAt: null,
+        startedAt: new Date("2026-12-24T12:30:00.000Z"),
+        completedAt: new Date("2026-12-24T12:34:56.000Z"),
+        consentedAt: null,
+        isAnonymous: true,
+        meta: { PROLIFIC_PID: "P999" },
+        respondent: null,
+        answers: [{ questionId: "q1", value: "yes" }],
+      },
+    ]);
+    expect(csv).toContain("PROLIFIC_PID");
+    expect(csv).toContain("P999");
   });
 });

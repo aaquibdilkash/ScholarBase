@@ -48,7 +48,7 @@ export interface DashboardProjectCard {
   screenedCount: number;
   includedCount: number;
   updatedAt: string | Date;
-  role: "OWNER" | "REVIEWER" | "VIEWER";
+  role: "OWNER" | "ADJUDICATOR" | "REVIEWER" | "VIEWER";
   _count: { papers: number; collaborators: number };
 }
 

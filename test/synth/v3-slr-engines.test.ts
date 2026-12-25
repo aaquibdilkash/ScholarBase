@@ -3,7 +3,14 @@ import {
   normalizeJournalTitleKey,
   resolveJournalTierBadge,
 } from "@/lib/synth/journal-tiers";
-import { runLeaveOneOut, runMetaAnalysis } from "@/lib/synth/meta-analysis";
+import {
+  computeBinaryEffect,
+  computeFishersZ,
+  computeHedgesG,
+  formatPValue,
+  runLeaveOneOut,
+  runMetaAnalysis,
+} from "@/lib/synth/meta-analysis";
 import {
   findFuzzyDuplicates,
   parseBibliographicFile,
@@ -167,5 +174,55 @@ describe("Risk of Bias templates & Meta-Analysis engine", () => {
     const loo = runLeaveOneOut(studies, "random");
     expect(loo).toHaveLength(4);
     expect(runMetaAnalysis([studies[0]])).toBeNull();
+  });
+
+  it("formats tiny p-values without ever outputting literal p = 0", () => {
+    expect(formatPValue(0)).toBe("p < 0.0001");
+    expect(formatPValue(0.00004)).toBe("p < 0.0001");
+    expect(formatPValue(0.0005)).toBe("p < 0.001");
+    expect(formatPValue(0.0423)).toBe("p = 0.042");
+    expect(formatPValue(null)).toBe("—");
+  });
+
+  it("computes Hedges' g, log OR/RR (with zero-cell correction), and Fisher's z", () => {
+    const g = computeHedgesG({
+      mean1: 12,
+      sd1: 3,
+      n1: 30,
+      mean2: 10,
+      sd2: 3,
+      n2: 30,
+    });
+    expect(g).not.toBeNull();
+    expect(g!.effect).toBeGreaterThan(0.6);
+    expect(g!.effect).toBeLessThan(0.7);
+    expect(g!.standardError).toBeGreaterThan(0.2);
+
+    const orZero = computeBinaryEffect({
+      events1: 0,
+      total1: 20,
+      events2: 5,
+      total2: 20,
+      type: "or",
+    });
+    expect(orZero).not.toBeNull();
+    expect(orZero!.effect).toBeLessThan(0);
+
+    const rr = computeBinaryEffect({
+      events1: 10,
+      total1: 50,
+      events2: 20,
+      total2: 50,
+      type: "rr",
+    });
+    expect(rr).not.toBeNull();
+    expect(rr!.effect).toBeCloseTo(Math.log(0.5), 3);
+
+    const z = computeFishersZ({ r: 0.5, n: 52 });
+    expect(z).not.toBeNull();
+    expect(z!.effect).toBeCloseTo(0.5493, 3);
+    expect(z!.standardError).toBeCloseTo(1 / 7, 3);
+    expect(computeFishersZ({ r: 1, n: 20 })).toBeNull();
+    expect(computeFishersZ({ r: 0.3, n: 3 })).toBeNull();
   });
 });

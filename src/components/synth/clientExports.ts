@@ -22,6 +22,53 @@ export function triggerBlobDownload(
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+/**
+ * Serializes an on-screen theme-aware SVG chart as a standalone publication-ready
+ * SVG with a solid white background and crisp dark ink (for journal submission).
+ */
+export function exportPublicationSvg(
+  svg: SVGSVGElement | null,
+  filename: string,
+) {
+  if (!svg) return;
+  const clone = svg.cloneNode(true) as SVGSVGElement;
+  const vb = clone.getAttribute("viewBox");
+  const bg = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+  if (vb) {
+    const parts = vb.trim().split(/\s+/);
+    bg.setAttribute("x", parts[0] ?? "0");
+    bg.setAttribute("y", parts[1] ?? "0");
+    bg.setAttribute("width", parts[2] ?? "100%");
+    bg.setAttribute("height", parts[3] ?? "100%");
+  } else {
+    bg.setAttribute("width", "100%");
+    bg.setAttribute("height", "100%");
+  }
+  bg.setAttribute("fill", "#ffffff");
+  clone.insertBefore(bg, clone.firstChild);
+
+  if (!clone.getAttribute("xmlns")) {
+    clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+  }
+  clone.style.fontFamily =
+    "ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
+
+  // Map data-export-fill / data-export-stroke attributes to publication ink.
+  clone.querySelectorAll("[data-export-fill]").forEach((el) => {
+    const ink = el.getAttribute("data-export-fill");
+    if (ink) el.setAttribute("fill", ink);
+    el.removeAttribute("class");
+  });
+  clone.querySelectorAll("[data-export-stroke]").forEach((el) => {
+    const ink = el.getAttribute("data-export-stroke");
+    if (ink) el.setAttribute("stroke", ink);
+    if (!el.hasAttribute("data-export-fill")) el.removeAttribute("class");
+  });
+
+  const xml = new XMLSerializer().serializeToString(clone);
+  triggerBlobDownload(xml, filename, "image/svg+xml;charset=utf-8");
+}
+
 export interface ExportablePaperRow {
   title: string;
   authors: string[];

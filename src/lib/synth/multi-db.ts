@@ -11,7 +11,9 @@ export type SynthLiveSource =
   | "crossref"
   | "pubmed"
   | "europepmc"
-  | "arxiv";
+  | "arxiv"
+  | "semanticscholar"
+  | "doaj";
 
 const REQUEST_TIMEOUT_MS = 18_000;
 const USER_AGENT = "ScholarBase-ScholarSynth/1.0 (+https://scholarbase.app)";
@@ -439,6 +441,208 @@ export async function searchArxivPapers(
     results: mapped,
     totalOpenAlexHits: totalMatch ? Number(totalMatch[1]) : mapped.length,
     filteredCount: mapped.length,
+    page,
+    perPage,
+    cached: false,
+    usedBroadTierFilter: false,
+    compiledOpenAlexUrl: url.toString(),
+  };
+}
+
+/**
+ * Semantic Scholar Graph API (multidisciplinary + AI TL;DR).
+ * Free without key (shared 1 req/sec pool); set SEMANTIC_SCHOLAR_API_KEY
+ * for higher dedicated throughput.
+ */
+export async function searchSemanticScholarPapers(
+  query: string,
+  filters: SynthSearchFilters = {},
+): Promise<SynthSearchResponse> {
+  const page = Math.max(1, filters.page ?? 1);
+  const perPage = Math.min(100, Math.max(10, filters.perPage ?? 20));
+  const offset = (page - 1) * perPage;
+
+  const url = new URL("https://api.semanticscholar.org/graph/v1/paper/search");
+  url.searchParams.set("query", query.trim() || "systematic review");
+  url.searchParams.set("limit", String(perPage));
+  url.searchParams.set("offset", String(offset));
+  url.searchParams.set(
+    "fields",
+    "paperId,title,authors,year,abstract,externalIds,venue,journal,citationCount,referenceCount,openAccessPdf,url,tldr",
+  );
+  if (filters.yearFrom || filters.yearTo) {
+    url.searchParams.set(
+      "year",
+      `${filters.yearFrom ?? 1900}-${filters.yearTo ?? new Date().getFullYear() + 1}`,
+    );
+  }
+  if (filters.openAccessOnly) {
+    url.searchParams.set("openAccessPdf", "");
+  }
+
+  const headers: Record<string, string> = { "User-Agent": USER_AGENT };
+  const apiKey = process.env.SEMANTIC_SCHOLAR_API_KEY?.trim();
+  if (apiKey) headers["x-api-key"] = apiKey;
+
+  const res = await fetch(url.toString(), {
+    headers,
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+  });
+
+  if (res.status === 429) {
+    throw new Error(
+      "Semantic Scholar rate limit reached (1 req/sec without API key). Retry shortly or add SEMANTIC_SCHOLAR_API_KEY.",
+    );
+  }
+  if (!res.ok) {
+    throw new Error(`Semantic Scholar search failed (${res.status}).`);
+  }
+
+  const json = (await res.json()) as {
+    total?: number;
+    data?: Array<{
+      paperId?: string;
+      title?: string;
+      authors?: Array<{ name?: string }>;
+      year?: number;
+      abstract?: string | null;
+      externalIds?: { DOI?: string; ArXiv?: string };
+      venue?: string;
+      journal?: { name?: string };
+      citationCount?: number;
+      referenceCount?: number;
+      openAccessPdf?: { url?: string } | null;
+      url?: string;
+      tldr?: { text?: string } | null;
+    }>;
+  };
+
+  const rawItems = json.data ?? [];
+  const mapped: PaperCandidate[] = rawItems
+    .filter((item) => Boolean(item.title?.trim()))
+    .map((item, idx) => {
+      const doi = normalizeDoi(item.externalIds?.DOI);
+      const journalName = item.journal?.name || item.venue || null;
+      return {
+        tempId: `s2-${item.paperId ?? idx}-${page}`,
+        openAlexId: null,
+        doi,
+        title: item.title!.trim(),
+        authors: (item.authors ?? [])
+          .map((a) => a.name?.trim())
+          .filter((n): n is string => Boolean(n)),
+        publicationYear: item.year ?? null,
+        abstract: item.abstract?.trim() || item.tldr?.text?.trim() || null,
+        journalName,
+        journalIssn: null,
+        openAlexSourceId: null,
+        oaPdfUrl: item.openAccessPdf?.url ?? null,
+        landingUrl: item.url ?? (doi ? `https://doi.org/${doi}` : null),
+        citationCount: item.citationCount ?? 0,
+        referencedCount: item.referenceCount ?? 0,
+        referencedWorks: [],
+        journalTier: null,
+        sourceDb: "OTHER_IMPORT" as const,
+      };
+    });
+
+  const enriched = await attachJournalTiers(mapped);
+  return {
+    results: enriched,
+    totalOpenAlexHits: json.total ?? enriched.length,
+    filteredCount: enriched.length,
+    page,
+    perPage,
+    cached: false,
+    usedBroadTierFilter: false,
+    compiledOpenAlexUrl: url.toString(),
+  };
+}
+
+/**
+ * DOAJ (Directory of Open Access Journals) public search API.
+ * 100% free, no API key required, peer-reviewed Open Access across all fields.
+ */
+export async function searchDoajPapers(
+  query: string,
+  filters: SynthSearchFilters = {},
+): Promise<SynthSearchResponse> {
+  const page = Math.max(1, filters.page ?? 1);
+  const perPage = Math.min(100, Math.max(10, filters.perPage ?? 20));
+  const cleaned = query.trim() || "systematic review";
+
+  const url = new URL(
+    `https://doaj.org/api/search/articles/${encodeURIComponent(cleaned)}`,
+  );
+  url.searchParams.set("page", String(page));
+  url.searchParams.set("pageSize", String(perPage));
+
+  const res = await fetch(url.toString(), {
+    headers: { "User-Agent": USER_AGENT, Accept: "application/json" },
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+  });
+
+  if (!res.ok) {
+    throw new Error(`DOAJ search failed (${res.status}).`);
+  }
+
+  const json = (await res.json()) as {
+    total?: number;
+    results?: Array<{
+      id?: string;
+      bibjson?: {
+        title?: string;
+        abstract?: string;
+        year?: string;
+        author?: Array<{ name?: string }>;
+        identifier?: Array<{ type?: string; id?: string }>;
+        journal?: { title?: string; issns?: string[] };
+        link?: Array<{ type?: string; url?: string; content_type?: string }>;
+      };
+    }>;
+  };
+
+  const mapped: PaperCandidate[] = (json.results ?? [])
+    .map((entry, idx) => {
+      const b = entry.bibjson;
+      const title = b?.title?.trim();
+      if (!title) return null;
+
+      const doiRaw = b?.identifier?.find((i) => i.type?.toLowerCase() === "doi")?.id;
+      const doi = normalizeDoi(doiRaw);
+      const issn = b?.journal?.issns?.[0] ?? null;
+      const fulltext = b?.link?.find((l) => l.type?.toLowerCase() === "fulltext")?.url ?? null;
+      const yearNum = b?.year ? Number.parseInt(b.year, 10) : NaN;
+
+      return {
+        tempId: `doaj-${entry.id ?? idx}-${page}`,
+        openAlexId: null,
+        doi,
+        title,
+        authors: (b?.author ?? [])
+          .map((a) => a.name?.trim())
+          .filter((n): n is string => Boolean(n)),
+        publicationYear: Number.isFinite(yearNum) ? yearNum : null,
+        abstract: b?.abstract?.trim() || null,
+        journalName: b?.journal?.title?.trim() || null,
+        journalIssn: issn,
+        openAlexSourceId: null,
+        oaPdfUrl: fulltext && fulltext.toLowerCase().includes(".pdf") ? fulltext : null,
+        landingUrl: fulltext ?? (doi ? `https://doi.org/${doi}` : null),
+        citationCount: 0,
+        referencedCount: 0,
+        referencedWorks: [],
+        journalTier: null,
+        sourceDb: "OTHER_IMPORT" as const,
+      };
+    })
+    .filter((x): x is NonNullable<typeof x> => Boolean(x));
+
+  const enriched = await attachJournalTiers(mapped);
+  return {
+    results: enriched,
+    totalOpenAlexHits: json.total ?? enriched.length,
+    filteredCount: enriched.length,
     page,
     perPage,
     cached: false,

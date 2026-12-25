@@ -97,7 +97,13 @@ const SurveyDetailPage = async ({
   const related = await getRelatedContent("RESEARCH_SURVEY", survey.id);
 
   const isOwner = user?.id === survey.author?.id;
-  const isOpen = survey.status === "OPEN";
+  const isExpired = Boolean(survey.closesAt && new Date(survey.closesAt) <= new Date());
+  const isQuotaReached = Boolean(
+    survey.responseQuota &&
+      survey.totalResponses >= survey.responseQuota &&
+      !hasResponded,
+  );
+  const isOpen = survey.status === "OPEN" && !isExpired && !isQuotaReached;
 
   // Deserialize JSON columns so the client form receives plain typed arrays.
   const responseQuestions = survey.questions.map((q) => ({
@@ -339,7 +345,11 @@ const SurveyDetailPage = async ({
       {!isOpen && (
         <div className="mt-8 rounded-2xl border border-slate-200 bg-slate-50 p-8 text-center">
           <p className="text-slate-500 font-medium">
-            This survey is closed for responses.
+            {isQuotaReached
+              ? "This survey has reached its target response quota."
+              : isExpired
+                ? "This survey has passed its closing date."
+                : "This survey is closed for responses."}
           </p>
           {survey.shareData && (
             <Link

@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { formatPaperSessionLabel } from "@/lib/format";
+import { formatPaperSessionLabel, formatPaperTitle } from "@/lib/format";
+import {
+  escapeCurrencyDollars,
+  repairCorruptedLatex,
+  stripMarkdownForSnippet,
+} from "@/lib/exam-prep/exam-text.mjs";
 import {
   evaluateCutoffStatus,
   getCutoffReference,
@@ -86,5 +91,46 @@ describe("SM-2 local spaced repetition helpers", () => {
       15,
     );
     expect(due).toEqual(["q3", "q1"]);
+  });
+});
+
+describe("Batch A LaTeX, currency, snippet, and title helpers", () => {
+  it("repairs control-char and stripped LaTeX commands", () => {
+    expect(repairCorruptedLatex("\frac{100}{240}\times100=41.67%")).toBe(
+      "\\frac{100}{240}\\times100=41.67%",
+    );
+    expect(repairCorruptedLatex("rac{100}{240} imes 100 = 41.67%")).toBe(
+      "\\frac{100}{240} \\times 100 = 41.67%",
+    );
+  });
+
+  it("escapes currency dollar prose without breaking real math", () => {
+    const prose = "Contribution is $80. Total contribution = $80,000 for 1000 units.";
+    expect(escapeCurrencyDollars(prose)).toContain("\\$80. Total contribution = \\$");
+
+    const math = "Formula: $\\frac{100}{240} \\times 100 = 41.67\\%$ and $x^2 + 1 = 0$.";
+    expect(escapeCurrencyDollars(math)).toBe(math);
+
+    const block = "$$\\frac{a}{b} = c$$";
+    expect(escapeCurrencyDollars(block)).toBe(block);
+  });
+
+  it("strips markdown table pipes and dividers from paper snippets", () => {
+    const raw =
+      "Match List-I with List-II:\n| LIST-I | LIST-II |\n|:--- |:--- |\n| A. One | I. First |";
+    const snippet = stripMarkdownForSnippet(raw, 180);
+    expect(snippet).not.toContain("|");
+    expect(snippet).not.toContain(":---");
+    expect(snippet).toContain("LIST-I");
+    expect(snippet).toContain("A. One");
+  });
+
+  it("appends missing year in formatPaperTitle without duplicating", () => {
+    expect(
+      formatPaperTitle({ title: "UGC-NET Commerce 3 January Morning", year: 2026 }),
+    ).toBe("UGC-NET Commerce 3 January Morning 2026");
+    expect(formatPaperTitle({ title: "GATE DA 2026", year: 2026 })).toBe(
+      "GATE DA 2026",
+    );
   });
 });

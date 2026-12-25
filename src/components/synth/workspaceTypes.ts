@@ -130,6 +130,12 @@ export interface WorkspaceProjectDTO {
   fullTextAssessed: number;
   excludedFullText: number;
   includedCount: number;
+  qualityAppraisalJson?: unknown;
+  metaAnalysisJson?: unknown;
+  zenodoDepositId?: string | null;
+  zenodoDoi?: string | null;
+  zenodoRecordUrl?: string | null;
+  zenodoMintedAt?: string | Date | null;
   collaborators: WorkspaceCollaboratorDTO[];
   searchLogs: WorkspaceSearchLogDTO[];
   columns: WorkspaceColumnDTO[];

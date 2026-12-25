@@ -48,7 +48,7 @@ export function SynthWorkspace({
 }: {
   initialProject: WorkspaceProjectDTO;
   currentUserId: string;
-  initialRole: "OWNER" | "REVIEWER" | "VIEWER";
+  initialRole: "OWNER" | "ADJUDICATOR" | "REVIEWER" | "VIEWER";
 }) {
   const { toast } = useToast();
   const router = useRouter();
@@ -301,10 +301,18 @@ export function SynthWorkspace({
               : null
           }
           searchLogs={project.searchLogs}
+          reviewPapers={project.papers.map((p) => ({
+            id: p.id,
+            title: p.work.title,
+            doi: p.work.doi,
+            publicationYear: p.work.publicationYear,
+            finalStatus: p.finalStatus,
+          }))}
           onImported={async () => {
             await refresh();
             selectTab("screen");
           }}
+          onDuplicatesMerged={refresh}
         />
       </div>
 
@@ -332,7 +340,11 @@ export function SynthWorkspace({
       {tab === "synthesis" && <SynthesisTab project={project} />}
 
       {tab === "prisma" && (
-        <PrismaExportsTab project={project} counts={prismaCounts} />
+        <PrismaExportsTab
+          project={project}
+          counts={prismaCounts}
+          isOwner={isOwner}
+        />
       )}
 
       {/* Project Settings Modal */}

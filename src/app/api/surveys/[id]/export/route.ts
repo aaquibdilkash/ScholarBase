@@ -12,7 +12,7 @@ import { queueExportJob } from "@/lib/exports/qstash";
 export const dynamic = "force-dynamic";
 
 const querySchema = z.object({
-  format: z.enum(["csv", "xlsx"]).default("xlsx"),
+  format: z.enum(["csv", "xlsx", "numeric_csv"]).default("xlsx"),
 });
 
 export async function GET(

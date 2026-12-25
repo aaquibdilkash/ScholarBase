@@ -1,11 +1,16 @@
 import { getEnrichmentStore, type SynthStore } from "./local-store";
-import { aiApiKeys, hasAvailableAiKey, pickAiApiKey } from "@/lib/ai-keys";
+import {
+  aiApiKeys,
+  hasAvailableAiKey,
+  pickAiApiKey,
+  type AiProvider,
+} from "@/lib/ai-keys";
 import prisma from "@/lib/db";
 import { acquireLease, LEASE_TTL_MS } from "@/lib/lease";
 import { createSynthSlug } from "./access";
 import { EXTRACTION_PRESETS } from "./constants";
 import { MAX_GROQ_PAPER_TEXT } from "./constants";
-import { extractGroundedMatrixCells, type ExtractionAiProvider } from "./extractor";
+import { extractGroundedMatrixCells } from "./extractor";
 import {
   extractOaPdfInMemory,
   isHostRefusalOaFailure,
@@ -138,13 +143,13 @@ export type SynthSeoEnrichResult =
       skippedUnverified?: number;
       alreadyEnriched?: number;
       mode?: "all_time" | "recent_2020";
-      providersUsed?: Record<ExtractionAiProvider, number>;
+      providersUsed?: Record<AiProvider, number>;
       /**
        * Verbatim-quote count each provider produced. `providersUsed` says who
        * ran, this says who extracted well, which is the only way to settle
        * "is Gemini better" with data.
        */
-      providerVerifiedQuotes?: Record<ExtractionAiProvider, number>;
+      providerVerifiedQuotes?: Record<AiProvider, number>;
       skippedReason?: string;
     }
   | { success: false; reason: "locked" | "redis_unavailable" };
@@ -284,11 +289,11 @@ async function withAiSlot<T>(task: () => Promise<T>): Promise<T> {
 }
 
 function providerOrder(
-  providers: ExtractionAiProvider[],
+  providers: AiProvider[],
   textLength: number,
-): ExtractionAiProvider[] {
+): AiProvider[] {
   if (providers.length <= 1) return providers;
-  const preferred: ExtractionAiProvider =
+  const preferred: AiProvider =
     textLength <= MAX_GROQ_PAPER_TEXT ? "groq" : "gemini";
   const rest = providers.filter((provider) => provider !== preferred);
   return providers.includes(preferred) ? [preferred, ...rest] : rest;
@@ -555,7 +560,7 @@ export async function runSynthSeoEnrichment(options?: {
     return { success: false, reason: "redis_unavailable" };
   }
 
-  const activeProviders: ExtractionAiProvider[] = [];
+  const activeProviders: AiProvider[] = [];
   if (hasGeminiKey) activeProviders.push("gemini");
   if (hasGroqKey) activeProviders.push("groq");
 
@@ -579,8 +584,8 @@ export async function runSynthSeoEnrichment(options?: {
   let aiFailed = 0;
   const aiFailedReasons: Partial<Record<AiFailureReason, number>> = {};
   let skippedUnverified = 0;
-  const providersUsed: Record<ExtractionAiProvider, number> = { gemini: 0, groq: 0 };
-  const providerVerifiedQuotes: Record<ExtractionAiProvider, number> = {
+  const providersUsed: Record<AiProvider, number> = { gemini: 0, groq: 0 };
+  const providerVerifiedQuotes: Record<AiProvider, number> = {
     gemini: 0,
     groq: 0,
   };

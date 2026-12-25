@@ -59,6 +59,18 @@ function twoSidedP(z: number): number {
   return Math.max(0, Math.min(1, 2 * (1 - normalCdf(Math.abs(z)))));
 }
 
+/**
+ * Journal-ready p-value formatting. Never outputs literal "p = 0";
+ * tiny p-values are reported as "< 0.001" (or "< 0.0001" when requested).
+ */
+export function formatPValue(p: number | null | undefined, includePrefix = true): string {
+  if (p === null || p === undefined || !Number.isFinite(p)) return "—";
+  const prefix = includePrefix ? "p " : "";
+  if (p < 0.0001) return `${prefix}< 0.0001`;
+  if (p < 0.001) return `${prefix}< 0.001`;
+  return `${prefix}= ${p.toFixed(3)}`;
+}
+
 export function runMetaAnalysis(rawStudies: MetaStudyInput[]): MetaAnalysisOutput | null {
   const valid = rawStudies.filter(
     (s) =>
@@ -182,4 +194,123 @@ export function runLeaveOneOut(
     });
   }
   return results;
+}
+
+export interface ComputedEffectSize {
+  effect: number;
+  standardError: number;
+  metric: string;
+}
+
+/**
+ * Continuous two-group comparison: Mean, SD, N -> Hedges' g (small-sample corrected SMD).
+ */
+export function computeHedgesG(params: {
+  mean1: number;
+  sd1: number;
+  n1: number;
+  mean2: number;
+  sd2: number;
+  n2: number;
+}): ComputedEffectSize | null {
+  const { mean1, sd1, n1, mean2, sd2, n2 } = params;
+  if (
+    !Number.isFinite(mean1) || !Number.isFinite(sd1) || !Number.isFinite(n1) ||
+    !Number.isFinite(mean2) || !Number.isFinite(sd2) || !Number.isFinite(n2) ||
+    sd1 < 0 || sd2 < 0 || n1 < 2 || n2 < 2
+  ) {
+    return null;
+  }
+  const df = n1 + n2 - 2;
+  const pooledVar = ((n1 - 1) * sd1 * sd1 + (n2 - 1) * sd2 * sd2) / df;
+  if (pooledVar <= 0) return null;
+  const sdPooled = Math.sqrt(pooledVar);
+  const d = (mean1 - mean2) / sdPooled;
+  const j = 1 - 3 / (4 * df - 1);
+  const g = d * j;
+  const vg = (n1 + n2) / (n1 * n2) + (g * g) / (2 * (n1 + n2));
+  const se = Math.sqrt(vg);
+  if (!Number.isFinite(g) || !Number.isFinite(se) || se <= 0) return null;
+  return {
+    effect: Number(g.toFixed(4)),
+    standardError: Number(se.toFixed(4)),
+    metric: "Hedges' g",
+  };
+}
+
+/**
+ * Binary 2x2 table: Events/Total -> log Odds Ratio or log Risk Ratio.
+ * Applies Haldane-Anscombe (+0.5) continuity correction if any cell is 0.
+ */
+export function computeBinaryEffect(params: {
+  events1: number;
+  total1: number;
+  events2: number;
+  total2: number;
+  type: "or" | "rr";
+}): ComputedEffectSize | null {
+  const { events1, total1, events2, total2, type } = params;
+  if (
+    !Number.isFinite(events1) || !Number.isFinite(total1) ||
+    !Number.isFinite(events2) || !Number.isFinite(total2) ||
+    total1 <= 0 || total2 <= 0 ||
+    events1 < 0 || events1 > total1 ||
+    events2 < 0 || events2 > total2
+  ) {
+    return null;
+  }
+  let a = events1;
+  let b = total1 - events1;
+  let c = events2;
+  let d = total2 - events2;
+  let n1 = total1;
+  let n2 = total2;
+
+  if (a === 0 || b === 0 || c === 0 || d === 0) {
+    a += 0.5;
+    b += 0.5;
+    c += 0.5;
+    d += 0.5;
+    n1 += 1;
+    n2 += 1;
+  }
+
+  if (type === "or") {
+    const logOr = Math.log((a * d) / (b * c));
+    const se = Math.sqrt(1 / a + 1 / b + 1 / c + 1 / d);
+    return {
+      effect: Number(logOr.toFixed(4)),
+      standardError: Number(se.toFixed(4)),
+      metric: "log OR",
+    };
+  }
+
+  const logRr = Math.log((a / n1) / (c / n2));
+  const se = Math.sqrt(1 / a - 1 / n1 + 1 / c - 1 / n2);
+  if (!Number.isFinite(logRr) || !Number.isFinite(se) || se <= 0) return null;
+  return {
+    effect: Number(logRr.toFixed(4)),
+    standardError: Number(se.toFixed(4)),
+    metric: "log RR",
+  };
+}
+
+/**
+ * Correlation coefficient r and sample size N -> Fisher's z + SE.
+ */
+export function computeFishersZ(params: {
+  r: number;
+  n: number;
+}): ComputedEffectSize | null {
+  const { r, n } = params;
+  if (!Number.isFinite(r) || !Number.isFinite(n) || r <= -1 || r >= 1 || n < 4) {
+    return null;
+  }
+  const z = 0.5 * Math.log((1 + r) / (1 - r));
+  const se = 1 / Math.sqrt(n - 3);
+  return {
+    effect: Number(z.toFixed(4)),
+    standardError: Number(se.toFixed(4)),
+    metric: "Fisher's z",
+  };
 }

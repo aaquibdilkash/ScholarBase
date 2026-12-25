@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import QRCode from "qrcode";
-import { Download, QrCode, Share2, X } from "lucide-react";
+import { Check, Copy, Download, QrCode, Share2, X } from "lucide-react";
 import { ShareButton } from "@/components/interactions/ShareButton";
 import { getSurveyShareUrl, SURVEY_SHARE_ORIGIN } from "@/lib/surveys/share";
 
@@ -10,8 +10,18 @@ export function SurveyQrCode({ surveyId, surveyTitle }: { surveyId: string; surv
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [copiedKey, setCopiedKey] = useState<"focus" | "prolific" | "embed" | null>(null);
   const [shareOrigin, setShareOrigin] = useState(SURVEY_SHARE_ORIGIN);
   const shareUrl = getSurveyShareUrl(surveyId, shareOrigin);
+  const focusUrl = `${shareOrigin.replace(/\/+$/, "")}/s/${encodeURIComponent(surveyId)}`;
+  const prolificUrl = `${focusUrl}?PROLIFIC_PID={{%PROLIFIC_PID%}}&STUDY_ID={{%STUDY_ID%}}&SESSION_ID={{%SESSION_ID%}}`;
+  const iframeSnippet = `<iframe src="${focusUrl}" width="100%" height="720" style="border:0;border-radius:12px;" title="${surveyTitle.replace(/"/g, "&quot;")}"></iframe>`;
+
+  const copySnippet = (key: "focus" | "prolific" | "embed", text: string) => {
+    void navigator.clipboard?.writeText(text);
+    setCopiedKey(key);
+    setTimeout(() => setCopiedKey((prev) => (prev === key ? null : prev)), 2000);
+  };
 
   useEffect(() => {
     // The browser origin automatically selects localhost, staging, or
@@ -87,6 +97,45 @@ export function SurveyQrCode({ surveyId, surveyTitle }: { surveyId: string; surv
             </div>
             <p className="break-all text-xs font-semibold text-blue-700 dark:text-blue-300">{shareUrl}</p>
             <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Powered by ScholarBase</p>
+
+            <div className="mt-3 space-y-2 border-t border-slate-200 pt-3 text-left dark:border-slate-700">
+              <button
+                type="button"
+                onClick={() => copySnippet("focus", focusUrl)}
+                className="flex w-full items-center justify-between rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+              >
+                <span>Copy distraction-free link (/s/...)</span>
+                {copiedKey === "focus" ? (
+                  <Check className="h-3.5 w-3.5 text-emerald-600" />
+                ) : (
+                  <Copy className="h-3.5 w-3.5 text-slate-400" />
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => copySnippet("prolific", prolificUrl)}
+                className="flex w-full items-center justify-between rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+              >
+                <span>Copy Prolific URL (auto-captures PID)</span>
+                {copiedKey === "prolific" ? (
+                  <Check className="h-3.5 w-3.5 text-emerald-600" />
+                ) : (
+                  <Copy className="h-3.5 w-3.5 text-slate-400" />
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => copySnippet("embed", iframeSnippet)}
+                className="flex w-full items-center justify-between rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+              >
+                <span>Copy &lt;iframe&gt; embed code</span>
+                {copiedKey === "embed" ? (
+                  <Check className="h-3.5 w-3.5 text-emerald-600" />
+                ) : (
+                  <Copy className="h-3.5 w-3.5 text-slate-400" />
+                )}
+              </button>
+            </div>
 
             <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:justify-center">
               <button

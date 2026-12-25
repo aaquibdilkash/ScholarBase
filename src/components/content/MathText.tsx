@@ -3,6 +3,10 @@
 import { Fragment, useMemo } from "react";
 import katex from "katex";
 import "katex/dist/katex.min.css";
+import {
+  escapeCurrencyDollars,
+  repairCorruptedLatex,
+} from "@/lib/exam-prep/exam-text.mjs";
 
 /**
  * Inline LaTeX for plain-text fields (option labels, short snippets).
@@ -12,7 +16,7 @@ import "katex/dist/katex.min.css";
  * `$$...$$` from the exam importer. KaTeX escapes its input and runs with
  * `trust: false`, so the rendered HTML is safe to inject.
  */
-const MATH_SEGMENT = /(\$\$[\s\S]+?\$\$|\$[^$\n]+?\$)/g;
+const MATH_SEGMENT = /(\$\$[\s\S]+?\$\$|(?<!\\)\$[^$\n]+?(?<!\\)\$)/g;
 
 export function MathText({
   text,
@@ -21,7 +25,10 @@ export function MathText({
   text: string;
   className?: string;
 }) {
-  const parts = useMemo(() => text.split(MATH_SEGMENT), [text]);
+  const parts = useMemo(() => {
+    const safe = escapeCurrencyDollars(repairCorruptedLatex(text));
+    return safe.split(MATH_SEGMENT);
+  }, [text]);
 
   return (
     <span className={className}>
@@ -36,7 +43,7 @@ export function MathText({
           part.length > 2;
 
         if (!isBlock && !isInline) {
-          return <Fragment key={index}>{part}</Fragment>;
+          return <Fragment key={index}>{part.replace(/\\\$/g, "$")}</Fragment>;
         }
 
         return (

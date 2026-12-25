@@ -144,6 +144,7 @@ export function FreeToolsSuite({
   const [previewLoading, setPreviewLoading] = useState(false);
   const [previewHasRun, setPreviewHasRun] = useState(false);
   const [previewResults, setPreviewResults] = useState<PaperCandidate[]>([]);
+  const [previewTotalHits, setPreviewTotalHits] = useState<number | null>(null);
   const [pasteText, setPasteText] = useState("");
 
   const compiledQueries = useMemo(() => compileAllDatabaseQueries(blocks), [blocks]);
@@ -257,9 +258,16 @@ export function FreeToolsSuite({
       perPage: "10",
     });
     fetch(`/api/synth/search?${params.toString()}`, { signal: controller.signal })
-      .then((res) => (res.ok ? (res.json() as Promise<{ results?: PaperCandidate[] }>) : null))
+      .then((res) =>
+        res.ok
+          ? (res.json() as Promise<{ results?: PaperCandidate[]; totalOpenAlexHits?: number }>)
+          : null,
+      )
       .then((data) => {
         if (data?.results) setPreviewResults(data.results);
+        if (typeof data?.totalOpenAlexHits === "number") {
+          setPreviewTotalHits(data.totalOpenAlexHits);
+        }
       })
       .catch(() => {})
       .finally(() => {
@@ -282,12 +290,19 @@ export function FreeToolsSuite({
       if (scopedJournal) params.set("journalId", scopedJournal.id);
       appendJournalFiltersToSearchParams(params, filters);
       const res = await fetch(`/api/synth/search?${params.toString()}`);
-      const data = (await res.json()) as { results?: PaperCandidate[]; error?: string };
+      const data = (await res.json()) as {
+        results?: PaperCandidate[];
+        totalOpenAlexHits?: number;
+        error?: string;
+      };
       if (!res.ok) {
         toast(data.error || "Search preview failed.", "error");
         return;
       }
       setPreviewResults(data.results ?? []);
+      setPreviewTotalHits(
+        typeof data.totalOpenAlexHits === "number" ? data.totalOpenAlexHits : null,
+      );
       setPreviewHasRun(true);
     } catch {
       toast("Network error while previewing OpenAlex.", "error");
@@ -796,7 +811,10 @@ export function FreeToolsSuite({
             <div className="space-y-2.5">
               <div className="flex flex-col gap-2 rounded-2xl border border-slate-200/80 bg-slate-50/70 px-3.5 py-2.5 sm:flex-row sm:items-center sm:justify-between dark:border-slate-800 dark:bg-slate-950/60">
                 <span className="text-xs font-semibold text-slate-600 dark:text-slate-300 sm:text-sm">
-                  {previewResults.length} OpenAlex papers — click a title to open the record, or send any paper into a review workspace to screen &amp; extract:
+                  {previewTotalHits && previewTotalHits > previewResults.length
+                    ? `Showing ${previewResults.length} of ${previewTotalHits.toLocaleString()} OpenAlex hits (preview)`
+                    : `${previewResults.length} OpenAlex papers (preview)`}{" "}
+                  — send any paper into a review workspace, or open a workspace for full paginated search:
                 </span>
                 {projects.length > 0 && (
                   <div className="flex min-w-0 w-full items-center gap-2 sm:w-auto sm:shrink-0">
@@ -915,6 +933,41 @@ export function FreeToolsSuite({
                   </article>
                 );
               })}
+
+              {/* Conversion CTA into full paginated workspace search */}
+              <div className="flex flex-col items-start justify-between gap-3 rounded-2xl border border-sky-500/30 bg-sky-500/5 px-4 py-3.5 sm:flex-row sm:items-center dark:bg-sky-950/25">
+                <div className="space-y-0.5">
+                  <p className="text-xs font-bold text-slate-900 dark:text-white sm:text-sm">
+                    Want full paginated results for free?
+                  </p>
+                  <p className="text-xs text-slate-600 dark:text-slate-300">
+                    Open a free Scholar Synth workspace to browse 10, 20, or 40 results per page across OpenAlex, Semantic Scholar, PubMed, Europe PMC, Crossref, DOAJ &amp; arXiv with bulk import.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!user) {
+                      openAuthModal("/synth");
+                      return;
+                    }
+                    if (projects.length > 0 && targetProjectId && targetProjectId !== "__new__") {
+                      router.push(`/synth/${targetProjectId}`);
+                      return;
+                    }
+                    window.dispatchEvent(new CustomEvent("scholarsynth:open-create"));
+                    document
+                      .getElementById("synth-workspace-top")
+                      ?.scrollIntoView({ behavior: "smooth" });
+                  }}
+                  className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-sky-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-sky-500 sm:text-sm"
+                >
+                  {projects.length > 0 && targetProjectId !== "__new__"
+                    ? "Open Workspace"
+                    : "Create Free Workspace"}
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </button>
+              </div>
             </div>
           )}
         </div>

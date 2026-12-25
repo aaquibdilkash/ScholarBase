@@ -207,6 +207,7 @@ export interface SurveyResults {
     failedAttentionChecks: number;
     isSpeeder: boolean;
     meta: Record<string, string> | null;
+    answers?: Record<string, unknown>;
   }>;
 }
 

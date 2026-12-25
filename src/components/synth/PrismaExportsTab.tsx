@@ -1,7 +1,10 @@
 "use client";
 
-import { useMemo } from "react";
-import { AlertTriangle, Download, FileSpreadsheet, FileText } from "lucide-react";
+import { useMemo, useState } from "react";
+import { AlertTriangle, Award, Download, ExternalLink, FileSpreadsheet, FileText, Loader2 } from "lucide-react";
+import { mintPrismaZenodoDoiAction } from "@/app/actions/synth";
+import { SafeExternalLink } from "@/components/ui/SafeExternalLink";
+import { useToast } from "@/components/ui/Toast";
 import { escapeHtml } from "@/lib/html";
 import { buildPrismaMethodsParagraph } from "@/lib/synth/prisma";
 import type { Prisma2020Counts } from "@/lib/synth/types";
@@ -18,10 +21,34 @@ import type { WorkspaceProjectDTO } from "./workspaceTypes";
 export function PrismaExportsTab({
   project,
   counts,
+  isOwner = false,
 }: {
   project: WorkspaceProjectDTO;
   counts: Prisma2020Counts;
+  isOwner?: boolean;
 }) {
+  const { toast } = useToast();
+  const [mintingDoi, setMintingDoi] = useState(false);
+  const [mintedDoi, setMintedDoi] = useState<{ doi: string; recordUrl: string } | null>(
+    project.zenodoDoi && project.zenodoRecordUrl
+      ? { doi: project.zenodoDoi, recordUrl: project.zenodoRecordUrl }
+      : null,
+  );
+
+  const handleMintZenodoDoi = async () => {
+    setMintingDoi(true);
+    try {
+      const res = await mintPrismaZenodoDoiAction(project.id);
+      if (!res.success) {
+        toast(res.error, "error");
+        return;
+      }
+      setMintedDoi(res.data);
+      toast(`Minted Zenodo DOI: ${res.data.doi}`, "success");
+    } finally {
+      setMintingDoi(false);
+    }
+  };
   const exportablePapers: ExportablePaperRow[] = useMemo(() => {
     const colKeyById = new Map(project.columns.map((c) => [c.id, c.key]));
     return project.papers.map((p) => {
@@ -366,6 +393,47 @@ export function PrismaExportsTab({
             </div>
           </div>
         </div>
+      </div>
+
+      {/* One-Click Open Science Zenodo DOI Minting */}
+      <div className="flex flex-col gap-3 rounded-3xl border border-emerald-500/30 bg-emerald-500/5 p-5 sm:flex-row sm:items-center sm:justify-between dark:bg-emerald-950/20">
+        <div className="space-y-1">
+          <h3 className="flex items-center gap-2 text-sm font-bold text-emerald-900 dark:text-emerald-200">
+            <Award className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+            Open Science Audit Archive (Zenodo DOI)
+          </h3>
+          <p className="text-xs text-emerald-800/85 dark:text-emerald-300/85 sm:text-sm">
+            Archive your protocol, PRISMA-S queries, screening decisions, Risk of Bias appraisal, meta-analysis inputs, and extraction matrix with a citable DOI for your journal submission.
+          </p>
+          {mintedDoi && (
+            <SafeExternalLink
+              url={mintedDoi.recordUrl}
+              className="mt-1 inline-flex items-center gap-1 font-mono text-xs font-bold text-emerald-700 underline dark:text-emerald-300"
+            >
+              doi.org/{mintedDoi.doi} <ExternalLink className="h-3 w-3" />
+            </SafeExternalLink>
+          )}
+        </div>
+        {!mintedDoi && isOwner && (
+          <button
+            type="button"
+            disabled={mintingDoi}
+            onClick={() => void handleMintZenodoDoi()}
+            className="inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-50 sm:text-sm"
+          >
+            {mintingDoi ? (
+              <>
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                Minting DOI…
+              </>
+            ) : (
+              <>
+                <Award className="h-3.5 w-3.5" />
+                Mint Zenodo DOI
+              </>
+            )}
+          </button>
+        )}
       </div>
     </div>
   );

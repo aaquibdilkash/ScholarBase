@@ -6,7 +6,8 @@ import { andWhereClauses, buildFilterWhere } from "@/lib/list-filters/where";
 import { matchesJournalFilterSpec } from "./filters";
 import type { JournalTierBadge, SynthSearchFilters } from "./types";
 
-const MEMORY_CACHE_TTL_MS = 60 * 60 * 1000; // 1 hour
+const MEMORY_CACHE_TTL_MS = 60 * 60 * 1000; // 1 hour for hits
+const MEMORY_CACHE_MISS_TTL_MS = 2 * 60 * 1000; // 2 min for misses so newly seeded journals appear quickly
 const MEMORY_CACHE_MAX_ENTRIES = 4000;
 
 export interface JournalTierLookup {
@@ -51,7 +52,8 @@ function setCached(key: string, badge: JournalTierBadge | null): void {
     const firstKey = memoryCache.keys().next().value;
     if (firstKey) memoryCache.delete(firstKey);
   }
-  memoryCache.set(key, { badge, expiresAt: Date.now() + MEMORY_CACHE_TTL_MS });
+  const ttl = badge === null ? MEMORY_CACHE_MISS_TTL_MS : MEMORY_CACHE_TTL_MS;
+  memoryCache.set(key, { badge, expiresAt: Date.now() + ttl });
 }
 
 export function normalizeOpenAlexSourceId(raw: string | null | undefined): string | null {

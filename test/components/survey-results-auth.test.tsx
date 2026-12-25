@@ -10,6 +10,9 @@ const fetchMock = vi.fn();
 vi.mock("@/components/interactions/AuthModal", () => ({
   useAuthModal: () => ({ openAuthModal }),
 }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
+}));
 vi.mock("@/hooks/useUser", () => ({
   useUser: () => ({ user: null, loading: false }),
 }));

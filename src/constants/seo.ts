@@ -582,7 +582,7 @@ export const LIST_PAGE_TEXT = {
     learn: {
         title: "Learning Zone",
         description:
-            "Free UGC-NET preparation hub — attempt timed CBT mocks and practice unit-wise PYQs with peer explanations.",
+            "Free UGC-NET, CSIR-NET & GATE preparation hub — attempt timed CBT mocks and practice unit-wise PYQs with peer explanations.",
     },
     grants: {
         title: "Research Grants",

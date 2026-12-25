@@ -15,7 +15,12 @@ async function runSurveyExport(jobId: string) {
   if (!job) throw new Error("Job not found");
   const params = (job.params ?? {}) as Record<string, unknown>;
   const surveyId = String(params.surveyId ?? "");
-  const format = params.format === "csv" ? "csv" : "xlsx";
+  const format =
+    params.format === "csv"
+      ? "csv"
+      : params.format === "numeric_csv"
+        ? "numeric_csv"
+        : "xlsx";
   const userId = job.userId;
   const anonymizeForced = params.anonymize === true;
 
@@ -26,6 +31,7 @@ async function runSurveyExport(jobId: string) {
     select: {
       title: true,
       privacy: true,
+      timestampPrivacy: true,
       authorId: true,
       shareData: true,
       questions: {
@@ -47,6 +53,7 @@ async function runSurveyExport(jobId: string) {
   const exportSurvey = {
     title: survey.title,
     privacy: survey.privacy,
+    timestampPrivacy: survey.timestampPrivacy,
     questions: survey.questions.map((q) => ({
       id: q.id,
       type: q.type,
@@ -77,6 +84,9 @@ async function runSurveyExport(jobId: string) {
         completedAt: true,
         consentedAt: true,
         isAnonymous: true,
+        assignedCondition: true,
+        screenedOut: true,
+        meta: true,
         respondent: { select: { name: true, handle: true } },
         answers: { select: { questionId: true, value: true } },
       },
@@ -96,10 +106,16 @@ async function runSurveyExport(jobId: string) {
     survey.privacy !== "ANONYMOUS" &&
     (safeResponses as { isAnonymous: boolean }[]).some((r) => !r.isAnonymous);
 
-  const ext = format === "csv" ? "csv" : "xlsx";
+  const ext = format === "csv" || format === "numeric_csv" ? "csv" : "xlsx";
   const objectPath = exportObjectPath(userId, jobId, ext);
 
-  if (format === "csv") {
+  if (format === "numeric_csv") {
+    const { buildNumericCsv } = await import("@/lib/surveys/export");
+    const csv = buildNumericCsv(exportSurvey as never, safeResponses as never);
+    const buf = Buffer.from(csv, "utf8");
+    const up = await uploadExportObject(objectPath, buf, "text/csv; charset=utf-8");
+    if (up.error) throw new Error(up.error);
+  } else if (format === "csv") {
     const { toCsv, buildRawData } = await import("@/lib/surveys/export");
     const rows = buildRawData(exportSurvey as never, safeResponses as never, includeIdentity, anonymize);
     const csv = toCsv(rows);

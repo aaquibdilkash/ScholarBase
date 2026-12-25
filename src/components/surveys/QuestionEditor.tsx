@@ -40,7 +40,7 @@ export const QUESTION_TYPES = [
 ];
 
 const CHOICE_TYPES = ["MULTIPLE_CHOICE", "CHECKBOXES", "DROPDOWN"];
-const SHUFFLEABLE_TYPES = [...CHOICE_TYPES, "LIKERT_SCALE", "RANKING"];
+const SHUFFLEABLE_TYPES = [...CHOICE_TYPES, "LIKERT_SCALE", "RANKING", "MATRIX_LIKERT"];
 
 export const LIKERT_OPTIONS: Record<number, string[]> = {
   3: ["Disagree", "Neutral", "Agree"],
@@ -678,10 +678,15 @@ export function QuestionEditor({
               className="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
             />
             <span className="min-w-0 text-sm font-semibold text-slate-700 dark:text-slate-300">
-              Randomize option order per respondent
+              {isMatrix ? "Randomize row order per respondent" : "Randomize option order per respondent"}
             </span>
-            <InfoTooltip message="Prevents order bias: each respondent sees the options in a different, reproducible order." />
+            <InfoTooltip message="Prevents order bias: each respondent sees items in a different, reproducible order." />
           </label>
+        )}
+        {index > 0 && question.type !== "INFO_BLOCK" && (
+          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+            Tip: Type <code>{"{{Q1}}"}</code> in the title to pipe a respondent&rsquo;s earlier answer.
+          </p>
         )}
 
         {canBeAttentionCheck && (

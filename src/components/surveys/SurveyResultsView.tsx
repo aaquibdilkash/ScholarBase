@@ -3,10 +3,12 @@
 import { reportError } from "@/lib/report-error";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { ChevronDown, Copy, Download, Loader2, Trash2 } from "lucide-react";
 import type { QuestionResult, SurveyResults } from "@/types/survey";
 import { useToast } from "@/components/ui/Toast";
 import { useAuthModal } from "@/components/interactions/AuthModal";
+import { ConfirmationModal } from "@/components/ui/ConfirmationModal";
 import { useUser } from "@/hooks/useUser";
 import { deleteSurveyResponse } from "@/app/actions/surveys";
 import { buildSpssSyntax } from "@/lib/surveys/export";
@@ -17,7 +19,7 @@ import {
   generateApaMethodsParagraph,
 } from "@/lib/surveys/stats";
 
-type ExportFormat = "xlsx" | "csv";
+type ExportFormat = "xlsx" | "csv" | "numeric_csv";
 type ExportStatus = "QUEUED" | "RUNNING" | "DONE" | "FAILED";
 type StoredExportJob = { jobId: string; surveyId: string; format: ExportFormat };
 
@@ -62,14 +64,27 @@ export function SurveyResultsView({
   surveyId?: string;
 }) {
   const [activeQuestion, setActiveQuestion] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<"summary" | "responses">("summary");
+  const [activeTab, setActiveTab] = useState<"summary" | "responses" | "crosstab">("summary");
+  const [crosstabRowKey, setCrosstabRowKey] = useState<string>("__condition__");
+  const [crosstabColId, setCrosstabColId] = useState<string>(
+    () =>
+      survey?.questions.find(
+        (q) =>
+          q.type === "MULTIPLE_CHOICE" ||
+          q.type === "DROPDOWN" ||
+          q.type === "LIKERT_SCALE" ||
+          q.type === "RATING",
+      )?.id ?? "",
+  );
   const [deletedIds, setDeletedIds] = useState<Set<string>>(new Set());
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [exportJob, setExportJob] = useState<StoredExportJob | null>(null);
   const [startingFormat, setStartingFormat] = useState<ExportFormat | null>(null);
   const [exportStatus, setExportStatus] = useState<ExportStatus | null>(null);
   const [exportDownloadUrl, setExportDownloadUrl] = useState<string | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
+  const router = useRouter();
   const { toast } = useToast();
   const { openAuthModal } = useAuthModal();
   const { user, loading: authLoading } = useUser();
@@ -170,7 +185,7 @@ export function SurveyResultsView({
       if (exportStatus === "DONE" && exportDownloadUrl) {
         const tempLink = document.createElement("a");
         tempLink.href = exportDownloadUrl;
-        tempLink.download = `ScholarBase_${survey.title.replace(/[^a-zA-Z0-9_-]/g, "_")}.${format}`;
+        tempLink.download = `ScholarBase_${survey.title.replace(/[^a-zA-Z0-9_-]/g, "_")}${format === "numeric_csv" ? "_numeric.csv" : `.${format}`}`;
         document.body.appendChild(tempLink);
         tempLink.click();
         document.body.removeChild(tempLink);
@@ -389,7 +404,9 @@ export function SurveyResultsView({
       const res = await deleteSurveyResponse(surveyId, responseId);
       if (res.success) {
         setDeletedIds((prev) => new Set(prev).add(responseId));
+        setConfirmDeleteId(null);
         toast("Response removed.", "success");
+        router.refresh();
       } else {
         toast(res.error ?? "Failed to remove response.", "error");
       }
@@ -410,7 +427,7 @@ export function SurveyResultsView({
           <p className="text-sm text-slate-500 dark:text-slate-300">
             Total Responses:{" "}
             <strong className="text-slate-800 dark:text-white">
-              {totalResponses}
+              {Math.max(0, totalResponses - deletedIds.size)}
             </strong>
           </p>
         </div>
@@ -473,6 +490,19 @@ export function SurveyResultsView({
 
               <button
                 type="button"
+                onClick={() => handleDownload("numeric_csv")}
+                disabled={authLoading || exportStarting || exportInProgress || (!!exportJob && exportJob.format !== "numeric_csv")}
+                className="sb-button-soft text-sm inline-flex w-full min-w-0 max-w-full items-center justify-center gap-2 text-center disabled:opacity-50 min-[420px]:w-auto lg:whitespace-nowrap"
+              >
+                <Download className="h-5 w-5 shrink-0" />
+                <span className="flex min-w-0 flex-col items-center leading-tight">
+                  <span className="font-semibold">Numeric CSV</span>
+                  <span className="text-[11px] font-normal opacity-80">(for SPSS .sps)</span>
+                </span>
+              </button>
+
+              <button
+                type="button"
                 onClick={handleDownloadSpssSyntax}
                 className="sb-button-soft text-sm inline-flex w-full min-w-0 max-w-full items-center justify-center gap-2 text-center min-[420px]:w-auto lg:whitespace-nowrap"
               >
@@ -521,8 +551,167 @@ export function SurveyResultsView({
           >
             Individual Responses ({visibleIndividual.length})
           </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab("crosstab")}
+            className={`rounded-lg px-4 py-2 text-sm font-semibold transition ${
+              activeTab === "crosstab"
+                ? "bg-blue-600 text-white"
+                : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+            }`}
+          >
+            Cross-Tab
+          </button>
         </div>
       )}
+
+      {activeTab === "crosstab" && visibleIndividual.length > 0 && (() => {
+        const choiceQuestions = survey.questions.filter(
+          (q) =>
+            q.type === "MULTIPLE_CHOICE" ||
+            q.type === "DROPDOWN" ||
+            q.type === "LIKERT_SCALE" ||
+            q.type === "RATING",
+        );
+        const rowQ = choiceQuestions.find((q) => q.id === crosstabRowKey);
+        const colQ = choiceQuestions.find((q) => q.id === crosstabColId);
+        const matrix = new Map<string, Map<string, number>>();
+        const colLabels = new Set<string>();
+
+        if (colQ) {
+          for (const r of visibleIndividual) {
+            const rowLabel =
+              crosstabRowKey === "__condition__"
+                ? r.assignedCondition || "Unassigned"
+                : rowQ && r.answers && r.answers[rowQ.id] !== undefined
+                  ? mapValueToLabel(rowQ, r.answers[rowQ.id])
+                  : "No answer";
+            const colRaw = r.answers?.[colQ.id];
+            if (colRaw === undefined || colRaw === null || colRaw === "") continue;
+            const colLabel =
+              colQ.type === "RATING" ? `${colRaw} ★` : mapValueToLabel(colQ, colRaw);
+            colLabels.add(colLabel);
+            let rowMap = matrix.get(rowLabel);
+            if (!rowMap) {
+              rowMap = new Map<string, number>();
+              matrix.set(rowLabel, rowMap);
+            }
+            rowMap.set(colLabel, (rowMap.get(colLabel) ?? 0) + 1);
+          }
+        }
+        const cols = [...colLabels].toSorted();
+        const rows = [...matrix.entries()].toSorted(([a], [b]) => a.localeCompare(b));
+
+        return (
+          <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-900">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">
+                  Group by (Rows)
+                </label>
+                <select
+                  value={crosstabRowKey}
+                  onChange={(e) => setCrosstabRowKey(e.target.value)}
+                  className="sb-select h-10 w-full text-sm"
+                >
+                  <option value="__condition__">A/B Condition</option>
+                  {choiceQuestions.map((q) => (
+                    <option key={q.id} value={q.id}>
+                      Q{q.order + 1}: {q.title.slice(0, 48)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">
+                  Compare (Columns)
+                </label>
+                <select
+                  value={crosstabColId}
+                  onChange={(e) => setCrosstabColId(e.target.value)}
+                  className="sb-select h-10 w-full text-sm"
+                >
+                  {choiceQuestions.length === 0 && <option value="">No choice questions</option>}
+                  {choiceQuestions.map((q) => (
+                    <option key={q.id} value={q.id}>
+                      Q{q.order + 1}: {q.title.slice(0, 48)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            {rows.length === 0 || cols.length === 0 ? (
+              <p className="py-6 text-center text-sm text-slate-500">
+                No overlapping answers to cross-tabulate yet.
+              </p>
+            ) : (
+              <>
+                <div className="space-y-2 sm:hidden">
+                  {rows.map(([rowLabel, counts]) => {
+                    const rowTotal = [...counts.values()].reduce((a, b) => a + b, 0);
+                    return (
+                      <dl
+                        key={rowLabel}
+                        className="rounded-xl border border-slate-200 p-3 text-xs dark:border-slate-700"
+                      >
+                        <dt className="mb-1 font-semibold text-slate-800 dark:text-slate-100">
+                          {rowLabel} (n={rowTotal})
+                        </dt>
+                        {cols.map((c) => {
+                          const n = counts.get(c) ?? 0;
+                          const pct = rowTotal > 0 ? Math.round((n / rowTotal) * 100) : 0;
+                          return (
+                            <dd key={c} className="flex justify-between text-slate-600 dark:text-slate-300">
+                              <span>{c}</span>
+                              <span>{n} ({pct}%)</span>
+                            </dd>
+                          );
+                        })}
+                      </dl>
+                    );
+                  })}
+                </div>
+                <div className="hidden overflow-x-auto sm:block">
+                  <table className="w-full text-left text-xs">
+                    <thead className="border-b border-slate-200 text-slate-600 dark:border-slate-700 dark:text-slate-300">
+                      <tr>
+                        <th className="py-2 pr-3 font-semibold">Group</th>
+                        {cols.map((c) => (
+                          <th key={c} className="px-2 py-2 font-semibold">{c}</th>
+                        ))}
+                        <th className="py-2 pl-2 text-right font-semibold">n</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                      {rows.map(([rowLabel, counts]) => {
+                        const rowTotal = [...counts.values()].reduce((a, b) => a + b, 0);
+                        return (
+                          <tr key={rowLabel}>
+                            <td className="py-2 pr-3 font-medium text-slate-800 dark:text-slate-100">
+                              {rowLabel}
+                            </td>
+                            {cols.map((c) => {
+                              const n = counts.get(c) ?? 0;
+                              const pct = rowTotal > 0 ? Math.round((n / rowTotal) * 100) : 0;
+                              return (
+                                <td key={c} className="px-2 py-2 text-slate-600 dark:text-slate-300">
+                                  {n} <span className="text-slate-400">({pct}%)</span>
+                                </td>
+                              );
+                            })}
+                            <td className="py-2 pl-2 text-right font-semibold">{rowTotal}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </>
+            )}
+          </div>
+        );
+      })()}
 
       {exportJob && (
         <div className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900 dark:border-blue-900/60 dark:bg-blue-950/30 dark:text-blue-100" role="status">
@@ -586,7 +775,7 @@ export function SurveyResultsView({
                 {survey.isOwner && (
                   <button
                     type="button"
-                    onClick={() => handleDeleteResponse(r.id)}
+                    onClick={() => setConfirmDeleteId(r.id)}
                     disabled={deletingId === r.id}
                     className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-red-600 hover:text-red-800 disabled:opacity-50"
                   >
@@ -645,7 +834,7 @@ export function SurveyResultsView({
                       <td className="px-4 py-3 text-right">
                         <button
                           type="button"
-                          onClick={() => handleDeleteResponse(r.id)}
+                          onClick={() => setConfirmDeleteId(r.id)}
                           disabled={deletingId === r.id}
                           aria-label={`Delete response ${r.id}`}
                           className="inline-flex items-center gap-1 rounded px-2 py-1 text-xs font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50 dark:hover:bg-red-950/30"
@@ -831,6 +1020,17 @@ export function SurveyResultsView({
           </div>
         );
       })}
+
+      <ConfirmationModal
+        isOpen={confirmDeleteId !== null}
+        onClose={() => setConfirmDeleteId(null)}
+        onConfirm={() => {
+          if (confirmDeleteId) void handleDeleteResponse(confirmDeleteId);
+        }}
+        title="Delete Response"
+        message="Are you sure you want to permanently delete this response? This action cannot be undone and summary statistics will be recalculated."
+        isConfirming={confirmDeleteId !== null && deletingId === confirmDeleteId}
+      />
     </div>
   );
 }

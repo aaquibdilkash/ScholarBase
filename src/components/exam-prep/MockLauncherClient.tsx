@@ -18,7 +18,7 @@ import type { FilterValues } from "@/lib/list-filters/types";
 import { withReturnTo } from "@/lib/exam-prep/navigation";
 import { buildExamSubjectFilterSpec } from "@/lib/exam-prep/filters";
 import { EXAM_LIST_PAGE_SIZE } from "@/lib/exam-prep/pagination";
-import { formatPaperSessionLabel } from "@/lib/format";
+import { formatPaperSessionLabel, formatPaperTitle } from "@/lib/format";
 import { getExamPaperPage } from "@/app/actions/exam-prep";
 
 interface SubjectOption {
@@ -272,7 +272,7 @@ export function MockLauncherClient({
                     className="hover:underline"
                     prefetch={false}
                   >
-                    {paper.title}
+                    {formatPaperTitle(paper)}
                   </Link>
                 </h3>
                 <div className="flex flex-wrap gap-3 text-xs text-slate-500 dark:text-slate-400">

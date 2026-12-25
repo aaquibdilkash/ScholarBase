@@ -553,6 +553,16 @@ export async function updateSurvey(formData: FormData, surveyId: string) {
       loginRequired: true,
       consentRequired: true,
       consentText: true,
+      visibility: true,
+      accessCode: true,
+      closesAt: true,
+      responseQuota: true,
+      irbProtocolId: true,
+      institutionName: true,
+      completionCode: true,
+      completionRedirectUrl: true,
+      screenOutRedirectUrl: true,
+      timestampPrivacy: true,
     },
   });
   if (!survey) {
@@ -607,6 +617,8 @@ export async function updateSurvey(formData: FormData, surveyId: string) {
         minValue: true,
         maxValue: true,
         shuffleOptions: true,
+        isAttentionCheck: true,
+        attentionCheckAnswer: true,
         skipLogic: true,
         columnLabels: true,
         matrixMode: true,
@@ -636,6 +648,7 @@ export async function updateSurvey(formData: FormData, surveyId: string) {
         title: true,
         order: true,
         randomizeOrder: true,
+        randomizerGroup: true,
         clientKey: true,
       },
     });
@@ -859,6 +872,8 @@ export async function updateSurvey(formData: FormData, surveyId: string) {
             minValue: q.minValue ?? null,
             maxValue: q.maxValue ?? null,
             shuffleOptions: q.shuffleOptions === true,
+            isAttentionCheck: q.isAttentionCheck === true,
+            attentionCheckAnswer: q.isAttentionCheck === true ? (q.attentionCheckAnswer ?? null) : null,
             matrixMode: q.matrixMode,
             blockId: q.blockId ? (blockIdMap.get(q.blockId) ?? null) : null,
             skipLogic: stableJson(sanitizeSkipLogic(q.skipLogic)),
@@ -882,6 +897,8 @@ export async function updateSurvey(formData: FormData, surveyId: string) {
             minValue: q.minValue ?? null,
             maxValue: q.maxValue ?? null,
             shuffleOptions: q.shuffleOptions === true,
+            isAttentionCheck: q.isAttentionCheck === true,
+            attentionCheckAnswer: q.isAttentionCheck === true ? (q.attentionCheckAnswer ?? null) : null,
             matrixMode: q.matrixMode,
             blockId: q.blockId ?? null,
             skipLogic: stableJson(sanitizeSkipLogic(q.skipLogic)),
@@ -906,7 +923,8 @@ export async function updateSurvey(formData: FormData, surveyId: string) {
           !existing ||
           existing.title !== b.title ||
           existing.order !== b.order ||
-          existing.randomizeOrder !== b.randomizeOrder
+          existing.randomizeOrder !== b.randomizeOrder ||
+          (existing.randomizerGroup ?? null) !== (b.randomizerGroup ?? null)
         );
       });
 
@@ -918,7 +936,17 @@ export async function updateSurvey(formData: FormData, surveyId: string) {
       shareData !== survey.shareData ||
       loginRequired !== survey.loginRequired ||
       consentRequired !== survey.consentRequired ||
-      (sanitizedConsent ?? null) !== (survey.consentText ?? null);
+      (sanitizedConsent ?? null) !== (survey.consentText ?? null) ||
+      researchSettings.visibility !== survey.visibility ||
+      (researchSettings.accessCode ?? null) !== (survey.accessCode ?? null) ||
+      (researchSettings.closesAt?.getTime() ?? null) !== (survey.closesAt?.getTime() ?? null) ||
+      (researchSettings.responseQuota ?? null) !== (survey.responseQuota ?? null) ||
+      (researchSettings.irbProtocolId ?? null) !== (survey.irbProtocolId ?? null) ||
+      (researchSettings.institutionName ?? null) !== (survey.institutionName ?? null) ||
+      (researchSettings.completionCode ?? null) !== (survey.completionCode ?? null) ||
+      (researchSettings.completionRedirectUrl ?? null) !== (survey.completionRedirectUrl ?? null) ||
+      (researchSettings.screenOutRedirectUrl ?? null) !== (survey.screenOutRedirectUrl ?? null) ||
+      researchSettings.timestampPrivacy !== survey.timestampPrivacy;
 
     const contentChanged = questionsChanged || blocksChanged || metaChanged;
 

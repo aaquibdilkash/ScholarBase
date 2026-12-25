@@ -6,7 +6,8 @@ import prisma from "@/lib/db";
 import { buildMetadata } from "@/lib/seo";
 import { SEO_PAGES } from "@/constants/seo";
 import { resolveLearnBackLink, withReturnTo } from "@/lib/exam-prep/navigation";
-import { plainText } from "@/lib/schema";
+import { stripMarkdownForSnippet } from "@/lib/exam-prep/exam-text.mjs";
+import { formatPaperTitle } from "@/lib/format";
 import { BackLink } from "@/components/ui/BackLink";
 import { createCachedValue } from "@/lib/tri-split/cache";
 
@@ -51,9 +52,10 @@ export async function generateMetadata({
       path: `/learn/papers/${paperSlug}`,
     });
   }
+  const displayTitle = formatPaperTitle(paper);
   return buildMetadata({
-    title: `${paper.title} — Solved Paper, Answer Key & CBT Mock`,
-    description: `Attempt ${paper.title} in NTA CBT mode or review every question with official answers, explanations, and peer discussion.`,
+    title: `${displayTitle} — Solved Paper, Answer Key & CBT Mock`,
+    description: `Attempt ${displayTitle} in NTA CBT mode or review every question with official answers, explanations, and peer discussion.`,
     path: `/learn/papers/${paperSlug}`,
     section: SEO_PAGES.learn.section,
   });
@@ -88,11 +90,12 @@ export default async function SolvedPaperHubPage({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="wrap-anywhere text-2xl font-bold text-slate-950 dark:text-white sm:text-3xl">
-              {paper.title}
+              {formatPaperTitle(paper)}
             </h1>
             <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
               {paper.questionCount || paper.questions.length} Questions · {paper.durationMinutes} Minutes ·{" "}
-              {paper.totalMarks} Marks · {paper.attemptCount} Ranked CBT Attempts
+              {paper.totalMarks} Marks · {paper.attemptCount} Ranked CBT{" "}
+              {paper.attemptCount === 1 ? "Attempt" : "Attempts"}
             </p>
           </div>
           <Link
@@ -129,7 +132,7 @@ export default async function SolvedPaperHubPage({
                   ) : null}
                 </div>
                 <p className="line-clamp-2 text-sm text-slate-700 dark:text-slate-300">
-                  {plainText(q.stem, 180)}
+                  {stripMarkdownForSnippet(q.stem, 180)}
                 </p>
               </div>
               <span className="shrink-0 text-xs font-semibold text-slate-500">

@@ -1,5 +1,6 @@
 enum ReviewRole {
   OWNER
+  ADJUDICATOR
   REVIEWER
   VIEWER
 }
@@ -108,8 +109,14 @@ model ReviewProject {
   excludedTitleAbstract Int      @default(0)
   fullTextAssessed      Int      @default(0)
   excludedFullText      Int      @default(0)
-  includedCount         Int      @default(0)
-  createdAt             DateTime @default(now())
+  includedCount         Int       @default(0)
+  qualityAppraisalJson  Json?
+  metaAnalysisJson      Json?
+  zenodoDepositId       String?
+  zenodoDoi             String?
+  zenodoRecordUrl       String?
+  zenodoMintedAt        DateTime?
+  createdAt             DateTime  @default(now())
   updatedAt             DateTime @updatedAt
 
   owner         User                 @relation("ReviewProjectOwner", fields: [userId], references: [id], onDelete: Cascade)

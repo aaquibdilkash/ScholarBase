@@ -6,7 +6,8 @@ import prisma from "@/lib/db";
 const ROLE_WEIGHT: Record<ReviewRole, number> = {
   VIEWER: 1,
   REVIEWER: 2,
-  OWNER: 3,
+  ADJUDICATOR: 3,
+  OWNER: 4,
 };
 
 const WORKSPACE_WORK_SELECT = {

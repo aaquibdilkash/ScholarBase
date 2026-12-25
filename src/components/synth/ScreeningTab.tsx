@@ -141,7 +141,7 @@ export function ScreeningTab({
   // Collaborator Drawer
   const [showCollab, setShowCollab] = useState(false);
   const [inviteId, setInviteId] = useState("");
-  const [inviteRole, setInviteRole] = useState<"REVIEWER" | "VIEWER">("REVIEWER");
+  const [inviteRole, setInviteRole] = useState<"ADJUDICATOR" | "REVIEWER" | "VIEWER">("REVIEWER");
   const [selectedScholar, setSelectedScholar] = useState<
     Awaited<ReturnType<typeof searchScholarsForPicker>>[number] | null
   >(null);
@@ -734,13 +734,14 @@ export function ScreeningTab({
               <Select
                 value={inviteRole}
                 onChange={(e) =>
-                  setInviteRole(e.target.value as "REVIEWER" | "VIEWER")
+                  setInviteRole(e.target.value as "ADJUDICATOR" | "REVIEWER" | "VIEWER")
                 }
                 aria-label="Collaborator role"
-                containerClassName="w-full sm:w-36"
+                containerClassName="w-full sm:w-40"
                 className="py-2! text-sm!"
               >
                 <option value="REVIEWER">Reviewer</option>
+                <option value="ADJUDICATOR">Adjudicator</option>
                 <option value="VIEWER">Viewer</option>
               </Select>
               <button

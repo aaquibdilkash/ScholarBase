@@ -1,23 +1,69 @@
 "use client";
 
 import { forwardRef, useEffect, useMemo, useRef, useState } from "react";
-import { Activity, Download, Plus, Trash2 } from "lucide-react";
+import { Activity, Calculator, Download, Plus, Trash2 } from "lucide-react";
+import { saveMetaAnalysisAction } from "@/app/actions/synth";
 import {
+  computeBinaryEffect,
+  computeFishersZ,
+  computeHedgesG,
+  formatPValue,
   runLeaveOneOut,
   runMetaAnalysis,
   type MetaStudyInput,
 } from "@/lib/synth/meta-analysis";
-import { triggerBlobDownload } from "./clientExports";
+import { exportPublicationSvg } from "./clientExports";
 import type { WorkspaceProjectDTO } from "./workspaceTypes";
+
+type CalcMode = "hedges" | "or" | "rr" | "cor";
 
 export function SynthesisTab({ project }: { project: WorkspaceProjectDTO }) {
   const storageKey = `scholarsynth_meta_${project.id}`;
   const [rows, setRows] = useState<MetaStudyInput[]>([]);
   const [model, setModel] = useState<"random" | "fixed">("random");
+  const [showCalc, setShowCalc] = useState(false);
+  const [calcMode, setCalcMode] = useState<CalcMode>("hedges");
+  const [calcLabel, setCalcLabel] = useState("");
+  const [calcVals, setCalcVals] = useState<Record<string, string>>({});
   const forestRef = useRef<SVGSVGElement | null>(null);
   const funnelRef = useRef<SVGSVGElement | null>(null);
+  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const scheduleDbSave = (nextRows: MetaStudyInput[], nextModel: "random" | "fixed") => {
+    if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    saveTimerRef.current = setTimeout(() => {
+      void saveMetaAnalysisAction({
+        projectId: project.id,
+        model: nextModel,
+        rows: nextRows.map((r) => ({
+          id: r.id,
+          label: r.label,
+          effect: Number.isFinite(r.effect) ? r.effect : null,
+          standardError: Number.isFinite(r.standardError) ? r.standardError : null,
+        })),
+      });
+    }, 600);
+  };
 
   useEffect(() => {
+    const dbState = project.metaAnalysisJson as {
+      model?: "random" | "fixed";
+      rows?: Array<{ id: string; label: string; effect: number | null; standardError: number | null }>;
+    } | null | undefined;
+    if (dbState && Array.isArray(dbState.rows)) {
+      if (dbState.model === "fixed" || dbState.model === "random") {
+        setModel(dbState.model);
+      }
+      setRows(
+        dbState.rows.map((r) => ({
+          id: r.id,
+          label: r.label,
+          effect: r.effect === null ? NaN : r.effect,
+          standardError: r.standardError === null ? NaN : r.standardError,
+        })),
+      );
+      return;
+    }
     try {
       const saved = window.localStorage.getItem(storageKey);
       if (saved) {
@@ -45,7 +91,7 @@ export function SynthesisTab({ project }: { project: WorkspaceProjectDTO }) {
         };
       });
     setRows(seeded);
-  }, [project.papers, storageKey]);
+  }, [project.metaAnalysisJson, project.papers, storageKey]);
 
   const updateRows = (next: MetaStudyInput[]) => {
     setRows(next);
@@ -54,6 +100,7 @@ export function SynthesisTab({ project }: { project: WorkspaceProjectDTO }) {
     } catch {
       // ignore
     }
+    scheduleDbSave(next, model);
   };
 
   const result = useMemo(() => runMetaAnalysis(rows), [rows]);
@@ -63,13 +110,37 @@ export function SynthesisTab({ project }: { project: WorkspaceProjectDTO }) {
   );
   const pooled = result ? result[model] : null;
 
+  const num = (key: string) => {
+    const raw = calcVals[key];
+    return raw === undefined || raw.trim() === "" ? NaN : Number(raw);
+  };
+
+  const calcPreview = useMemo(() => {
+    if (calcMode === "hedges") {
+      return computeHedgesG({
+        mean1: num("m1"),
+        sd1: num("sd1"),
+        n1: num("n1"),
+        mean2: num("m2"),
+        sd2: num("sd2"),
+        n2: num("n2"),
+      });
+    }
+    if (calcMode === "or" || calcMode === "rr") {
+      return computeBinaryEffect({
+        events1: num("e1"),
+        total1: num("t1"),
+        events2: num("e2"),
+        total2: num("t2"),
+        type: calcMode,
+      });
+    }
+    return computeFishersZ({ r: num("r"), n: num("n") });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [calcMode, calcVals]);
+
   const downloadSvg = (svg: SVGSVGElement | null, filename: string) => {
-    if (!svg) return;
-    triggerBlobDownload(
-      new XMLSerializer().serializeToString(svg),
-      filename,
-      "image/svg+xml;charset=utf-8",
-    );
+    exportPublicationSvg(svg, filename);
   };
 
   return (
@@ -89,19 +160,32 @@ export function SynthesisTab({ project }: { project: WorkspaceProjectDTO }) {
           <div className="inline-flex rounded-xl bg-slate-100 p-1 text-xs font-semibold dark:bg-slate-800">
             <button
               type="button"
-              onClick={() => setModel("random")}
+              onClick={() => {
+                setModel("random");
+                scheduleDbSave(rows, "random");
+              }}
               className={`rounded-lg px-3 py-1 ${model === "random" ? "bg-white text-slate-950 shadow-sm dark:bg-sky-600 dark:text-white" : "text-slate-600 dark:text-slate-300"}`}
             >
               Random (DL)
             </button>
             <button
               type="button"
-              onClick={() => setModel("fixed")}
+              onClick={() => {
+                setModel("fixed");
+                scheduleDbSave(rows, "fixed");
+              }}
               className={`rounded-lg px-3 py-1 ${model === "fixed" ? "bg-white text-slate-950 shadow-sm dark:bg-sky-600 dark:text-white" : "text-slate-600 dark:text-slate-300"}`}
             >
               Fixed (IV)
             </button>
           </div>
+          <button
+            type="button"
+            onClick={() => setShowCalc((v) => !v)}
+            className="inline-flex items-center gap-1 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200 dark:hover:bg-slate-800"
+          >
+            <Calculator className="h-3.5 w-3.5" /> Effect Size Calc
+          </button>
           <button
             type="button"
             onClick={() =>
@@ -116,6 +200,132 @@ export function SynthesisTab({ project }: { project: WorkspaceProjectDTO }) {
           </button>
         </div>
       </div>
+
+      {/* Inline Raw-Stats Effect Size Calculator */}
+      {showCalc && (
+        <div className="space-y-3 rounded-3xl border border-sky-500/30 bg-sky-500/5 p-4 dark:bg-sky-950/20">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-sky-700 dark:text-sky-300">
+              Raw-Stats Effect Size Calculator
+            </h3>
+            <div className="flex flex-wrap gap-1">
+              {([
+                ["hedges", "Mean / SD / N → Hedges' g"],
+                ["or", "2×2 → log OR"],
+                ["rr", "2×2 → log RR"],
+                ["cor", "r / N → Fisher's z"],
+              ] as Array<[CalcMode, string]>).map(([mode, label]) => (
+                <button
+                  key={mode}
+                  type="button"
+                  onClick={() => {
+                    setCalcMode(mode);
+                    setCalcVals({});
+                  }}
+                  className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
+                    calcMode === mode
+                      ? "bg-sky-600 text-white"
+                      : "bg-white text-slate-700 hover:bg-slate-100 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
+            <input
+              type="text"
+              value={calcLabel}
+              onChange={(e) => setCalcLabel(e.target.value)}
+              placeholder="Study label"
+              className="sb-input col-span-2 py-1.5! text-xs! sm:col-span-1"
+            />
+            {calcMode === "hedges" &&
+              ([
+                ["m1", "Mean 1"],
+                ["sd1", "SD 1"],
+                ["n1", "N 1"],
+                ["m2", "Mean 2"],
+                ["sd2", "SD 2"],
+                ["n2", "N 2"],
+              ] as const).map(([key, ph]) => (
+                <input
+                  key={key}
+                  type="number"
+                  step="any"
+                  value={calcVals[key] ?? ""}
+                  onChange={(e) => setCalcVals((prev) => ({ ...prev, [key]: e.target.value }))}
+                  placeholder={ph}
+                  className="sb-input py-1.5! text-xs!"
+                />
+              ))}
+            {(calcMode === "or" || calcMode === "rr") &&
+              ([
+                ["e1", "Events 1"],
+                ["t1", "Total 1"],
+                ["e2", "Events 2"],
+                ["t2", "Total 2"],
+              ] as const).map(([key, ph]) => (
+                <input
+                  key={key}
+                  type="number"
+                  step="1"
+                  min="0"
+                  value={calcVals[key] ?? ""}
+                  onChange={(e) => setCalcVals((prev) => ({ ...prev, [key]: e.target.value }))}
+                  placeholder={ph}
+                  className="sb-input py-1.5! text-xs!"
+                />
+              ))}
+            {calcMode === "cor" &&
+              ([
+                ["r", "Pearson r (-1..1)"],
+                ["n", "Sample N (≥4)"],
+              ] as const).map(([key, ph]) => (
+                <input
+                  key={key}
+                  type="number"
+                  step="any"
+                  value={calcVals[key] ?? ""}
+                  onChange={(e) => setCalcVals((prev) => ({ ...prev, [key]: e.target.value }))}
+                  placeholder={ph}
+                  className="sb-input py-1.5! text-xs!"
+                />
+              ))}
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span className="font-mono text-slate-700 dark:text-slate-200">
+              {calcPreview
+                ? `${calcPreview.metric}: ${calcPreview.effect} (SE = ${calcPreview.standardError})`
+                : "Enter valid statistics above to compute effect size & SE."}
+            </span>
+            <button
+              type="button"
+              disabled={!calcPreview}
+              onClick={() => {
+                if (!calcPreview) return;
+                updateRows([
+                  ...rows,
+                  {
+                    id: `calc_${Date.now()}`,
+                    label: calcLabel.trim() || `Study ${rows.length + 1}`,
+                    effect: calcPreview.effect,
+                    standardError: calcPreview.standardError,
+                  },
+                ]);
+                setCalcLabel("");
+                setCalcVals({});
+              }}
+              className="inline-flex items-center gap-1 rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-sky-500 disabled:opacity-45"
+            >
+              <Plus className="h-3.5 w-3.5" /> Add to Pooling Table
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Effect-Size Input Table */}
       <div className="overflow-x-auto rounded-3xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
@@ -211,18 +421,20 @@ export function SynthesisTab({ project }: { project: WorkspaceProjectDTO }) {
             </div>
             <div className="rounded-2xl border border-slate-200 bg-white p-3.5 dark:border-slate-800 dark:bg-slate-900">
               <div className="text-xs text-slate-500">Significance</div>
-              <div className="text-lg font-bold text-sky-600">p = {pooled.pValue}</div>
+              <div className="text-lg font-bold text-sky-600 dark:text-sky-400">
+                {formatPValue(pooled.pValue)}
+              </div>
               <div className="text-[11px] text-slate-500">z = {pooled.zScore}</div>
             </div>
             <div className="rounded-2xl border border-slate-200 bg-white p-3.5 dark:border-slate-800 dark:bg-slate-900">
               <div className="text-xs text-slate-500">Heterogeneity</div>
-              <div className="text-lg font-bold text-amber-600">I² = {result.iSquared}%</div>
+              <div className="text-lg font-bold text-amber-600 dark:text-amber-400">I² = {result.iSquared}%</div>
               <div className="text-[11px] text-slate-500">Q = {result.cochransQ} (df={result.df}), τ²={result.tauSquared}</div>
             </div>
             <div className="rounded-2xl border border-slate-200 bg-white p-3.5 dark:border-slate-800 dark:bg-slate-900">
               <div className="text-xs text-slate-500">Egger&apos;s Asymmetry</div>
               <div className="text-lg font-bold text-slate-950 dark:text-white">
-                {result.eggerPValue !== null ? `p = ${result.eggerPValue}` : "≥3 studies"}
+                {result.eggerPValue !== null ? formatPValue(result.eggerPValue) : "≥3 studies"}
               </div>
               <div className="text-[11px] text-slate-500">
                 {result.eggerIntercept !== null ? `Intercept: ${result.eggerIntercept}` : "Need 3+ studies"}
@@ -321,17 +533,39 @@ const ForestPlotSvg = forwardRef<
 
   return (
     <svg ref={ref} viewBox={`0 0 560 ${height}`} className="w-full" role="img" aria-label="Forest plot">
-      <line x1={toX(0)} y1="16" x2={toX(0)} y2={height - 30} stroke="#94a3b8" strokeDasharray="3 3" />
+      <line
+        x1={toX(0)}
+        y1="16"
+        x2={toX(0)}
+        y2={height - 30}
+        data-export-stroke="#94a3b8"
+        className="stroke-slate-400 dark:stroke-slate-500"
+        strokeDasharray="3 3"
+      />
       {studies.map((s, idx) => {
         const y = 28 + idx * 26;
         const wPct = model === "random" ? s.weightRandomPct : s.weightFixedPct;
         const boxSize = Math.max(5, Math.min(13, 4 + wPct * 0.16));
         return (
           <g key={s.id}>
-            <text x="6" y={y + 4} fontSize="11" fill="#334155">
+            <text
+              x="6"
+              y={y + 4}
+              fontSize="11"
+              data-export-fill="#334155"
+              className="fill-slate-700 dark:fill-slate-200"
+            >
               {s.label.slice(0, 24)}
             </text>
-            <line x1={toX(s.ciLow)} y1={y} x2={toX(s.ciHigh)} y2={y} stroke="#0f172a" strokeWidth="1.5" />
+            <line
+              x1={toX(s.ciLow)}
+              y1={y}
+              x2={toX(s.ciHigh)}
+              y2={y}
+              data-export-stroke="#0f172a"
+              className="stroke-slate-900 dark:stroke-slate-100"
+              strokeWidth="1.5"
+            />
             <rect
               x={toX(s.effect) - boxSize / 2}
               y={y - boxSize / 2}
@@ -339,7 +573,13 @@ const ForestPlotSvg = forwardRef<
               height={boxSize}
               fill="#0284c7"
             />
-            <text x="446" y={y + 4} fontSize="10" fill="#475569">
+            <text
+              x="446"
+              y={y + 4}
+              fontSize="10"
+              data-export-fill="#475569"
+              className="fill-slate-600 dark:fill-slate-300"
+            >
               {s.effect.toFixed(2)} [{s.ciLow.toFixed(2)}, {s.ciHigh.toFixed(2)}]
             </text>
           </g>
@@ -351,12 +591,33 @@ const ForestPlotSvg = forwardRef<
         const pts = `${toX(pooled.ciLow)},${py} ${toX(pooled.effect)},${py - 7} ${toX(pooled.ciHigh)},${py} ${toX(pooled.effect)},${py + 7}`;
         return (
           <g>
-            <line x1="6" y1={py - 16} x2="552" y2={py - 16} stroke="#cbd5e1" />
-            <text x="6" y={py + 4} fontSize="11" fontWeight="700" fill="#0f172a">
+            <line
+              x1="6"
+              y1={py - 16}
+              x2="552"
+              y2={py - 16}
+              data-export-stroke="#cbd5e1"
+              className="stroke-slate-300 dark:stroke-slate-700"
+            />
+            <text
+              x="6"
+              y={py + 4}
+              fontSize="11"
+              fontWeight="700"
+              data-export-fill="#0f172a"
+              className="fill-slate-900 dark:fill-white"
+            >
               Pooled ({model})
             </text>
             <polygon points={pts} fill="#16a34a" />
-            <text x="446" y={py + 4} fontSize="10" fontWeight="700" fill="#0f172a">
+            <text
+              x="446"
+              y={py + 4}
+              fontSize="10"
+              fontWeight="700"
+              data-export-fill="#0f172a"
+              className="fill-slate-900 dark:fill-white"
+            >
               {pooled.effect.toFixed(2)} [{pooled.ciLow.toFixed(2)}, {pooled.ciHigh.toFixed(2)}]
             </text>
           </g>
@@ -389,20 +650,58 @@ const FunnelPlotSvg = forwardRef<
     <svg ref={ref} viewBox="0 0 540 260" className="w-full" role="img" aria-label="Funnel plot">
       <polygon
         points={`${toX(pooledEffect)},${top} ${toX(pooledEffect - 1.96 * maxSe)},${top + height} ${toX(pooledEffect + 1.96 * maxSe)},${top + height}`}
-        fill="#f1f5f9"
-        stroke="#cbd5e1"
+        data-export-fill="#f1f5f9"
+        data-export-stroke="#cbd5e1"
+        className="fill-slate-200/60 stroke-slate-300 dark:fill-slate-800/60 dark:stroke-slate-600"
         strokeDasharray="3 3"
       />
       <line x1={toX(pooledEffect)} y1={top} x2={toX(pooledEffect)} y2={top + height} stroke="#0284c7" strokeDasharray="4 2" />
-      <line x1={left} y1={top + height} x2={left + width} y2={top + height} stroke="#64748b" />
-      <line x1={left} y1={top} x2={left} y2={top + height} stroke="#64748b" />
+      <line
+        x1={left}
+        y1={top + height}
+        x2={left + width}
+        y2={top + height}
+        data-export-stroke="#64748b"
+        className="stroke-slate-500 dark:stroke-slate-400"
+      />
+      <line
+        x1={left}
+        y1={top}
+        x2={left}
+        y2={top + height}
+        data-export-stroke="#64748b"
+        className="stroke-slate-500 dark:stroke-slate-400"
+      />
       {studies.map((s) => (
-        <circle key={s.id} cx={toX(s.effect)} cy={toY(s.standardError)} r="4.5" fill="#0f172a" opacity="0.85" />
+        <circle
+          key={s.id}
+          cx={toX(s.effect)}
+          cy={toY(s.standardError)}
+          r="4.5"
+          data-export-fill="#0f172a"
+          className="fill-slate-900 dark:fill-sky-300"
+          opacity="0.88"
+        />
       ))}
-      <text x={left + width / 2} y="248" textAnchor="middle" fontSize="11" fill="#475569">
+      <text
+        x={left + width / 2}
+        y="248"
+        textAnchor="middle"
+        fontSize="11"
+        data-export-fill="#475569"
+        className="fill-slate-600 dark:fill-slate-300"
+      >
         Effect Size (pooled = {pooledEffect.toFixed(2)})
       </text>
-      <text x="14" y={top + height / 2} textAnchor="middle" transform={`rotate(-90 14 ${top + height / 2})`} fontSize="11" fill="#475569">
+      <text
+        x="14"
+        y={top + height / 2}
+        textAnchor="middle"
+        transform={`rotate(-90 14 ${top + height / 2})`}
+        fontSize="11"
+        data-export-fill="#475569"
+        className="fill-slate-600 dark:fill-slate-300"
+      >
         Standard Error
       </text>
     </svg>

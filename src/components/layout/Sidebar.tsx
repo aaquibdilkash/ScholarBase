@@ -358,6 +358,8 @@ export default function Sidebar({ user, defaultCollapsed }: SidebarProps) {
 
   const profileHref = user ? `/scholars/${user.id}` : "/login";
 
+  if (pathname?.startsWith("/s/")) return null;
+
   return (
     <>
       <button

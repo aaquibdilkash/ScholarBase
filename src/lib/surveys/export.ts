@@ -208,12 +208,28 @@ export function buildRawData(
     }
   }
 
+  const tsMode = survey.timestampPrivacy ?? "EXACT";
+  const hasCondition = responses.some((r) => Boolean(r.assignedCondition));
+  const hasScreenOut = responses.some((r) => Boolean(r.screenedOut));
+  const metaKeys = [
+    ...new Set(
+      responses.flatMap((r) =>
+        r.meta && typeof r.meta === "object" && !Array.isArray(r.meta)
+          ? Object.keys(r.meta)
+          : [],
+      ),
+    ),
+  ].toSorted();
+
   const metaHeaders = ["response_id", "submitted_at", "updated_at", "duration_seconds"];
   if (survey.privacy !== "ANONYMOUS") metaHeaders.push("consented_at");
   // Identity columns are included only when the requester is the owner (or admin)
   // AND the survey is not anonymous. Forced anonymization strips them regardless.
   const includeIdentityColumns = includeIdentity && !anonymize;
   if (includeIdentityColumns) metaHeaders.push("is_anonymous", "respondent_handle");
+  if (hasCondition) metaHeaders.push("assigned_condition");
+  if (hasScreenOut) metaHeaders.push("screened_out");
+  for (const k of metaKeys) metaHeaders.push(k);
 
   const header = [...metaHeaders, ...variables.map((v) => v.header)];
   const questionById = new Map(questions.map((q) => [q.id, q]));
@@ -261,18 +277,27 @@ export function buildRawData(
 
     const meta: string[] = [
       response.id,
-      response.createdAt.toISOString(),
-      response.editedAt ? response.editedAt.toISOString() : "",
+      formatExportTimestamp(response.createdAt, tsMode),
+      formatExportTimestamp(response.editedAt, tsMode),
       String(durationSeconds),
     ];
     if (survey.privacy !== "ANONYMOUS") {
-      meta.push(response.consentedAt ? response.consentedAt.toISOString() : "");
+      meta.push(formatExportTimestamp(response.consentedAt, tsMode));
     }
     if (includeIdentity && !anonymize) {
       meta.push(
         response.isAnonymous ? "true" : "false",
         response.isAnonymous ? "" : (response.respondent?.handle ?? ""),
       );
+    }
+    if (hasCondition) meta.push(response.assignedCondition ?? "");
+    if (hasScreenOut) meta.push(response.screenedOut ? "true" : "false");
+    for (const k of metaKeys) {
+      const val =
+        response.meta && typeof response.meta === "object" && !Array.isArray(response.meta)
+          ? (response.meta as Record<string, unknown>)[k]
+          : undefined;
+      meta.push(val === undefined || val === null ? "" : String(val));
     }
 
     const cells = variables.map((v) => {
@@ -405,7 +430,23 @@ export function buildNumericCsv(
     .toSorted((a, b) => a.order - b.order)
     .filter((q) => q.type !== "INFO_BLOCK");
 
-  const metaHeaders = ["response_id", "submitted_at", "duration_seconds", "assigned_condition", "screened_out"];
+  const numericMetaKeys = [
+    ...new Set(
+      responses.flatMap((r) =>
+        r.meta && typeof r.meta === "object" && !Array.isArray(r.meta)
+          ? Object.keys(r.meta)
+          : [],
+      ),
+    ),
+  ].toSorted();
+  const metaHeaders = [
+    "response_id",
+    "submitted_at",
+    "duration_seconds",
+    "assigned_condition",
+    "screened_out",
+    ...numericMetaKeys,
+  ];
   const headers: string[] = [...metaHeaders];
   for (const q of questions) {
     if (q.type === "MATRIX_LIKERT") {
@@ -449,6 +490,13 @@ export function buildNumericCsv(
       String(dur),
       response.assignedCondition ?? "",
       response.screenedOut ? "1" : "0",
+      ...numericMetaKeys.map((k) => {
+        const val =
+          response.meta && typeof response.meta === "object" && !Array.isArray(response.meta)
+            ? (response.meta as Record<string, unknown>)[k]
+            : undefined;
+        return val === undefined || val === null ? "" : String(val);
+      }),
     ];
     const cells: string[] = [];
     for (const q of questions) {

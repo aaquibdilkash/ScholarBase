@@ -619,11 +619,117 @@ export function stripExamBoilerplate(text) {
     .trim();
 }
 
+const MANGLED_LATEX_REPLACEMENTS = [
+  [/\x0c(rac\{)/g, "\\f$1"],
+  [/\t(imes)(?![A-Za-z])/g, "\\t$1"],
+  [/\t(ext\{)/g, "\\t$1"],
+  [/\t(heta)(?![A-Za-z])/g, "\\t$1"],
+  [/\t(au)(?![A-Za-z])/g, "\\t$1"],
+  [/\t(riangle)(?![A-Za-z])/g, "\\t$1"],
+  [/\t(o)(?![A-Za-z])/g, "\\t$1"],
+  [/\t(an)(?![A-Za-z])/g, "\\t$1"],
+  [/\x08(egin\{)/g, "\\b$1"],
+  [/\x08(eta)(?![A-Za-z])/g, "\\b$1"],
+  [/\x08(inom\{)/g, "\\b$1"],
+  [/\x08(ar\{)/g, "\\b$1"],
+  [/\r(ight)(?![A-Za-z])/g, "\\r$1"],
+  [/\r(ho)(?![A-Za-z])/g, "\\r$1"],
+  // Naked command fragments left after control chars were stripped entirely.
+  [/(?<![A-Za-z\\])rac\{([^{}]*)\}\{([^{}]*)\}/g, "\\frac{$1}{$2}"],
+  [/(?<![A-Za-z\\])imes(?=\s*[\d({\\A-Za-z])/g, "\\times"],
+];
+
+/**
+ * Repairs LaTeX commands corrupted when JSON/JS string escaping ate `\f`,
+ * `\t`, `\b`, or `\r` (for example turning `\frac` into form-feed + `rac`
+ * or `\times` into tab + `imes`).
+ *
+ * @param {string} text
+ * @returns {string}
+ */
+export function repairCorruptedLatex(text) {
+  if (typeof text !== "string" || text.length === 0) return text;
+  let out = text;
+  for (const [pattern, replacement] of MANGLED_LATEX_REPLACEMENTS) {
+    out = out.replace(pattern, replacement);
+  }
+  return out;
+}
+
+const MATH_HINT = /\\[A-Za-z]+|[{}^_=<>±×÷√∑∏∫]|\\frac|\\times/;
+const PROSE_WORDS_IN_DOLLARS = /[A-Za-z]{3,}\s+[A-Za-z]{3,}/;
+const CURRENCY_START = /^\d[\d,]*(?:\.\d+)?(?:\s*[.)])?\s+[A-Z]/;
+
+/**
+ * Escapes literal currency `$` pairs (e.g. `$80. Total contribution = $80`)
+ * as `\$` so remark-math / KaTeX do not collapse English prose into italicized
+ * math mode. Legitimate math segments (`$x^2$`, `$\frac{1}{2}$`, `$111^6$`)
+ * are preserved untouched.
+ *
+ * @param {string} text
+ * @returns {string}
+ */
+export function escapeCurrencyDollars(text) {
+  if (typeof text !== "string" || !text.includes("$")) return text;
+
+  const blocks = text.split(/(\$\$[\s\S]+?\$\$)/g);
+  return blocks
+    .map((block, idx) => {
+      // Odd indices are display math blocks `$$...$$`; never touch them.
+      if (idx % 2 === 1) return block;
+
+      return block.replace(/(?<!\\)\$([^$\n]+?)(?<!\\)\$/g, (full, inner) => {
+        const trimmed = inner.trim();
+        const withoutText = trimmed.replace(/\\text\{[^}]*\}/g, "");
+        const hasMathSyntax = MATH_HINT.test(trimmed);
+        const hasProse = PROSE_WORDS_IN_DOLLARS.test(withoutText);
+        const startsLikeCurrencyProse =
+          CURRENCY_START.test(trimmed) ||
+          (/^\d[\d,.]*$/.test(trimmed) && !hasMathSyntax);
+
+        if (startsLikeCurrencyProse || (hasProse && !hasMathSyntax)) {
+          return `\\$${inner}\\$`;
+        }
+        return full;
+      });
+    })
+    .join("");
+}
+
+/**
+ * Converts Markdown/table-heavy exam stems into a clean single-line snippet
+ * suitable for paper lists and SEO previews.
+ *
+ * @param {string} text
+ * @param {number} [maxLen]
+ * @returns {string}
+ */
+export function stripMarkdownForSnippet(text, maxLen = 180) {
+  if (typeof text !== "string") return "";
+  const cleaned = text
+    .replace(/<[^>]+>/g, " ")
+    // Remove Markdown table divider rows (`| :--- | :---: |`).
+    .replace(/^\s*\|?(?:\s*:?-{3,}:?\s*\|)+\s*:?-{0,}:?\s*$/gm, " ")
+    // Replace pipe delimiters with spaces.
+    .replace(/\|/g, " ")
+    // Strip Markdown emphasis, heading markers, and escaped dollars.
+    .replace(/\\?\$/g, "$")
+    .replace(/[*_`#>]+/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (cleaned.length <= maxLen) return cleaned;
+  return `${cleaned.slice(0, Math.max(0, maxLen - 3)).trimEnd()}...`;
+}
+
 export function normalizeExamText(text) {
-  return stripHindiText(
-    normalizeAssertionReasonText(
-      normalizeMatchListText(
-        stripExamBoilerplate(normalizeWrappedExamLines(text)),
+  return escapeCurrencyDollars(
+    repairCorruptedLatex(
+      stripHindiText(
+        normalizeAssertionReasonText(
+          normalizeMatchListText(
+            stripExamBoilerplate(normalizeWrappedExamLines(text)),
+          ),
+        ),
       ),
     ),
   );

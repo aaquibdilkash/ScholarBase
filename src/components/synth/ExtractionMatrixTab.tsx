@@ -34,7 +34,11 @@ import {
 } from "@/lib/synth/constants";
 import { chunkAcademicSections } from "@/lib/synth/sections";
 import type { SynthesisReport } from "@/lib/synth/types";
-import { ByokKeyDialog } from "./ByokKeyDialog";
+import {
+  ByokKeyDialog,
+  readSynthByokProvider,
+  type SynthByokProvider,
+} from "./ByokKeyDialog";
 import { JournalTierBadges } from "./JournalTierBadges";
 import type {
   WorkspaceCellDTO,
@@ -53,6 +57,7 @@ export function ExtractionMatrixTab({
 }) {
   const { toast } = useToast();
   const [byokKey, setByokKey] = useState("");
+  const [byokProvider, setByokProvider] = useState<SynthByokProvider>("gemini");
   const [showByok, setShowByok] = useState(false);
 
   const [showAddCol, setShowAddCol] = useState(false);
@@ -90,6 +95,7 @@ export function ExtractionMatrixTab({
 
   useEffect(() => {
     setByokKey(readByokKey());
+    setByokProvider(readSynthByokProvider());
   }, []);
 
   const includedPapers = useMemo(
@@ -118,7 +124,9 @@ export function ExtractionMatrixTab({
           reviewPaperId: paper.id,
           sourceText,
           sourceBasis,
-          ...(byokKey.trim() ? { byokKey: byokKey.trim() } : {}),
+          ...(byokKey.trim()
+            ? { byokKey: byokKey.trim(), byokProvider }
+            : {}),
         }),
       });
       const data = (await res.json().catch(() => ({}))) as {
@@ -279,7 +287,9 @@ export function ExtractionMatrixTab({
         body: JSON.stringify({
           projectId: project.id,
           reviewPaperIds: ids.slice(0, 15),
-          ...(byokKey.trim() ? { byokKey: byokKey.trim() } : {}),
+          ...(byokKey.trim()
+            ? { byokKey: byokKey.trim(), byokProvider }
+            : {}),
         }),
       });
       const data = (await res.json()) as {
@@ -357,7 +367,9 @@ export function ExtractionMatrixTab({
           reviewPaperId: paper.id,
           sourceText,
           sourceBasis,
-          ...(byokKey.trim() ? { byokKey: byokKey.trim() } : {}),
+          ...(byokKey.trim()
+            ? { byokKey: byokKey.trim(), byokProvider }
+            : {}),
         }),
       });
       if (!extRes.ok) {
@@ -426,7 +438,7 @@ export function ExtractionMatrixTab({
             className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:hover:bg-slate-800 sm:text-sm"
           >
             <KeyRound className="h-3.5 w-3.5 text-amber-500" />
-            {byokKey.trim() ? "BYOK Key Active" : "BYOK Gemini Key"}
+            {byokKey.trim() ? `BYOK (${byokProvider.toUpperCase()})` : "BYOK AI Key"}
           </button>
           <button
             type="button"
@@ -478,7 +490,10 @@ export function ExtractionMatrixTab({
       <ByokKeyDialog
         open={showByok}
         onClose={() => setShowByok(false)}
-        onSaved={setByokKey}
+        onSaved={(nextKey, nextProvider) => {
+          setByokKey(nextKey);
+          if (nextProvider) setByokProvider(nextProvider);
+        }}
       />
 
       {/* Add Column Form */}
@@ -729,20 +744,20 @@ export function ExtractionMatrixTab({
 
           {/* Desktop Matrix Table (>= md) */}
           <div className="hidden overflow-x-auto rounded-3xl border border-slate-200 bg-white md:block dark:border-slate-800 dark:bg-slate-900">
-            <table className="w-full min-w-230 border-collapse text-left text-xs sm:text-sm">
+            <table className="w-full min-w-230 border-separate border-spacing-0 text-left text-xs sm:text-sm">
               <thead>
-                <tr className="border-b border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-950">
-                  <th className="sticky left-0 z-30 w-14 min-w-14 bg-slate-50 p-3 text-center dark:bg-slate-950">Synth</th>
-                  <th className="sticky left-14 z-20 w-72 min-w-72 border-r border-slate-200 bg-slate-50 p-3 font-bold text-slate-800 shadow-[4px_0_8px_-4px_rgba(15,23,42,0.12)] dark:border-slate-800 dark:bg-slate-950 dark:text-slate-200 dark:shadow-[4px_0_10px_-4px_rgba(0,0,0,0.45)]">
+                <tr className="bg-slate-50 dark:bg-slate-950">
+                  <th className="sticky left-0 z-30 w-14 min-w-14 border-b border-slate-200 bg-slate-50 p-3 text-center dark:border-slate-800 dark:bg-slate-950">Synth</th>
+                  <th className="sticky left-14 z-20 w-72 min-w-72 border-r border-b border-slate-200 bg-slate-50 p-3 font-bold text-slate-800 shadow-[4px_0_8px_-4px_rgba(15,23,42,0.12)] dark:border-slate-800 dark:bg-slate-950 dark:text-slate-200 dark:shadow-[4px_0_10px_-4px_rgba(0,0,0,0.45)]">
                     Study &amp; Source Resolution
                   </th>
-                  <th className="w-28 p-3 font-bold text-slate-800 dark:text-slate-200">
+                  <th className="relative z-0 w-28 border-b border-slate-200 bg-slate-50 p-3 font-bold text-slate-800 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-200">
                     Quality
                   </th>
                   {project.columns.map((col) => (
                     <th
                       key={col.id}
-                      className="min-w-47.5 p-3 font-bold text-slate-800 dark:text-slate-200"
+                      className="relative z-0 min-w-47.5 border-b border-slate-200 bg-slate-50 p-3 font-bold text-slate-800 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-200"
                     >
                       <div className="flex items-center justify-between gap-1">
                         <span>{col.label}</span>
@@ -764,7 +779,7 @@ export function ExtractionMatrixTab({
                   ))}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+              <tbody>
                 {includedPapers.map((paper) => {
                   const cellMap = new Map(paper.cells.map((c) => [c.columnId, c]));
                   const activeMode =
@@ -776,8 +791,8 @@ export function ExtractionMatrixTab({
                       : paper.qualityScore;
 
                   return (
-                    <tr key={paper.id} className="align-top hover:bg-slate-50/50 dark:hover:bg-slate-950/40">
-                      <td className="sticky left-0 z-20 w-14 min-w-14 bg-white p-3 text-center dark:bg-slate-900">
+                    <tr key={paper.id} className="align-top">
+                      <td className="sticky left-0 z-20 w-14 min-w-14 border-b border-slate-100 bg-white p-3 text-center dark:border-slate-800 dark:bg-slate-900">
                         <input
                           type="checkbox"
                           checked={selectedForSynth.has(paper.id)}
@@ -793,7 +808,7 @@ export function ExtractionMatrixTab({
                           aria-label={`Select ${paper.work.title} for synthesis`}
                         />
                       </td>
-                      <td className="sticky left-14 z-10 w-72 min-w-72 space-y-2 border-r border-slate-200 bg-white p-3 shadow-[4px_0_8px_-4px_rgba(15,23,42,0.1)] dark:border-slate-800 dark:bg-slate-900 dark:shadow-[4px_0_10px_-4px_rgba(0,0,0,0.4)]">
+                      <td className="sticky left-14 z-10 w-72 min-w-72 space-y-2 border-r border-b border-slate-200 bg-white p-3 shadow-[4px_0_8px_-4px_rgba(15,23,42,0.1)] dark:border-slate-800 dark:bg-slate-900 dark:shadow-[4px_0_10px_-4px_rgba(0,0,0,0.4)]">
                         <p className="font-semibold text-slate-950 dark:text-white">
                           {paper.work.title}
                         </p>
@@ -874,7 +889,7 @@ export function ExtractionMatrixTab({
                       </td>
 
                       {/* 1-5 Risk-of-Bias / Quality Rating */}
-                      <td className="p-3">
+                      <td className="relative z-0 border-b border-slate-100 p-3 dark:border-slate-800">
                         <div className="flex items-center gap-0.5">
                           {[1, 2, 3, 4, 5].map((star) => (
                             <button
@@ -940,7 +955,7 @@ export function ExtractionMatrixTab({
                               });
                               setEditValue(cell?.value ?? "");
                             }}
-                            className="cursor-pointer p-3 transition hover:bg-sky-500/5"
+                            className="relative z-0 cursor-pointer border-b border-slate-100 p-3 transition hover:bg-sky-500/5 dark:border-slate-800"
                           >
                             {!cell ? (
                               <span className="inline-flex items-center gap-1 text-slate-400">

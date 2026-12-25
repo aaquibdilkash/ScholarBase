@@ -34,3 +34,17 @@ export function formatPaperSessionLabel(paper: {
   }
   return year ?? paper.title;
 }
+
+/**
+ * Ensures a paper title always includes its exam year when available, without
+ * duplicating years already present in the title string.
+ */
+export function formatPaperTitle(paper: {
+  title: string;
+  year?: number | null;
+}): string {
+  const title = paper.title.trim();
+  if (!paper.year) return title;
+  if (/\b(19|20)\d{2}\b/.test(title)) return title;
+  return `${title} ${paper.year}`;
+}

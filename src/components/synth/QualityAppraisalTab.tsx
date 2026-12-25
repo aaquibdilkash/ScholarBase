@@ -2,13 +2,14 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Download, ShieldCheck } from "lucide-react";
+import { saveQualityAppraisalAction } from "@/app/actions/synth";
 import { Select } from "@/components/ui/Select";
 import {
   computeOverallRob,
   ROB_TEMPLATES,
   type RobJudgment,
 } from "@/lib/synth/rob-templates";
-import { triggerBlobDownload } from "./clientExports";
+import { exportPublicationSvg, triggerBlobDownload } from "./clientExports";
 import type { WorkspaceProjectDTO } from "./workspaceTypes";
 
 const NEXT_JUDGMENT: Record<RobJudgment, RobJudgment> = {
@@ -55,8 +56,19 @@ export function QualityAppraisalTab({ project }: { project: WorkspaceProjectDTO 
   const [templateId, setTemplateId] = useState(ROB_TEMPLATES[0].id);
   const [scores, setScores] = useState<Record<string, Record<string, RobJudgment>>>({});
   const chartRef = useRef<SVGSVGElement | null>(null);
+  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
+    const dbState = project.qualityAppraisalJson as Partial<StoredRobState> | null | undefined;
+    if (dbState && typeof dbState === "object") {
+      if (dbState.templateId && ROB_TEMPLATES.some((t) => t.id === dbState.templateId)) {
+        setTemplateId(dbState.templateId);
+      }
+      if (dbState.scores && typeof dbState.scores === "object") {
+        setScores(dbState.scores);
+      }
+      return;
+    }
     try {
       const saved = window.localStorage.getItem(storageKey);
       if (saved) {
@@ -71,7 +83,7 @@ export function QualityAppraisalTab({ project }: { project: WorkspaceProjectDTO 
     } catch {
       // ignore storage errors
     }
-  }, [storageKey]);
+  }, [project.qualityAppraisalJson, storageKey]);
 
   const persist = (
     nextTemplateId: string,
@@ -87,6 +99,14 @@ export function QualityAppraisalTab({ project }: { project: WorkspaceProjectDTO 
     } catch {
       // ignore
     }
+    if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    saveTimerRef.current = setTimeout(() => {
+      void saveQualityAppraisalAction({
+        projectId: project.id,
+        templateId: nextTemplateId,
+        scores: nextScores,
+      });
+    }, 600);
   };
 
   const template = useMemo(
@@ -127,9 +147,7 @@ export function QualityAppraisalTab({ project }: { project: WorkspaceProjectDTO 
   };
 
   const exportChartSvg = () => {
-    if (!chartRef.current) return;
-    const xml = new XMLSerializer().serializeToString(chartRef.current);
-    triggerBlobDownload(xml, `robvis-summary-${template.id}.svg`, "image/svg+xml;charset=utf-8");
+    exportPublicationSvg(chartRef.current, `robvis-summary-${template.id}.svg`);
   };
 
   return (
@@ -211,7 +229,13 @@ export function QualityAppraisalTab({ project }: { project: WorkspaceProjectDTO 
                   });
                   return (
                     <g key={row.domain.key}>
-                      <text x="10" y={y + 15} fontSize="11.5" fill="#334155">
+                      <text
+                        x="10"
+                        y={y + 15}
+                        fontSize="11.5"
+                        data-export-fill="#334155"
+                        className="fill-slate-700 dark:fill-slate-200"
+                      >
                         {row.domain.label.slice(0, 34)}
                       </text>
                       {segs.map((s) =>
@@ -226,7 +250,16 @@ export function QualityAppraisalTab({ project }: { project: WorkspaceProjectDTO 
                           />
                         ) : null,
                       )}
-                      <rect x={barX} y={y + 3} width={barW} height={18} fill="none" stroke="#cbd5e1" strokeWidth="1" />
+                      <rect
+                        x={barX}
+                        y={y + 3}
+                        width={barW}
+                        height={18}
+                        fill="none"
+                        data-export-stroke="#cbd5e1"
+                        className="stroke-slate-300 dark:stroke-slate-600"
+                        strokeWidth="1"
+                      />
                     </g>
                   );
                 })}
@@ -234,7 +267,13 @@ export function QualityAppraisalTab({ project }: { project: WorkspaceProjectDTO 
                   {(["LOW", "SOME_CONCERNS", "HIGH", "UNASSESSED"] as RobJudgment[]).map((k, i) => (
                     <g key={k} transform={`translate(${i * 105}, 0)`}>
                       <rect width="10" height="10" rx="2" fill={JUDGMENT_STYLE[k].fill} />
-                      <text x="14" y="9" fontSize="10.5" fill="#475569">
+                      <text
+                        x="14"
+                        y="9"
+                        fontSize="10.5"
+                        data-export-fill="#475569"
+                        className="fill-slate-600 dark:fill-slate-300"
+                      >
                         {JUDGMENT_STYLE[k].label}
                       </text>
                     </g>
@@ -246,23 +285,23 @@ export function QualityAppraisalTab({ project }: { project: WorkspaceProjectDTO 
 
           {/* Traffic-Light Matrix */}
           <div className="overflow-x-auto rounded-3xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
-            <table className="w-full min-w-180 border-collapse text-left text-xs sm:text-sm">
+            <table className="w-full min-w-180 border-separate border-spacing-0 text-left text-xs sm:text-sm">
               <thead>
-                <tr className="border-b border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-950">
-                  <th className="sticky left-0 z-20 w-72 min-w-72 border-r border-slate-200 bg-slate-50 p-3 font-bold text-slate-800 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-200">
+                <tr className="bg-slate-50 dark:bg-slate-950">
+                  <th className="sticky left-0 z-20 w-72 min-w-72 border-r border-b border-slate-200 bg-slate-50 p-3 font-bold text-slate-800 shadow-[4px_0_8px_-4px_rgba(15,23,42,0.1)] dark:border-slate-800 dark:bg-slate-950 dark:text-slate-200 dark:shadow-[4px_0_10px_-4px_rgba(0,0,0,0.45)]">
                     Study
                   </th>
                   {template.domains.map((d) => (
-                    <th key={d.key} title={d.guidance} className="p-2.5 text-center font-semibold text-slate-700 dark:text-slate-300">
+                    <th key={d.key} title={d.guidance} className="relative z-0 border-b border-slate-200 bg-slate-50 p-2.5 text-center font-semibold text-slate-700 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300">
                       {d.label.split(":")[0]}
                     </th>
                   ))}
-                  <th className="p-2.5 text-center font-bold text-slate-800 dark:text-slate-200">
+                  <th className="relative z-0 border-b border-slate-200 bg-slate-50 p-2.5 text-center font-bold text-slate-800 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-200">
                     Overall
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+              <tbody>
                 {includedPapers.map((p) => {
                   const rowJudgments = template.domains.map(
                     (d) => scores[p.id]?.[d.key] ?? "UNASSESSED",
@@ -270,14 +309,14 @@ export function QualityAppraisalTab({ project }: { project: WorkspaceProjectDTO 
                   const overall = computeOverallRob(rowJudgments);
                   return (
                     <tr key={p.id}>
-                      <td className="sticky left-0 z-10 w-72 min-w-72 border-r border-slate-200 bg-white p-3 font-medium text-slate-900 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100">
+                      <td className="sticky left-0 z-10 w-72 min-w-72 border-r border-b border-slate-200 bg-white p-3 font-medium text-slate-900 shadow-[4px_0_8px_-4px_rgba(15,23,42,0.08)] dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 dark:shadow-[4px_0_10px_-4px_rgba(0,0,0,0.4)]">
                         <span className="line-clamp-2">{p.work.title}</span>
                       </td>
                       {template.domains.map((d, idx) => {
                         const j = rowJudgments[idx];
                         const st = JUDGMENT_STYLE[j];
                         return (
-                          <td key={d.key} className="p-2 text-center">
+                          <td key={d.key} className="relative z-0 border-b border-slate-100 p-2 text-center dark:border-slate-800">
                             <button
                               type="button"
                               title={`${d.label}: ${st.label} (click to change)`}
@@ -296,7 +335,7 @@ export function QualityAppraisalTab({ project }: { project: WorkspaceProjectDTO 
                           </td>
                         );
                       })}
-                      <td className="p-2 text-center">
+                      <td className="relative z-0 border-b border-slate-100 p-2 text-center dark:border-slate-800">
                         <span
                           title={`Overall: ${JUDGMENT_STYLE[overall].label}`}
                           className={`inline-flex h-8 w-8 items-center justify-center rounded-full border text-sm font-bold ${JUDGMENT_STYLE[overall].cls}`}

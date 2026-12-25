@@ -625,7 +625,13 @@ export function MockResultView({
                   </Link>
                 </div>
 
-                <RichContent content={q.stem} compact={true} className="text-sm" />
+                <RichContent
+                  content={q.stem}
+                  compact={true}
+                  preserveLineBreaks
+                  normalizeExamContent
+                  className="text-sm"
+                />
 
                 {q.questionType === "NUMERIC_ENTRY" ? (
                   <div className="grid gap-2 rounded-lg border border-slate-200 p-3 text-sm dark:border-slate-700 sm:grid-cols-2">
@@ -666,7 +672,12 @@ export function MockResultView({
 
                 {q.explanation ? (
                   <div className="rounded-xl bg-slate-50 p-3 text-xs dark:bg-slate-800/60">
-                    <RichContent content={q.explanation} compact={true} />
+                    <RichContent
+                      content={q.explanation}
+                      compact={true}
+                      preserveLineBreaks
+                      normalizeExamContent
+                    />
                   </div>
                 ) : null}
               </article>

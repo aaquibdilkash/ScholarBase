@@ -21,9 +21,17 @@ import type {
 
 const GEMINI_MODEL = "gemini-3.5-flash-lite";
 const GROQ_MODEL = "openai/gpt-oss-20b";
+const OPENAI_MODEL = "gpt-4o-mini";
+const ANTHROPIC_MODEL = "claude-3-5-haiku-latest";
+const OPENROUTER_MODEL = "google/gemini-2.0-flash-001";
 const AI_TIMEOUT_MS = 45_000;
 
-export type ExtractionAiProvider = "gemini" | "groq";
+export type ExtractionAiProvider =
+  | "gemini"
+  | "groq"
+  | "openai"
+  | "anthropic"
+  | "openrouter";
 
 interface GeminiGenerateResponse {
   candidates?: Array<{
@@ -195,6 +203,84 @@ function callGroqJson(
   );
 }
 
+async function requestOpenAiCompatibleJson(params: {
+  url: string;
+  model: string;
+  prompt: string;
+  apiKey: string;
+  label: string;
+  extraHeaders?: Record<string, string>;
+}): Promise<unknown> {
+  const res = await fetch(params.url, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      authorization: `Bearer ${params.apiKey}`,
+      ...(params.extraHeaders ?? {}),
+    },
+    body: JSON.stringify({
+      model: params.model,
+      messages: [
+        {
+          role: "system",
+          content:
+            "You are a rigorous systematic literature review extraction assistant. Return ONLY a valid JSON object matching the schema, with no markdown fences or extra prose.",
+        },
+        { role: "user", content: params.prompt },
+      ],
+      temperature: 0.1,
+      response_format: { type: "json_object" },
+    }),
+    signal: AbortSignal.timeout(AI_TIMEOUT_MS),
+  });
+
+  if (!res.ok) {
+    const body = await res.text().catch(() => "");
+    throw new Error(`${params.label} request failed (${res.status}): ${body.slice(0, 220)}`);
+  }
+
+  const data = (await res.json()) as GroqChatResponse;
+  const text = data.choices?.[0]?.message?.content?.trim();
+  if (!text) {
+    throw new Error(`${params.label} returned an empty extraction payload.`);
+  }
+  return parseModelJsonPayload(text);
+}
+
+async function requestAnthropicJson(prompt: string, apiKey: string): Promise<unknown> {
+  const res = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "x-api-key": apiKey,
+      "anthropic-version": "2023-06-01",
+    },
+    body: JSON.stringify({
+      model: ANTHROPIC_MODEL,
+      max_tokens: 2048,
+      temperature: 0.1,
+      system:
+        "You are a rigorous systematic literature review extraction assistant. Return ONLY a valid JSON object matching the schema, with no markdown fences or extra prose.",
+      messages: [{ role: "user", content: prompt }],
+    }),
+    signal: AbortSignal.timeout(AI_TIMEOUT_MS),
+  });
+
+  if (!res.ok) {
+    const body = await res.text().catch(() => "");
+    throw new Error(`Anthropic request failed (${res.status}): ${body.slice(0, 220)}`);
+  }
+
+  const data = (await res.json()) as {
+    content?: Array<{ type?: string; text?: string }>;
+  };
+  const text = data.content?.find((c) => c.type === "text")?.text?.trim();
+  if (!text) {
+    throw new Error("Anthropic returned an empty extraction payload.");
+  }
+  return parseModelJsonPayload(text);
+}
+
 /**
  * Extract structured literature matrix columns grounded with exact verbatim
  * quotes, then deterministically verify each quote against the source text.
@@ -253,11 +339,34 @@ ${boundedText}
 """`;
 
   const scope = params.keyScope ?? "all";
-  const parsed = (
-    provider === "groq"
-      ? await callGroqJson(prompt, params.apiKey, scope)
-      : await callGeminiJson(prompt, params.apiKey, scope)
-  ) as {
+  let parsedRaw: unknown;
+  if (provider === "groq") {
+    parsedRaw = params.keyScope === undefined && scope === "all" && params.apiKey.startsWith("gsk_")
+      ? await requestGroqJson(prompt, params.apiKey)
+      : await callGroqJson(prompt, params.apiKey, scope);
+  } else if (provider === "openai") {
+    parsedRaw = await requestOpenAiCompatibleJson({
+      url: "https://api.openai.com/v1/chat/completions",
+      model: OPENAI_MODEL,
+      prompt,
+      apiKey: params.apiKey,
+      label: "OpenAI",
+    });
+  } else if (provider === "openrouter") {
+    parsedRaw = await requestOpenAiCompatibleJson({
+      url: "https://openrouter.ai/api/v1/chat/completions",
+      model: OPENROUTER_MODEL,
+      prompt,
+      apiKey: params.apiKey,
+      label: "OpenRouter",
+      extraHeaders: { "HTTP-Referer": "https://scholarbase.app", "X-Title": "ScholarBase Synth" },
+    });
+  } else if (provider === "anthropic") {
+    parsedRaw = await requestAnthropicJson(prompt, params.apiKey);
+  } else {
+    parsedRaw = await callGeminiJson(prompt, params.apiKey, scope);
+  }
+  const parsed = parsedRaw as {
     cells?: Array<{
       columnKey?: unknown;
       value?: unknown;

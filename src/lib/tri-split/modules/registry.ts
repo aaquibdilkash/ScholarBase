@@ -518,7 +518,7 @@ export const CONTENT_LIST_CONFIGS = {
     // Which Trending tab lists this module, so one mutation purges both.
     trending: "surveys",
     tag: "surveys-public",
-    where: { isDeleted: false },
+    where: { isDeleted: false, visibility: "PUBLIC" },
     select: {
       id: true,
       title: true,

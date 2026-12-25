@@ -8,15 +8,13 @@ import {
   RATE_LIMIT_ERROR,
 } from "@/lib/rate-limit";
 import { assertProjectRole, createSynthSlug } from "@/lib/synth/access";
-import {
-  MAX_SYNTH_GEMINI_KEY,
-  MAX_SYNTH_PAPER_TEXT,
-} from "@/lib/synth/constants";
+import { MAX_SYNTH_PAPER_TEXT } from "@/lib/synth/constants";
 import { releaseSharedExtraction, reserveSharedExtraction } from "@/lib/synth/usage";
 import {
   extractGroundedMatrixCells,
   getUtcDateKey,
   resolveGeminiApiKey,
+  type ExtractionAiProvider,
 } from "@/lib/synth/extractor";
 import { isRetryableAiError, pickAiApiKey } from "@/lib/ai-keys";
 import {
@@ -32,7 +30,10 @@ const extractRequestSchema = z.object({
   reviewPaperId: z.string().trim().min(1),
   sourceText: z.string().trim().min(20).max(MAX_SYNTH_PAPER_TEXT + 15_000),
   sourceBasis: z.enum(["OA_URL", "LOCAL_BROWSER_PDF", "ABSTRACT_ONLY"]),
-  byokKey: z.string().trim().max(MAX_SYNTH_GEMINI_KEY).optional(),
+  byokKey: z.string().trim().max(260).optional(),
+  byokProvider: z
+    .enum(["gemini", "openai", "anthropic", "openrouter", "groq"])
+    .optional(),
 });
 
 export async function POST(request: Request) {
@@ -65,7 +66,7 @@ export async function POST(request: Request) {
     );
   }
 
-  const { projectId, reviewPaperId, sourceText, sourceBasis, byokKey } =
+  const { projectId, reviewPaperId, sourceText, sourceBasis, byokKey, byokProvider } =
     parsed.data;
 
   try {
@@ -77,14 +78,23 @@ export async function POST(request: Request) {
     );
   }
 
-  let apiKeyInfo: { apiKey: string; isByok: boolean };
-  try {
-    apiKeyInfo = resolveGeminiApiKey(byokKey);
-  } catch (err) {
-    return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Missing Gemini key" },
-      { status: 400 },
-    );
+  let apiKeyInfo: { apiKey: string; isByok: boolean; provider: ExtractionAiProvider };
+  if (byokKey?.trim()) {
+    apiKeyInfo = {
+      apiKey: byokKey.trim(),
+      isByok: true,
+      provider: byokProvider ?? "gemini",
+    };
+  } else {
+    try {
+      const resolved = resolveGeminiApiKey(null);
+      apiKeyInfo = { ...resolved, provider: "gemini" };
+    } catch (err) {
+      return NextResponse.json(
+        { error: err instanceof Error ? err.message : "Missing Gemini key" },
+        { status: 400 },
+      );
+    }
   }
 
   const dateKey = getUtcDateKey();
@@ -151,7 +161,7 @@ export async function POST(request: Request) {
       })),
     } as const;
 
-    let provider: "gemini" | "groq" = "gemini";
+    let provider: ExtractionAiProvider = apiKeyInfo.provider;
     let extracted;
     try {
       extracted = await extractGroundedMatrixCells({
@@ -159,14 +169,14 @@ export async function POST(request: Request) {
         apiKey: apiKeyInfo.apiKey,
         provider,
       });
-    } catch (geminiError) {
+    } catch (primaryError) {
       // A BYOK key must never fall through to ScholarBase's provider pool.
       // Shared-key requests may use Groq when Gemini is temporarily unavailable.
       const groqKey =
-        !apiKeyInfo.isByok && isRetryableAiError(geminiError)
+        !apiKeyInfo.isByok && isRetryableAiError(primaryError)
           ? pickAiApiKey("groq")
           : null;
-      if (!groqKey) throw geminiError;
+      if (!groqKey) throw primaryError;
       provider = "groq";
       extracted = await extractGroundedMatrixCells({
         ...extractionInput,

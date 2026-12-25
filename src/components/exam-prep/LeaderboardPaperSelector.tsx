@@ -3,10 +3,12 @@
 import { useRouter } from "next/navigation";
 import { Select } from "@/components/ui/Select";
 import { FieldLabel } from "@/components/ui/FieldLabel";
+import { formatPaperTitle } from "@/lib/format";
 
 interface PaperOption {
   id: string;
   title: string;
+  year?: number | null;
   attemptCount: number;
   subject: { name: string };
 }
@@ -49,8 +51,10 @@ export function LeaderboardPaperSelector({
         ) : (
           papers.map((p) => (
             <option key={p.id} value={p.id}>
-              {p.title} ({p.subject.name})
-              {p.attemptCount > 0 ? ` — ${p.attemptCount} attempts` : ""}
+              {formatPaperTitle(p)} ({p.subject.name})
+              {p.attemptCount > 0
+                ? ` — ${p.attemptCount} ${p.attemptCount === 1 ? "attempt" : "attempts"}`
+                : ""}
             </option>
           ))
         )}
