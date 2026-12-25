@@ -1087,6 +1087,7 @@ const saveQualityAppraisalSchema = z.object({
     z.string(),
     z.record(z.string(), z.enum(["UNASSESSED", "LOW", "SOME_CONCERNS", "HIGH"])),
   ),
+  notes: z.record(z.string(), z.record(z.string(), z.string().max(500))).optional(),
 });
 
 export async function saveQualityAppraisalAction(
@@ -1116,6 +1117,7 @@ export async function saveQualityAppraisalAction(
       qualityAppraisalJson: {
         templateId: parsed.data.templateId,
         scores: parsed.data.scores,
+        notes: parsed.data.notes ?? {},
         updatedById: active.user.id,
         updatedAt: savedAt,
       },
@@ -1139,6 +1141,21 @@ const saveMetaAnalysisSchema = z.object({
       }),
     )
     .max(200),
+  gradeRows: z
+    .array(
+      z.object({
+        id: z.string().trim().min(1).max(120),
+        outcome: z.string().trim().max(240),
+        studies: z.string().trim().max(40),
+        riskOfBias: z.enum(["None", "Serious", "Very Serious"]),
+        inconsistency: z.enum(["None", "Serious", "Very Serious"]),
+        indirectness: z.enum(["None", "Serious", "Very Serious"]),
+        imprecision: z.enum(["None", "Serious", "Very Serious"]),
+        certainty: z.enum(["HIGH", "MODERATE", "LOW", "VERY_LOW"]),
+      }),
+    )
+    .max(50)
+    .optional(),
 });
 
 export async function saveMetaAnalysisAction(
@@ -1168,6 +1185,7 @@ export async function saveMetaAnalysisAction(
       metaAnalysisJson: {
         model: parsed.data.model,
         rows: parsed.data.rows,
+        gradeRows: parsed.data.gradeRows ?? [],
         updatedById: active.user.id,
         updatedAt: savedAt,
       },

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useIsFetching } from "@tanstack/react-query";
 import { BookOpen } from "lucide-react";
 
@@ -101,16 +101,23 @@ export function ExamQuestionList({
       activeSubject?.questionCount ??
       subjects.reduce((acc, s) => acc + (s.questionCount ?? 0), 0)
     : null;
-  const activeMatchCount =
-    appliedQuery === (initialQuery ?? "") && appliedFilterKey === initialFilterKey
-      ? questions.length
-      : null;
-
   const queryKey = useMemo(
     () => ["examQuestions", appliedQuery, appliedFilterKey, paperSlug ?? ""],
     [appliedFilterKey, appliedQuery, paperSlug],
   );
+  const queryKeyStr = queryKey.join("|");
+  const [fetchedMatch, setFetchedMatch] = useState<{
+    key: string;
+    count: number;
+  } | null>(null);
   const isFetching = useIsFetching({ queryKey, exact: true }) > 0;
+
+  const activeMatchCount =
+    fetchedMatch?.key === queryKeyStr
+      ? fetchedMatch.count
+      : appliedQuery === (initialQuery ?? "") && appliedFilterKey === initialFilterKey
+        ? questions.length
+        : null;
 
   return (
     <div>
@@ -203,8 +210,8 @@ export function ExamQuestionList({
         // `hasMore` from `initialItems.length === chunkSize`, so a mismatch
         // silently disables infinite loading after the first page.
         chunkSize={EXAM_LIST_PAGE_SIZE}
-        fetchPage={(cursor) =>
-          getExamQuestions({
+        fetchPage={async (cursor) => {
+          const rows = (await getExamQuestions({
             q: appliedQuery,
             examType: examSlugToType(appliedValues.exam?.[0]),
             subjectSlug: appliedValues.subject?.[0],
@@ -214,8 +221,13 @@ export function ExamQuestionList({
             source: appliedValues.source?.[0],
             limit: EXAM_LIST_PAGE_SIZE,
             cursor,
-          }) as unknown as Promise<ExamQuestionCardData[]>
-        }
+          })) as unknown as ExamQuestionCardData[];
+          setFetchedMatch((prev) => ({
+            key: queryKeyStr,
+            count: cursor && prev?.key === queryKeyStr ? prev.count + rows.length : rows.length,
+          }));
+          return rows;
+        }}
         renderItem={(question) => (
           <ExamQuestionCard
             key={question.id}

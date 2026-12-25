@@ -12,14 +12,34 @@ import {
   runMetaAnalysis,
   type MetaStudyInput,
 } from "@/lib/synth/meta-analysis";
+import { Select } from "@/components/ui/Select";
 import { exportPublicationSvg } from "./clientExports";
 import type { WorkspaceProjectDTO } from "./workspaceTypes";
 
 type CalcMode = "hedges" | "or" | "rr" | "cor";
 
+interface GradeRow {
+  id: string;
+  outcome: string;
+  studies: string;
+  riskOfBias: "None" | "Serious" | "Very Serious";
+  inconsistency: "None" | "Serious" | "Very Serious";
+  indirectness: "None" | "Serious" | "Very Serious";
+  imprecision: "None" | "Serious" | "Very Serious";
+  certainty: "HIGH" | "MODERATE" | "LOW" | "VERY_LOW";
+}
+
+const GRADE_CERTAINTY_STYLE: Record<GradeRow["certainty"], { label: string; cls: string }> = {
+  HIGH: { label: "⊕⊕⊕⊕ High", cls: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300" },
+  MODERATE: { label: "⊕⊕⊕◯ Moderate", cls: "bg-sky-500/15 text-sky-700 dark:text-sky-300" },
+  LOW: { label: "⊕⊕◯◯ Low", cls: "bg-amber-500/15 text-amber-800 dark:text-amber-300" },
+  VERY_LOW: { label: "⊕◯◯◯ Very Low", cls: "bg-rose-500/15 text-rose-700 dark:text-rose-300" },
+};
+
 export function SynthesisTab({ project }: { project: WorkspaceProjectDTO }) {
   const storageKey = `scholarsynth_meta_${project.id}`;
   const [rows, setRows] = useState<MetaStudyInput[]>([]);
+  const [gradeRows, setGradeRows] = useState<GradeRow[]>([]);
   const [model, setModel] = useState<"random" | "fixed">("random");
   const [showCalc, setShowCalc] = useState(false);
   const [calcMode, setCalcMode] = useState<CalcMode>("hedges");
@@ -27,9 +47,14 @@ export function SynthesisTab({ project }: { project: WorkspaceProjectDTO }) {
   const [calcVals, setCalcVals] = useState<Record<string, string>>({});
   const forestRef = useRef<SVGSVGElement | null>(null);
   const funnelRef = useRef<SVGSVGElement | null>(null);
+  const gapMapRef = useRef<SVGSVGElement | null>(null);
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const scheduleDbSave = (nextRows: MetaStudyInput[], nextModel: "random" | "fixed") => {
+  const scheduleDbSave = (
+    nextRows: MetaStudyInput[],
+    nextModel: "random" | "fixed",
+    nextGradeRows: GradeRow[] = gradeRows,
+  ) => {
     if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
     saveTimerRef.current = setTimeout(() => {
       void saveMetaAnalysisAction({
@@ -41,6 +66,7 @@ export function SynthesisTab({ project }: { project: WorkspaceProjectDTO }) {
           effect: Number.isFinite(r.effect) ? r.effect : null,
           standardError: Number.isFinite(r.standardError) ? r.standardError : null,
         })),
+        gradeRows: nextGradeRows,
       });
     }, 600);
   };
@@ -49,6 +75,7 @@ export function SynthesisTab({ project }: { project: WorkspaceProjectDTO }) {
     const dbState = project.metaAnalysisJson as {
       model?: "random" | "fixed";
       rows?: Array<{ id: string; label: string; effect: number | null; standardError: number | null }>;
+      gradeRows?: GradeRow[];
     } | null | undefined;
     if (dbState && Array.isArray(dbState.rows)) {
       if (dbState.model === "fixed" || dbState.model === "random") {
@@ -62,6 +89,9 @@ export function SynthesisTab({ project }: { project: WorkspaceProjectDTO }) {
           standardError: r.standardError === null ? NaN : r.standardError,
         })),
       );
+      if (Array.isArray(dbState.gradeRows)) {
+        setGradeRows(dbState.gradeRows);
+      }
       return;
     }
     try {
@@ -442,7 +472,7 @@ export function SynthesisTab({ project }: { project: WorkspaceProjectDTO }) {
             </div>
           </div>
 
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             {/* Forest Plot */}
             <div className="space-y-2 rounded-3xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
               <div className="flex items-center justify-between">
@@ -509,9 +539,299 @@ export function SynthesisTab({ project }: { project: WorkspaceProjectDTO }) {
           )}
         </>
       )}
+
+      {/* GRADE Summary of Findings (Qualitative & Quantitative Certainty) */}
+      <div className="space-y-3 rounded-3xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
+              GRADE Summary of Findings (Certainty of Evidence)
+            </h3>
+            <p className="text-xs text-slate-500">
+              Rate overall evidence certainty across outcomes for scoping, qualitative, and quantitative reviews. Auto-saved to project.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              const next: GradeRow[] = [
+                ...gradeRows,
+                {
+                  id: `grade_${Date.now()}`,
+                  outcome: `Outcome ${gradeRows.length + 1}`,
+                  studies: String(
+                    project.papers.filter((p) => p.stage === "INCLUDED" && p.finalStatus === "INCLUDED").length,
+                  ),
+                  riskOfBias: "None",
+                  inconsistency: "None",
+                  indirectness: "None",
+                  imprecision: "None",
+                  certainty: "MODERATE",
+                },
+              ];
+              setGradeRows(next);
+              scheduleDbSave(rows, model, next);
+            }}
+            className="inline-flex items-center gap-1 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200"
+          >
+            <Plus className="h-3.5 w-3.5" /> Add Outcome
+          </button>
+        </div>
+
+        {gradeRows.length > 0 && (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-170 text-left text-xs">
+              <thead>
+                <tr className="border-b border-slate-200 text-slate-500 dark:border-slate-800">
+                  <th className="p-1.5">Outcome</th>
+                  <th className="p-1.5 w-20">Studies</th>
+                  <th className="p-1.5">Risk of Bias</th>
+                  <th className="p-1.5">Inconsistency</th>
+                  <th className="p-1.5">Imprecision</th>
+                  <th className="p-1.5">Certainty</th>
+                  <th className="p-1.5 w-8" />
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                {gradeRows.map((g, idx) => {
+                  const updateGrade = (patch: Partial<GradeRow>) => {
+                    const next = [...gradeRows];
+                    next[idx] = { ...g, ...patch };
+                    setGradeRows(next);
+                    scheduleDbSave(rows, model, next);
+                  };
+                  return (
+                    <tr key={g.id}>
+                      <td className="p-1.5">
+                        <input
+                          type="text"
+                          value={g.outcome}
+                          onChange={(e) => updateGrade({ outcome: e.target.value })}
+                          className="sb-input py-1! text-xs!"
+                        />
+                      </td>
+                      <td className="p-1.5">
+                        <input
+                          type="text"
+                          value={g.studies}
+                          onChange={(e) => updateGrade({ studies: e.target.value })}
+                          className="sb-input w-16! py-1! text-xs!"
+                        />
+                      </td>
+                      <td className="p-1.5">
+                        <Select
+                          value={g.riskOfBias}
+                          onChange={(e) => updateGrade({ riskOfBias: e.target.value as GradeRow["riskOfBias"] })}
+                          className="py-1! text-xs!"
+                        >
+                          <option value="None">None</option>
+                          <option value="Serious">Serious</option>
+                          <option value="Very Serious">Very Serious</option>
+                        </Select>
+                      </td>
+                      <td className="p-1.5">
+                        <Select
+                          value={g.inconsistency}
+                          onChange={(e) => updateGrade({ inconsistency: e.target.value as GradeRow["inconsistency"] })}
+                          className="py-1! text-xs!"
+                        >
+                          <option value="None">None</option>
+                          <option value="Serious">Serious</option>
+                          <option value="Very Serious">Very Serious</option>
+                        </Select>
+                      </td>
+                      <td className="p-1.5">
+                        <Select
+                          value={g.imprecision}
+                          onChange={(e) => updateGrade({ imprecision: e.target.value as GradeRow["imprecision"] })}
+                          className="py-1! text-xs!"
+                        >
+                          <option value="None">None</option>
+                          <option value="Serious">Serious</option>
+                          <option value="Very Serious">Very Serious</option>
+                        </Select>
+                      </td>
+                      <td className="p-1.5">
+                        <Select
+                          value={g.certainty}
+                          onChange={(e) => updateGrade({ certainty: e.target.value as GradeRow["certainty"] })}
+                          className={`py-1! text-xs! font-semibold ${GRADE_CERTAINTY_STYLE[g.certainty].cls}`}
+                        >
+                          {(Object.keys(GRADE_CERTAINTY_STYLE) as GradeRow["certainty"][]).map((k) => (
+                            <option key={k} value={k}>
+                              {GRADE_CERTAINTY_STYLE[k].label}
+                            </option>
+                          ))}
+                        </Select>
+                      </td>
+                      <td className="p-1.5 text-right">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const next = gradeRows.filter((item) => item.id !== g.id);
+                            setGradeRows(next);
+                            scheduleDbSave(rows, model, next);
+                          }}
+                          aria-label={`Remove ${g.outcome}`}
+                          className="text-slate-400 hover:text-rose-500"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {/* 2D Evidence Gap Map (Publication Year × Journal Quality Tier) */}
+      <div className="space-y-2 rounded-3xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+        <div className="flex items-center justify-between">
+          <div>
+            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
+              2D Evidence Gap Map (Included Corpus)
+            </h3>
+            <p className="text-xs text-slate-500">
+              Bubble size shows study concentration by publication year and journal tier — empty intersections highlight research gaps.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => downloadSvg(gapMapRef.current, "evidence-gap-map.svg")}
+            className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-2 py-1 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:text-slate-200"
+          >
+            <Download className="h-3 w-3" /> SVG
+          </button>
+        </div>
+        <EvidenceGapMapSvg ref={gapMapRef} papers={project.papers} />
+      </div>
     </div>
   );
 }
+
+const EvidenceGapMapSvg = forwardRef<
+  SVGSVGElement,
+  { papers: WorkspaceProjectDTO["papers"] }
+>(function EvidenceGapMapSvg({ papers }, ref) {
+  const included = papers.filter((p) => p.stage === "INCLUDED" && p.finalStatus === "INCLUDED");
+  const tiers = ["A* / Q1 / WoS", "A / B / Q2", "Other / Unranked"];
+  const years = Array.from(
+    new Set(included.map((p) => p.work.publicationYear).filter((y): y is number => Boolean(y))),
+  )
+    .toSorted((a, b) => a - b)
+    .slice(-8);
+
+  if (included.length === 0 || years.length === 0) {
+    return (
+      <p className="py-6 text-center text-xs text-slate-500">
+        Include dated studies in <strong>2. Screening</strong> to plot the Evidence Gap Map.
+      </p>
+    );
+  }
+
+  const bucketTier = (p: WorkspaceProjectDTO["papers"][number]) => {
+    if (
+      p.work.abdcSnapshot === "A_STAR" ||
+      p.work.scopusSnapshot === "Q1" ||
+      (p.work.wosSnapshot && p.work.wosSnapshot !== "NONE")
+    ) {
+      return 0;
+    }
+    if (
+      p.work.abdcSnapshot === "A" ||
+      p.work.abdcSnapshot === "B" ||
+      p.work.scopusSnapshot === "Q2"
+    ) {
+      return 1;
+    }
+    return 2;
+  };
+
+  const counts = new Map<string, number>();
+  let maxCount = 1;
+  for (const p of included) {
+    if (!p.work.publicationYear) continue;
+    const ti = bucketTier(p);
+    const key = `${ti}:${p.work.publicationYear}`;
+    const c = (counts.get(key) ?? 0) + 1;
+    counts.set(key, c);
+    if (c > maxCount) maxCount = c;
+  }
+
+  const left = 135;
+  const colW = Math.max(54, Math.min(82, 460 / years.length));
+  const rowH = 44;
+  const width = left + years.length * colW + 24;
+  const height = 48 + tiers.length * rowH;
+
+  return (
+    <div className="overflow-x-auto">
+      <svg ref={ref} viewBox={`0 0 ${width} ${height}`} className="w-full min-w-120" role="img" aria-label="Evidence gap map">
+        {tiers.map((tierLabel, ti) => {
+          const y = 24 + ti * rowH;
+          return (
+            <g key={tierLabel}>
+              <line
+                x1={left}
+                y1={y + rowH / 2}
+                x2={width - 16}
+                y2={y + rowH / 2}
+                data-export-stroke="#e2e8f0"
+                className="stroke-slate-200 dark:stroke-slate-800"
+              />
+              <text
+                x={left - 10}
+                y={y + rowH / 2 + 4}
+                textAnchor="end"
+                fontSize="11"
+                data-export-fill="#334155"
+                className="fill-slate-700 dark:fill-slate-200"
+              >
+                {tierLabel}
+              </text>
+              {years.map((yr, yi) => {
+                const cx = left + yi * colW + colW / 2;
+                const cy = y + rowH / 2;
+                const count = counts.get(`${ti}:${yr}`) ?? 0;
+                const r = count > 0 ? 7 + Math.sqrt(count / maxCount) * 12 : 0;
+                return (
+                  <g key={`${ti}-${yr}`}>
+                    {count > 0 ? (
+                      <>
+                        <circle cx={cx} cy={cy} r={r} fill={ti === 0 ? "#0284c7" : ti === 1 ? "#10b981" : "#94a3b8"} opacity="0.88" />
+                        <text x={cx} y={cy + 3.5} textAnchor="middle" fontSize="10" fontWeight="700" fill="#ffffff">
+                          {count}
+                        </text>
+                      </>
+                    ) : (
+                      <circle cx={cx} cy={cy} r="2.5" data-export-fill="#cbd5e1" className="fill-slate-300 dark:fill-slate-700" />
+                    )}
+                  </g>
+                );
+              })}
+            </g>
+          );
+        })}
+        {years.map((yr, yi) => (
+          <text
+            key={yr}
+            x={left + yi * colW + colW / 2}
+            y={height - 10}
+            textAnchor="middle"
+            fontSize="11"
+            data-export-fill="#475569"
+            className="fill-slate-600 dark:fill-slate-300"
+          >
+            {yr}
+          </text>
+        ))}
+      </svg>
+    </div>
+  );
+});
 
 const ForestPlotSvg = forwardRef<
   SVGSVGElement,

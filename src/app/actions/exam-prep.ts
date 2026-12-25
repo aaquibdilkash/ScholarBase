@@ -36,6 +36,7 @@ import {
   revalidateContent,
 } from "@/lib/tri-split/modules/registry";
 import { normalizePageSize, createCachedValue } from "@/lib/tri-split/cache";
+import { formatPaperTitle } from "@/lib/format";
 import { CARD_AUTHOR_SELECT } from "@/lib/tri-split/card-relations";
 import {
   buildQuestionSlug,
@@ -1218,7 +1219,7 @@ export async function startMockAttempt(rawInput: unknown) {
     input.paperId
       ? prisma.examPaper.findFirst({
           where: { id: input.paperId, isPublished: true },
-          select: { id: true, title: true, durationMinutes: true, subjectId: true, examType: true },
+          select: { id: true, title: true, year: true, durationMinutes: true, subjectId: true, examType: true },
         })
       : Promise.resolve(null),
     prisma.examQuestion.findMany({
@@ -1311,7 +1312,7 @@ export async function startMockAttempt(rawInput: unknown) {
       success: true as const,
       data: {
         attemptId: existingAttempt.id,
-        title: paper?.title ?? "Custom Practice Test",
+        title: paper ? formatPaperTitle(paper) : "Custom Practice Test",
         durationLimitSeconds: existingAttempt.durationLimitSeconds,
         questions: questionPayload,
       },
@@ -1351,7 +1352,7 @@ export async function startMockAttempt(rawInput: unknown) {
     success: true as const,
     data: {
       attemptId: attempt.id,
-      title: paper?.title ?? "Custom Practice Test",
+      title: paper ? formatPaperTitle(paper) : "Custom Practice Test",
       durationLimitSeconds,
       questions: questionPayload,
     },
@@ -1903,19 +1904,31 @@ export interface MyStudyQuestionItem {
   lastAttemptedAt?: string | null;
 }
 
+export interface MyStudyAttemptItem {
+  id: string;
+  title: string;
+  mode: string;
+  score: number;
+  maxScore: number;
+  accuracy: number;
+  timeTakenSeconds: number;
+  submittedAt: string | null;
+}
+
 export interface MyStudyData {
   signedIn: boolean;
   mistakes: MyStudyQuestionItem[];
   bookmarks: MyStudyQuestionItem[];
+  recentAttempts: MyStudyAttemptItem[];
 }
 
 export async function getMyStudyData(): Promise<MyStudyData> {
   const viewer = await getCurrentUser();
   if (!viewer) {
-    return { signedIn: false, mistakes: [], bookmarks: [] };
+    return { signedIn: false, mistakes: [], bookmarks: [], recentAttempts: [] };
   }
 
-  const [wrongRows, bookmarkRows] = await Promise.all([
+  const [wrongRows, bookmarkRows, attemptRows] = await Promise.all([
     prisma.mockResponse.findMany({
       where: {
         isCorrect: false,
@@ -1962,6 +1975,26 @@ export async function getMyStudyData(): Promise<MyStudyData> {
         },
       },
     }),
+    prisma.mockAttempt.findMany({
+      where: {
+        userId: viewer.id,
+        status: "SUBMITTED",
+      },
+      orderBy: [{ submittedAt: "desc" }, { createdAt: "desc" }],
+      take: 15,
+      select: {
+        id: true,
+        mode: true,
+        score: true,
+        maxScore: true,
+        accuracy: true,
+        timeTakenSeconds: true,
+        submittedAt: true,
+        paper: { select: { title: true, year: true } },
+        subject: { select: { name: true } },
+        unit: { select: { unitNumber: true, title: true } },
+      },
+    }),
   ]);
 
   const seenMistakes = new Set<string>();
@@ -1993,7 +2026,22 @@ export async function getMyStudyData(): Promise<MyStudyData> {
     paper: row.question.paper,
   }));
 
-  return { signedIn: true, mistakes, bookmarks };
+  const recentAttempts: MyStudyAttemptItem[] = attemptRows.map((row) => ({
+    id: row.id,
+    title: row.paper
+      ? formatPaperTitle(row.paper)
+      : row.unit
+        ? `Unit ${row.unit.unitNumber}: ${row.unit.title}`
+        : row.subject?.name ?? "Custom Practice Test",
+    mode: row.mode,
+    score: row.score,
+    maxScore: row.maxScore,
+    accuracy: row.accuracy,
+    timeTakenSeconds: row.timeTakenSeconds,
+    submittedAt: row.submittedAt?.toISOString() ?? null,
+  }));
+
+  return { signedIn: true, mistakes, bookmarks, recentAttempts };
 }
 
 export interface PyqWeightageMatrix {

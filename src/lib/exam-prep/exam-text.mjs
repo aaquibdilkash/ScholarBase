@@ -659,12 +659,13 @@ export function repairCorruptedLatex(text) {
 const MATH_HINT = /\\[A-Za-z]+|[{}^_=<>±×÷√∑∏∫]|\\frac|\\times/;
 const PROSE_WORDS_IN_DOLLARS = /[A-Za-z]{3,}\s+[A-Za-z]{3,}/;
 const CURRENCY_START = /^\d[\d,]*(?:\.\d+)?(?:\s*[.)])?\s+[A-Z]/;
+const CURRENCY_OPERATOR_TAIL = /^\d[\d,.]*\s*[–—\-+*/×÷,;:()=]*$/;
 
 /**
- * Escapes literal currency `$` pairs (e.g. `$80. Total contribution = $80`)
- * as `\$` so remark-math / KaTeX do not collapse English prose into italicized
- * math mode. Legitimate math segments (`$x^2$`, `$\frac{1}{2}$`, `$111^6$`)
- * are preserved untouched.
+ * Escapes literal currency `$` pairs (e.g. `$80. Total contribution = $80` or
+ * `$100 – $20`) as `\$` so remark-math / KaTeX do not collapse English prose
+ * into italicized math mode. Legitimate math segments (`$x^2$`,
+ * `$\frac{1}{2}$`, `$111^6$`) are preserved untouched.
  *
  * @param {string} text
  * @returns {string}
@@ -685,7 +686,8 @@ export function escapeCurrencyDollars(text) {
         const hasProse = PROSE_WORDS_IN_DOLLARS.test(withoutText);
         const startsLikeCurrencyProse =
           CURRENCY_START.test(trimmed) ||
-          (/^\d[\d,.]*$/.test(trimmed) && !hasMathSyntax);
+          (/^\d[\d,.]*$/.test(trimmed) && !hasMathSyntax) ||
+          (CURRENCY_OPERATOR_TAIL.test(trimmed) && !/\\[A-Za-z]+|[{}^_=]/.test(trimmed));
 
         if (startsLikeCurrencyProse || (hasProse && !hasMathSyntax)) {
           return `\\$${inner}\\$`;

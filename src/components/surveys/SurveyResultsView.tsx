@@ -419,9 +419,9 @@ export function SurveyResultsView({
 
   return (
     <div className="space-y-6">
-      <div className="rounded-2xl border border-slate-200 bg-white p-6 flex min-w-0 max-w-full flex-col gap-4 overflow-hidden lg:flex-row lg:items-center lg:justify-between dark:bg-slate-900 dark:border-slate-700">
-        <div className="min-w-0 max-w-full flex-1">
-          <h2 className="mb-2 wrap-break-word text-lg font-semibold text-slate-800 dark:text-white">
+      <div className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 flex min-w-0 max-w-full flex-col gap-4 dark:bg-slate-900 dark:border-slate-700">
+        <div className="min-w-0 max-w-full">
+          <h2 className="mb-1.5 wrap-break-word text-lg font-semibold text-slate-800 dark:text-white">
             {survey.title}
           </h2>
           <p className="text-sm text-slate-500 dark:text-slate-300">
@@ -431,21 +431,21 @@ export function SurveyResultsView({
             </strong>
           </p>
         </div>
-        <div className="flex w-full max-w-full min-w-0 flex-col gap-2 min-[420px]:flex-row min-[420px]:flex-wrap lg:w-auto lg:max-w-none lg:shrink-0 lg:flex-nowrap">
+        <div className="flex w-full min-w-0 flex-wrap items-stretch gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
           {surveyId && (
             <>
               <button
                 type="button"
                 onClick={() => handleDownload("xlsx")}
                 disabled={authLoading || exportStarting || exportInProgress || (!!exportJob && exportJob.format !== "xlsx")}
-                className="sb-button-soft text-sm inline-flex w-full min-w-0 max-w-full items-center justify-center gap-2.5 text-center disabled:opacity-50 min-[420px]:w-auto min-[420px]:min-w-45 min-[420px]:flex-1 lg:w-auto lg:min-w-0 lg:max-w-none lg:flex-none lg:whitespace-nowrap"
+                className="sb-button-soft text-xs sm:text-sm inline-flex min-w-0 items-center justify-center gap-2 whitespace-nowrap px-3 py-2 text-center disabled:opacity-50"
               >
                 {startingFormat === "xlsx" || (exportJob?.format === "xlsx" && exportInProgress) ? (
-                  <Loader2 className="h-8 w-8 shrink-0 animate-spin" />
+                  <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
                 ) : (
-                  <Download className="h-8 w-8 shrink-0" />
+                  <Download className="h-4 w-4 shrink-0" />
                 )}
-                <span className="flex min-w-0 flex-col items-center leading-tight">
+                <span className="flex min-w-0 flex-col items-start leading-tight">
                   {startingFormat === "xlsx" || (exportJob?.format === "xlsx" && exportInProgress) ? (
                     <span className="font-medium">Starting XLSX...</span>
                   ) : exportJob?.format === "xlsx" && exportReady ? (
@@ -453,8 +453,8 @@ export function SurveyResultsView({
                   ) : (
                     <>
                       <span className="font-semibold">XLSX</span>
-                      <span className="text-[11px] font-normal wrap-break-word opacity-80">
-                        (Codebook + Data)
+                      <span className="text-[11px] font-normal opacity-80">
+                        Codebook + Data
                       </span>
                     </>
                   )}
@@ -465,14 +465,14 @@ export function SurveyResultsView({
                 type="button"
                 onClick={() => handleDownload("csv")}
                 disabled={authLoading || exportStarting || exportInProgress || (!!exportJob && exportJob.format !== "csv")}
-                className="sb-button-soft text-sm inline-flex w-full min-w-0 max-w-full items-center justify-center gap-2.5 text-center disabled:opacity-50 min-[420px]:w-auto min-[420px]:min-w-45 min-[420px]:flex-1 lg:w-auto lg:min-w-0 lg:max-w-none lg:flex-none lg:whitespace-nowrap"
+                className="sb-button-soft text-xs sm:text-sm inline-flex min-w-0 items-center justify-center gap-2 whitespace-nowrap px-3 py-2 text-center disabled:opacity-50"
               >
                 {startingFormat === "csv" || (exportJob?.format === "csv" && exportInProgress) ? (
-                  <Loader2 className="h-8 w-8 shrink-0 animate-spin" />
+                  <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
                 ) : (
-                  <Download className="h-8 w-8 shrink-0" />
+                  <Download className="h-4 w-4 shrink-0" />
                 )}
-                <span className="flex min-w-0 flex-col items-center leading-tight">
+                <span className="flex min-w-0 flex-col items-start leading-tight">
                   {startingFormat === "csv" || (exportJob?.format === "csv" && exportInProgress) ? (
                     <span className="font-medium">Starting CSV...</span>
                   ) : exportJob?.format === "csv" && exportReady ? (
@@ -480,8 +480,8 @@ export function SurveyResultsView({
                   ) : (
                     <>
                       <span className="font-semibold">CSV</span>
-                      <span className="text-[11px] font-normal wrap-break-word opacity-80">
-                        (R / Python / Stata)
+                      <span className="text-[11px] font-normal opacity-80">
+                        R / Python / Stata
                       </span>
                     </>
                   )}
@@ -492,31 +492,31 @@ export function SurveyResultsView({
                 type="button"
                 onClick={() => handleDownload("numeric_csv")}
                 disabled={authLoading || exportStarting || exportInProgress || (!!exportJob && exportJob.format !== "numeric_csv")}
-                className="sb-button-soft text-sm inline-flex w-full min-w-0 max-w-full items-center justify-center gap-2 text-center disabled:opacity-50 min-[420px]:w-auto lg:whitespace-nowrap"
+                className="sb-button-soft text-xs sm:text-sm inline-flex min-w-0 items-center justify-center gap-2 whitespace-nowrap px-3 py-2 text-center disabled:opacity-50"
               >
-                <Download className="h-5 w-5 shrink-0" />
-                <span className="flex min-w-0 flex-col items-center leading-tight">
+                <Download className="h-4 w-4 shrink-0" />
+                <span className="flex min-w-0 flex-col items-start leading-tight">
                   <span className="font-semibold">Numeric CSV</span>
-                  <span className="text-[11px] font-normal opacity-80">(for SPSS .sps)</span>
+                  <span className="text-[11px] font-normal opacity-80">for SPSS .sps</span>
                 </span>
               </button>
 
               <button
                 type="button"
                 onClick={handleDownloadSpssSyntax}
-                className="sb-button-soft text-sm inline-flex w-full min-w-0 max-w-full items-center justify-center gap-2 text-center min-[420px]:w-auto lg:whitespace-nowrap"
+                className="sb-button-soft text-xs sm:text-sm inline-flex min-w-0 items-center justify-center gap-2 whitespace-nowrap px-3 py-2 text-center"
               >
-                <Download className="h-5 w-5 shrink-0" />
-                <span className="flex min-w-0 flex-col items-center leading-tight">
+                <Download className="h-4 w-4 shrink-0" />
+                <span className="flex min-w-0 flex-col items-start leading-tight">
                   <span className="font-semibold">SPSS</span>
-                  <span className="text-[11px] font-normal opacity-80">(.sps syntax)</span>
+                  <span className="text-[11px] font-normal opacity-80">.sps syntax</span>
                 </span>
               </button>
 
               <button
                 type="button"
                 onClick={handleCopyApaParagraph}
-                className="sb-button-soft text-sm inline-flex w-full min-w-0 max-w-full items-center justify-center gap-2 text-center min-[420px]:w-auto lg:whitespace-nowrap"
+                className="sb-button-soft text-xs sm:text-sm inline-flex min-w-0 items-center justify-center gap-2 whitespace-nowrap px-3 py-2 text-center"
               >
                 <Copy className="h-4 w-4 shrink-0" />
                 <span className="font-semibold">APA Text</span>
@@ -759,6 +759,18 @@ export function SurveyResultsView({
                     <dd className="text-slate-800 dark:text-slate-200">{r.assignedCondition}</dd>
                   </div>
                 )}
+                {r.meta && Object.keys(r.meta).length > 0 && (
+                  <div className="flex flex-wrap gap-1 pt-1">
+                    {Object.entries(r.meta).map(([k, v]) => (
+                      <span
+                        key={k}
+                        className="rounded bg-slate-100 px-2 py-0.5 font-mono text-[10px] text-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                      >
+                        {k}: {v}
+                      </span>
+                    ))}
+                  </div>
+                )}
                 <div className="flex flex-wrap gap-1 pt-1">
                   {r.isSpeeder && (
                     <span className="rounded bg-amber-100 px-2 py-0.5 font-semibold text-amber-800">Speeder</span>
@@ -795,6 +807,7 @@ export function SurveyResultsView({
                   <th className="px-4 py-3">Date</th>
                   <th className="px-4 py-3">Duration</th>
                   <th className="px-4 py-3">Condition</th>
+                  <th className="px-4 py-3">Panel IDs</th>
                   <th className="px-4 py-3">Quality Flags</th>
                   {survey.isOwner && <th className="px-4 py-3 text-right">Actions</th>}
                 </tr>
@@ -811,6 +824,22 @@ export function SurveyResultsView({
                     </td>
                     <td className="px-4 py-3 text-xs text-slate-600 dark:text-slate-300">
                       {r.assignedCondition ?? "—"}
+                    </td>
+                    <td className="px-4 py-3">
+                      {r.meta && Object.keys(r.meta).length > 0 ? (
+                        <div className="flex flex-wrap gap-1">
+                          {Object.entries(r.meta).map(([k, v]) => (
+                            <span
+                              key={k}
+                              className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] text-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                            >
+                              {k}: {v}
+                            </span>
+                          ))}
+                        </div>
+                      ) : (
+                        <span className="text-xs text-slate-400">—</span>
+                      )}
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex flex-wrap gap-1 text-[11px]">

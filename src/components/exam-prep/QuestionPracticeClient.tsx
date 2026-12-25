@@ -468,7 +468,8 @@ export function QuestionPracticeClient({
 
           {!isUnanswered && solveRate !== null ? (
             <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
-              {solveRate}% of {question.attemptCount} scholars solved this correctly
+              {solveRate}% of {question.attemptCount}{" "}
+              {question.attemptCount === 1 ? "scholar" : "scholars"} solved this correctly
             </span>
           ) : null}
         </div>

@@ -64,7 +64,7 @@ export function ListFilterBar({
             </span>
           )}
           {fields.length > 0 && (
-            <div className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto py-0.5 sm:flex-wrap sm:overflow-visible [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <div className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto py-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               {fields.map((field) => (
                 <FilterMenu
                   key={field.key}

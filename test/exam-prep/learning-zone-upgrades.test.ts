@@ -108,6 +108,9 @@ describe("Batch A LaTeX, currency, snippet, and title helpers", () => {
     const prose = "Contribution is $80. Total contribution = $80,000 for 1000 units.";
     expect(escapeCurrencyDollars(prose)).toContain("\\$80. Total contribution = \\$");
 
+    const range = "Unit margin = $100 – $20 = $80 per unit.";
+    expect(escapeCurrencyDollars(range)).toContain("\\$100 – \\$20");
+
     const math = "Formula: $\\frac{100}{240} \\times 100 = 41.67\\%$ and $x^2 + 1 = 0$.";
     expect(escapeCurrencyDollars(math)).toBe(math);
 
@@ -125,12 +128,18 @@ describe("Batch A LaTeX, currency, snippet, and title helpers", () => {
     expect(snippet).toContain("A. One");
   });
 
-  it("appends missing year in formatPaperTitle without duplicating", () => {
+  it("appends missing year and strips scraped PDF junk in formatPaperTitle", () => {
     expect(
       formatPaperTitle({ title: "UGC-NET Commerce 3 January Morning", year: 2026 }),
     ).toBe("UGC-NET Commerce 3 January Morning 2026");
     expect(formatPaperTitle({ title: "GATE DA 2026", year: 2026 })).toBe(
       "GATE DA 2026",
     );
+    expect(
+      formatPaperTitle({
+        title: "UGC-NET Economics 2025 Question Paper PDF (Free Download)",
+        year: 2025,
+      }),
+    ).toBe("UGC-NET Economics 2025");
   });
 });

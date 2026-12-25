@@ -1,6 +1,7 @@
 import Sidebar from "@/components/layout/Sidebar";
 import Navbar from "@/components/layout/Navbar";
 import ConditionalFooter from "@/components/layout/ConditionalFooter";
+import ConditionalNavbar from "@/components/layout/ConditionalNavbar";
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { getCurrentUser } from "@/lib/auth";
@@ -248,11 +249,13 @@ export default async function RootLayout({
                   lands on the scrim and dismisses it, instead of activating a
                   kebab menu or dropdown floating above the dimmed page. */}
               <InertWhenDrawerOpen className="flex min-w-0 w-full flex-1 flex-col overflow-x-clip lg:min-h-0 lg:overflow-hidden">
-                <Navbar
-                  user={user}
-                  unreadCount={unreadNotifications}
-                  isAdmin={isAdmin}
-                />
+                <ConditionalNavbar>
+                  <Navbar
+                    user={user}
+                    unreadCount={unreadNotifications}
+                    isAdmin={isAdmin}
+                  />
+                </ConditionalNavbar>
 
                 {/* Frozen strip lives BELOW the sticky navbar so the navbar
                     keeps its top-0 pinning. user.id doubles as the profile

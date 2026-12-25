@@ -44,10 +44,18 @@ function repairOptions(options) {
   return { changed, next };
 }
 
-function titleWithYear(title, year) {
-  if (!title || !year) return title;
-  if (/\b(19|20)\d{2}\b/.test(title)) return title;
-  return `${title.trim()} ${year}`;
+const PAPER_TITLE_JUNK_SUFFIX =
+  /\s*[-–—|]?\s*Question\s+Paper\s+PDF(?:\s*\(\s*Free\s+Download\s*\))?\s*/gi;
+
+function cleanPaperTitle(title, year) {
+  if (!title) return title;
+  const cleaned = title
+    .replace(PAPER_TITLE_JUNK_SUFFIX, " ")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+  if (!year) return cleaned;
+  if (/\b(19|20)\d{2}\b/.test(cleaned)) return cleaned;
+  return `${cleaned} ${year}`;
 }
 
 async function main() {
@@ -62,15 +70,14 @@ async function main() {
   try {
     console.log(APPLY ? "Running in --apply mode" : "Running in DRY-RUN mode");
 
-    // 1. Audit & repair ExamPaper titles missing year.
+    // 1. Audit & repair ExamPaper titles (strip scraped PDF junk + backfill year).
     const papers = await prisma.examPaper.findMany({
-      where: { year: { not: null } },
       select: { id: true, title: true, year: true },
     });
 
     let papersUpdated = 0;
     for (const paper of papers) {
-      const nextTitle = titleWithYear(paper.title, paper.year);
+      const nextTitle = cleanPaperTitle(paper.title, paper.year);
       if (nextTitle !== paper.title) {
         papersUpdated += 1;
         if (papersUpdated <= 10) {
@@ -84,7 +91,7 @@ async function main() {
         }
       }
     }
-    console.log(`Papers needing year in title: ${papersUpdated}/${papers.length}`);
+    console.log(`Papers needing title cleanup/year: ${papersUpdated}/${papers.length}`);
 
     // 2. Audit & repair ExamQuestion stem, explanation, and options.
     let cursor = undefined;
@@ -138,6 +145,25 @@ async function main() {
     console.log(
       `Questions scanned: ${scanned}, needing repair: ${questionsUpdated}`,
     );
+
+    // 3. Report unmapped questions (unitId IS NULL) to explain any hub sum gap.
+    const unmapped = await prisma.$queryRaw`
+      SELECT s."name", COUNT(q."id")::bigint AS count
+      FROM "ExamQuestion" q
+      JOIN "ExamSubject" s ON s."id" = q."subjectId"
+      WHERE q."isDeleted" = false AND q."unitId" IS NULL
+      GROUP BY s."name"
+      ORDER BY count DESC
+    `;
+    if (unmapped.length > 0) {
+      console.log("Questions with unitId = NULL:");
+      for (const row of unmapped) {
+        console.log(`  - ${row.name}: ${Number(row.count)}`);
+      }
+    } else {
+      console.log("All active questions are mapped to a syllabus unit.");
+    }
+
     if (!APPLY) {
       console.log("Dry run complete. Re-run with --apply to persist changes.");
     }

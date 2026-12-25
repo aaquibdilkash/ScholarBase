@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import {
   Bookmark,
   CheckCircle2,
+  ClipboardCheck,
   Clock,
   RotateCcw,
   Sparkles,
@@ -191,6 +192,69 @@ export function MyStudyView({
                     </button>
                   </div>
                 </article>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      {/* Recent Mock Attempts */}
+      <section className="space-y-3 rounded-3xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="flex items-center gap-2 text-base font-bold text-slate-950 dark:text-white">
+              <ClipboardCheck className="h-4 w-4 text-violet-600 dark:text-violet-400" />
+              Recent Mock Attempts ({data.recentAttempts.length})
+            </h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Jump back into any submitted scorecard to review explanations and diagnostics.
+            </p>
+          </div>
+          <Link
+            href="/learn?tab=mocks"
+            className="text-xs font-semibold text-slate-700 underline-offset-4 hover:underline dark:text-slate-200"
+            prefetch={false}
+          >
+            Start new mock →
+          </Link>
+        </div>
+
+        {data.recentAttempts.length === 0 ? (
+          <p className="rounded-2xl border border-dashed border-slate-200 p-5 text-center text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
+            No submitted CBT mocks yet. Launch a paper or custom drill to start tracking scorecards here.
+          </p>
+        ) : (
+          <div className="divide-y divide-slate-100 rounded-2xl border border-slate-200 dark:divide-slate-800 dark:border-slate-800">
+            {data.recentAttempts.map((attempt) => {
+              const mins = Math.floor(attempt.timeTakenSeconds / 60);
+              const secs = attempt.timeTakenSeconds % 60;
+              return (
+                <Link
+                  key={attempt.id}
+                  href={`/learn/mock/attempt/${attempt.id}`}
+                  className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/50"
+                  prefetch={false}
+                >
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">
+                      {attempt.title}
+                    </p>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                      {attempt.accuracy}% accuracy · {mins}m {secs}s
+                      {attempt.submittedAt
+                        ? ` · ${new Date(attempt.submittedAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}`
+                        : ""}
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-3">
+                    <span className="font-bold tabular-nums text-slate-950 dark:text-white">
+                      {attempt.score}/{attempt.maxScore}
+                    </span>
+                    <span className="font-semibold text-emerald-700 dark:text-emerald-400">
+                      Scorecard →
+                    </span>
+                  </div>
+                </Link>
               );
             })}
           </div>

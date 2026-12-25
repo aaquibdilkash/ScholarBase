@@ -32,8 +32,16 @@ export function SurveysList({
   const isFetching = useIsFetching({ queryKey, exact: true }) > 0;
   const isSearching = isDebouncing || isFetching;
   // Only the server-rendered term has data to seed the cache with.
-  const [statusFilter, setStatusFilter] = useState<"ALL" | "OPEN" | "CLOSED" | "OPEN_DATA">("ALL");
+  const [statusFilter, setStatusFilter] = useState<"ALL" | "OPEN" | "CLOSED" | "OPEN_DATA" | "MINE">("ALL");
   const isServerQuery = appliedQuery === (initialQuery ?? "");
+  const matchesFilter = (survey: SurveyWithAuthor) => {
+    if (statusFilter === "OPEN") return survey.status === "OPEN";
+    if (statusFilter === "CLOSED") return survey.status === "CLOSED";
+    if (statusFilter === "OPEN_DATA") return Boolean(survey.shareData);
+    if (statusFilter === "MINE") return Boolean(currentUserId && survey.authorId === currentUserId);
+    return true;
+  };
+  const filteredServerSurveys = surveys.filter(matchesFilter);
 
   return (
     <div>
@@ -55,6 +63,7 @@ export function SurveysList({
             { key: "OPEN", label: "Open" },
             { key: "CLOSED", label: "Closed" },
             { key: "OPEN_DATA", label: "Open Data" },
+            ...(currentUserId ? ([{ key: "MINE", label: "My Surveys" }] as const) : []),
           ] as const
         ).map((pill) => (
           <button
@@ -71,27 +80,31 @@ export function SurveysList({
           </button>
         ))}
       </div>
-      <CacheBackedList<SurveyWithAuthor>
-        queryKey={queryKey}
-        initialItems={isServerQuery ? surveys : undefined}
-        keepPreviousOnKeyChange
-        fetchPage={(cursor) => getSurveys(appliedQuery, 10, cursor)}
-        renderItem={(item) => {
-          const survey = item as SurveyWithAuthor;
-          if (statusFilter === "OPEN" && survey.status !== "OPEN") return null;
-          if (statusFilter === "CLOSED" && survey.status !== "CLOSED") return null;
-          if (statusFilter === "OPEN_DATA" && !survey.shareData) return null;
-          return (
-            <SurveyCard
-              key={survey.id}
-              survey={survey}
-              currentUserId={currentUserId}
-            />
-          );
-        }}
-        className="grid gap-6"
-        emptyMessage={listEmptyMessage(appliedQuery, "No research surveys created yet.")}
-      />
+      {statusFilter !== "ALL" && isServerQuery && filteredServerSurveys.length === 0 ? (
+        <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-8 text-center text-sm text-slate-600 dark:border-slate-700 dark:bg-slate-900/50 dark:text-slate-300">
+          No loaded surveys match this filter yet.
+        </div>
+      ) : (
+        <CacheBackedList<SurveyWithAuthor>
+          queryKey={queryKey}
+          initialItems={isServerQuery ? surveys : undefined}
+          keepPreviousOnKeyChange
+          fetchPage={(cursor) => getSurveys(appliedQuery, 10, cursor)}
+          renderItem={(item) => {
+            const survey = item as SurveyWithAuthor;
+            if (!matchesFilter(survey)) return null;
+            return (
+              <SurveyCard
+                key={survey.id}
+                survey={survey}
+                currentUserId={currentUserId}
+              />
+            );
+          }}
+          className="grid gap-6"
+          emptyMessage={listEmptyMessage(appliedQuery, "No research surveys created yet.")}
+        />
+      )}
     </div>
   );
 }

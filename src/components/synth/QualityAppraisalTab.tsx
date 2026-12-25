@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Download, ShieldCheck } from "lucide-react";
+import { Download, MessageSquareText, ShieldCheck, X } from "lucide-react";
 import { saveQualityAppraisalAction } from "@/app/actions/synth";
 import { Select } from "@/components/ui/Select";
 import {
@@ -49,12 +49,15 @@ const JUDGMENT_STYLE: Record<RobJudgment, { label: string; short: string; cls: s
 type StoredRobState = {
   templateId: string;
   scores: Record<string, Record<string, RobJudgment>>; // paperId -> domainKey -> judgment
+  notes?: Record<string, Record<string, string>>; // paperId -> domainKey -> rationale/quote
 };
 
 export function QualityAppraisalTab({ project }: { project: WorkspaceProjectDTO }) {
   const storageKey = `scholarsynth_rob_${project.id}`;
   const [templateId, setTemplateId] = useState(ROB_TEMPLATES[0].id);
   const [scores, setScores] = useState<Record<string, Record<string, RobJudgment>>>({});
+  const [notes, setNotes] = useState<Record<string, Record<string, string>>>({});
+  const [editingNote, setEditingNote] = useState<{ paperId: string; paperTitle: string; domainKey: string; domainLabel: string } | null>(null);
   const chartRef = useRef<SVGSVGElement | null>(null);
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -66,6 +69,9 @@ export function QualityAppraisalTab({ project }: { project: WorkspaceProjectDTO 
       }
       if (dbState.scores && typeof dbState.scores === "object") {
         setScores(dbState.scores);
+      }
+      if (dbState.notes && typeof dbState.notes === "object") {
+        setNotes(dbState.notes);
       }
       return;
     }
@@ -79,6 +85,9 @@ export function QualityAppraisalTab({ project }: { project: WorkspaceProjectDTO 
         if (parsed.scores && typeof parsed.scores === "object") {
           setScores(parsed.scores);
         }
+        if (parsed.notes && typeof parsed.notes === "object") {
+          setNotes(parsed.notes);
+        }
       }
     } catch {
       // ignore storage errors
@@ -88,13 +97,15 @@ export function QualityAppraisalTab({ project }: { project: WorkspaceProjectDTO 
   const persist = (
     nextTemplateId: string,
     nextScores: Record<string, Record<string, RobJudgment>>,
+    nextNotes: Record<string, Record<string, string>> = notes,
   ) => {
     setTemplateId(nextTemplateId);
     setScores(nextScores);
+    setNotes(nextNotes);
     try {
       window.localStorage.setItem(
         storageKey,
-        JSON.stringify({ templateId: nextTemplateId, scores: nextScores }),
+        JSON.stringify({ templateId: nextTemplateId, scores: nextScores, notes: nextNotes }),
       );
     } catch {
       // ignore
@@ -105,6 +116,7 @@ export function QualityAppraisalTab({ project }: { project: WorkspaceProjectDTO 
         projectId: project.id,
         templateId: nextTemplateId,
         scores: nextScores,
+        notes: nextNotes,
       });
     }, 600);
   };
@@ -131,11 +143,15 @@ export function QualityAppraisalTab({ project }: { project: WorkspaceProjectDTO 
   }, [includedPapers, scores, template.domains]);
 
   const exportCsv = () => {
-    const header = ["Study", ...template.domains.map((d) => d.label), "Overall"];
+    const header = ["Study", ...template.domains.flatMap((d) => [d.label, `${d.label} Rationale`]), "Overall"];
     const rows = includedPapers.map((p) => {
       const vals = template.domains.map((d) => scores[p.id]?.[d.key] ?? "UNASSESSED");
+      const paired = template.domains.flatMap((d, idx) => [
+        vals[idx],
+        notes[p.id]?.[d.key] ?? "",
+      ]);
       const overall = computeOverallRob(vals);
-      return [p.work.title, ...vals, overall]
+      return [p.work.title, ...paired, overall]
         .map((cell) => `"${String(cell).replace(/"/g, '""')}"`)
         .join(",");
     });
@@ -288,7 +304,7 @@ export function QualityAppraisalTab({ project }: { project: WorkspaceProjectDTO 
             <table className="w-full min-w-180 border-separate border-spacing-0 text-left text-xs sm:text-sm">
               <thead>
                 <tr className="bg-slate-50 dark:bg-slate-950">
-                  <th className="sticky left-0 z-20 w-72 min-w-72 border-r border-b border-slate-200 bg-slate-50 p-3 font-bold text-slate-800 shadow-[4px_0_8px_-4px_rgba(15,23,42,0.1)] dark:border-slate-800 dark:bg-slate-950 dark:text-slate-200 dark:shadow-[4px_0_10px_-4px_rgba(0,0,0,0.45)]">
+                  <th className="sticky left-0 z-20 w-72 min-w-72 max-w-72 border-r border-b border-slate-200 bg-[#f8fafc] p-3 font-bold text-slate-800 shadow-[4px_0_8px_-4px_rgba(15,23,42,0.1)] dark:border-slate-800 dark:bg-[#020617] dark:text-slate-200 dark:shadow-[4px_0_10px_-4px_rgba(0,0,0,0.55)]">
                     Study
                   </th>
                   {template.domains.map((d) => (
@@ -309,29 +325,52 @@ export function QualityAppraisalTab({ project }: { project: WorkspaceProjectDTO 
                   const overall = computeOverallRob(rowJudgments);
                   return (
                     <tr key={p.id}>
-                      <td className="sticky left-0 z-10 w-72 min-w-72 border-r border-b border-slate-200 bg-white p-3 font-medium text-slate-900 shadow-[4px_0_8px_-4px_rgba(15,23,42,0.08)] dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 dark:shadow-[4px_0_10px_-4px_rgba(0,0,0,0.4)]">
+                      <td className="sticky left-0 z-10 w-72 min-w-72 max-w-72 border-r border-b border-slate-200 bg-[#ffffff] p-3 font-medium text-slate-900 shadow-[4px_0_8px_-4px_rgba(15,23,42,0.08)] dark:border-slate-800 dark:bg-[#0f172a] dark:text-slate-100 dark:shadow-[4px_0_10px_-4px_rgba(0,0,0,0.55)]">
                         <span className="line-clamp-2">{p.work.title}</span>
                       </td>
                       {template.domains.map((d, idx) => {
                         const j = rowJudgments[idx];
                         const st = JUDGMENT_STYLE[j];
+                        const hasNote = Boolean(notes[p.id]?.[d.key]?.trim());
                         return (
                           <td key={d.key} className="relative z-0 border-b border-slate-100 p-2 text-center dark:border-slate-800">
-                            <button
-                              type="button"
-                              title={`${d.label}: ${st.label} (click to change)`}
-                              onClick={() => {
-                                const next = NEXT_JUDGMENT[j];
-                                const nextScores = {
-                                  ...scores,
-                                  [p.id]: { ...(scores[p.id] ?? {}), [d.key]: next },
-                                };
-                                persist(templateId, nextScores);
-                              }}
-                              className={`inline-flex h-8 w-8 items-center justify-center rounded-full border text-sm font-bold transition hover:scale-105 ${st.cls}`}
-                            >
-                              {st.short}
-                            </button>
+                            <div className="inline-flex flex-col items-center gap-1">
+                              <button
+                                type="button"
+                                title={`${d.label}: ${st.label} (click to change)`}
+                                onClick={() => {
+                                  const next = NEXT_JUDGMENT[j];
+                                  const nextScores = {
+                                    ...scores,
+                                    [p.id]: { ...(scores[p.id] ?? {}), [d.key]: next },
+                                  };
+                                  persist(templateId, nextScores, notes);
+                                }}
+                                className={`inline-flex h-8 w-8 items-center justify-center rounded-full border text-sm font-bold transition hover:scale-105 ${st.cls}`}
+                              >
+                                {st.short}
+                              </button>
+                              <button
+                                type="button"
+                                title={hasNote ? `Edit rationale: ${notes[p.id][d.key]}` : "Add rationale / supporting quote"}
+                                onClick={() =>
+                                  setEditingNote({
+                                    paperId: p.id,
+                                    paperTitle: p.work.title,
+                                    domainKey: d.key,
+                                    domainLabel: d.label,
+                                  })
+                                }
+                                className={`inline-flex items-center gap-0.5 rounded px-1 py-0.5 text-[10px] font-medium transition ${
+                                  hasNote
+                                    ? "bg-sky-500/15 text-sky-700 dark:text-sky-300"
+                                    : "text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+                                }`}
+                              >
+                                <MessageSquareText className="h-2.5 w-2.5" />
+                                {hasNote ? "Note" : "+"}
+                              </button>
+                            </div>
                           </td>
                         );
                       })}
@@ -349,6 +388,47 @@ export function QualityAppraisalTab({ project }: { project: WorkspaceProjectDTO 
               </tbody>
             </table>
           </div>
+
+          {/* Per-Domain Rationale / Supporting Quote Editor */}
+          {editingNote && (
+            <div className="space-y-2 rounded-3xl border border-sky-500/35 bg-sky-500/5 p-4 dark:bg-sky-950/25">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="text-xs font-bold uppercase tracking-wider text-sky-700 dark:text-sky-300">
+                    Rationale / Quote — {editingNote.domainLabel}
+                  </p>
+                  <p className="truncate text-xs text-slate-600 dark:text-slate-300">
+                    {editingNote.paperTitle}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setEditingNote(null)}
+                  aria-label="Close rationale editor"
+                  className="rounded-lg p-1 text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-800"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              <textarea
+                rows={2}
+                maxLength={500}
+                value={notes[editingNote.paperId]?.[editingNote.domainKey] ?? ""}
+                onChange={(e) => {
+                  const nextNotes = {
+                    ...notes,
+                    [editingNote.paperId]: {
+                      ...(notes[editingNote.paperId] ?? {}),
+                      [editingNote.domainKey]: e.target.value,
+                    },
+                  };
+                  persist(templateId, scores, nextNotes);
+                }}
+                placeholder="Write a 1-line justification or paste the verbatim quote supporting this judgment (auto-saved & included in CSV/Zenodo export)…"
+                className="sb-input w-full text-xs! sm:text-sm!"
+              />
+            </div>
+          )}
         </>
       )}
     </div>

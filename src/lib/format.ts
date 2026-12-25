@@ -35,15 +35,22 @@ export function formatPaperSessionLabel(paper: {
   return year ?? paper.title;
 }
 
+const PAPER_TITLE_JUNK_SUFFIX =
+  /\s*[-–—|]?\s*Question\s+Paper\s+PDF(?:\s*\(\s*Free\s+Download\s*\))?\s*/gi;
+
 /**
- * Ensures a paper title always includes its exam year when available, without
+ * Strips scraped SEO suffixes (e.g. "Question Paper PDF (Free Download)") and
+ * ensures a paper title always includes its exam year when available, without
  * duplicating years already present in the title string.
  */
 export function formatPaperTitle(paper: {
   title: string;
   year?: number | null;
 }): string {
-  const title = paper.title.trim();
+  const title = paper.title
+    .replace(PAPER_TITLE_JUNK_SUFFIX, " ")
+    .replace(/\s{2,}/g, " ")
+    .trim();
   if (!paper.year) return title;
   if (/\b(19|20)\d{2}\b/.test(title)) return title;
   return `${title} ${paper.year}`;

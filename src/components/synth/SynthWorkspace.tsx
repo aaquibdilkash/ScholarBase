@@ -194,7 +194,7 @@ export function SynthWorkspace({
       icon: <Table2 className="h-4 w-4" />,
     },
     { id: "rob", label: "4. Quality / RoB", icon: <ShieldCheck className="h-4 w-4" /> },
-    { id: "synthesis", label: "5. Meta-Analysis", icon: <Activity className="h-4 w-4" /> },
+    { id: "synthesis", label: "5. Synthesis", icon: <Activity className="h-4 w-4" /> },
     { id: "prisma", label: "6. PRISMA & Exports", icon: <BarChart3 className="h-4 w-4" /> },
   ];
 
