@@ -142,4 +142,50 @@ describe("ExamQuestionList pagination", () => {
       }),
     );
   });
+
+  it("hides empty hubs, promotes active hub first, and collapses extra hubs with a toggle", () => {
+    const subjects = [
+      { id: "s1", name: "Economics", slug: "economics", examType: "UGC_NET", questionCount: 100 },
+      { id: "s2", name: "Empty Hub", slug: "empty-hub", examType: "UGC_NET", questionCount: 0 },
+      { id: "s3", name: "History", slug: "history", examType: "UGC_NET", questionCount: 50 },
+      { id: "s4", name: "Commerce", slug: "commerce", examType: "UGC_NET", questionCount: 200 },
+      { id: "s5", name: "Management", slug: "management", examType: "UGC_NET", questionCount: 150 },
+      { id: "s6", name: "Psychology", slug: "psychology", examType: "UGC_NET", questionCount: 80 },
+    ];
+
+    act(() => {
+      root.render(
+        <QueryClientProvider client={queryClient}>
+          <ToastProvider>
+            <ExamQuestionList
+              questions={questions(2)}
+              subjects={subjects}
+              initialFilterValues={{ subject: ["psychology"] }}
+            />
+          </ToastProvider>
+        </QueryClientProvider>,
+      );
+    });
+
+    const getHubLabels = () =>
+      Array.from(container.querySelectorAll('a[href^="/learn/subjects/"]')).map(
+        (el) => el.textContent ?? "",
+      );
+
+    const collapsedLabels = getHubLabels();
+    expect(collapsedLabels).toHaveLength(4);
+    expect(collapsedLabels[0]).toContain("Psychology");
+    expect(collapsedLabels.join(" ")).not.toContain("Empty Hub");
+
+    const toggle = Array.from(container.querySelectorAll("button")).find((btn) =>
+      (btn.textContent ?? "").includes("+1 more"),
+    );
+    expect(toggle).toBeDefined();
+    expect(toggle?.getAttribute("aria-expanded")).toBe("false");
+
+    act(() => toggle!.click());
+    expect(getHubLabels()).toHaveLength(5);
+    expect(toggle?.textContent).toContain("Show less");
+    expect(toggle?.getAttribute("aria-expanded")).toBe("true");
+  });
 });

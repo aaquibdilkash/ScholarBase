@@ -36,6 +36,8 @@ export function CacheBackedList<T extends { id: string }>({
   keepPreviousOnKeyChange = false,
   onLoadError,
   loadingIndicator,
+  loadingSkeleton,
+  showLoadMoreButton = false,
 }: {
   queryKey: readonly unknown[];
   /**
@@ -63,6 +65,10 @@ export function CacheBackedList<T extends { id: string }>({
   keepPreviousOnKeyChange?: boolean;
   onLoadError?: (error: unknown) => void;
   loadingIndicator?: ReactNode;
+  /** Optional skeleton shown while a new query key fetches its first page. */
+  loadingSkeleton?: ReactNode;
+  /** Render an explicit Load more button alongside the auto-load sentinel. */
+  showLoadMoreButton?: boolean;
 }) {
   const queryClient = useQueryClient();
   const [loadingMore, setLoadingMore] = useState(false);
@@ -88,7 +94,7 @@ export function CacheBackedList<T extends { id: string }>({
   // First-page pagination verdict per key, written by `queryFn`/`loadMore`.
   const hasMoreByKeyRef = useRef(new Map<string, boolean>());
 
-  const { data, isPlaceholderData } = useQuery<T[]>({
+  const { data, isPlaceholderData, isLoading, isFetching } = useQuery<T[]>({
     queryKey,
     queryFn: async () => {
       const page = normalizePage(await fetchPageRef.current(undefined));
@@ -162,11 +168,17 @@ export function CacheBackedList<T extends { id: string }>({
     }
   }, [queryKey, keyString, chunkSize, queryClient]);
 
-  const showEmpty = items.length === 0 && !loadingMore;
+  const showSkeleton =
+    Boolean(loadingSkeleton) &&
+    !loadingMore &&
+    (isLoading || (isFetching && !keepPreviousOnKeyChange && items.length === 0));
+  const showEmpty = !showSkeleton && items.length === 0 && !loadingMore;
 
   return (
     <div className={className}>
-      {showEmpty ? (
+      {showSkeleton ? (
+        loadingSkeleton
+      ) : showEmpty ? (
         (emptyState ?? (
           <div className="rounded-[24px] border border-dashed border-slate-200 bg-white/80 py-12 text-center">
             <p className="font-medium text-slate-500">{emptyMessage}</p>
@@ -182,7 +194,17 @@ export function CacheBackedList<T extends { id: string }>({
                   Loading more...
                 </div>
               ))
-            : null}
+            : showLoadMoreButton && hasMore ? (
+                <div className="flex justify-center pt-2">
+                  <button
+                    type="button"
+                    onClick={loadMore}
+                    className="sb-button-soft px-5 py-2 text-sm"
+                  >
+                    Load more
+                  </button>
+                </div>
+              ) : null}
         </>
       )}
     </div>

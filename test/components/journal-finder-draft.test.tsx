@@ -6,6 +6,7 @@ import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 
 const getJournalCardsByIds = vi.hoisted(() => vi.fn());
+const getEvidencePapersByJournalIds = vi.hoisted(() => vi.fn(async () => ({})));
 const auth = vi.hoisted(() => ({
   user: { id: "user-1" } as { id: string } | null,
   openAuthModal: vi.fn(),
@@ -13,6 +14,7 @@ const auth = vi.hoisted(() => ({
 
 vi.mock("@/app/actions/journals", () => ({
   getJournalCardsByIds,
+  getEvidencePapersByJournalIds,
 }));
 
 vi.mock("@/hooks/useUser", () => ({
@@ -226,43 +228,75 @@ describe("Journal Finder abstract draft", () => {
     expect(container.textContent).not.toContain("Potential journal matches");
   });
 
-  it("renders the Find journals button inline in the matcher filter row", async () => {
+  it("shows Find journals and clears match results on Clear draft", async () => {
+    getJournalCardsByIds.mockResolvedValue([
+      { id: "journal-1", title: "Journal of Research" },
+    ]);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          success: true,
+          results: [{ id: "journal-1", similarity: 0.72 }],
+        }),
+      }),
+    );
+
     await renderFinder();
 
-    const filterGroup = container.querySelector('[role="group"][aria-label="Filters"]');
     const submitButton = container.querySelector('button[type="submit"]');
-    expect(filterGroup).toBeTruthy();
     expect(submitButton).toBeTruthy();
-    expect(container.querySelector("form")?.contains(filterGroup)).toBe(true);
-    expect(filterGroup!.contains(submitButton)).toBe(true);
-    expect(filterGroup!.className).toContain("sm:flex-nowrap");
+    // No duplicate filter chip bar inside standalone JournalFinder.
+    expect(container.querySelector('[role="group"][aria-label="Filters"]')).toBeNull();
+
+    const textarea = container.querySelector<HTMLTextAreaElement>(
+      "#journal-finder-abstract",
+    )!;
+    const setValue = Object.getOwnPropertyDescriptor(
+      HTMLTextAreaElement.prototype,
+      "value",
+    )!.set!;
+    await act(async () => {
+      setValue.call(textarea, "A sufficiently long abstract for matching.".repeat(4));
+      textarea.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => {
+      container
+        .querySelector("form")!
+        .dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(container.querySelector('[data-testid="match-count"]')?.textContent).toBe("1");
+
+    const clearButton = Array.from(container.querySelectorAll("button")).find(
+      (button) => button.textContent?.trim() === "Clear draft",
+    )!;
+    await act(async () => clearButton.click());
+    expect(container.querySelector('[data-testid="match-count"]')).toBeNull();
   });
 
-  it("sends matcher filter selections independently without mutating the page URL", async () => {
+  it("sends shared filter selections from context without mutating the page URL", async () => {
     getJournalCardsByIds.mockResolvedValue([{ id: "journal-1", title: "Journal of Research" }]);
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true,
       json: async () => ({
         success: true,
-        results: [{ id: "journal-1" }],
+        results: [{ id: "journal-1", similarity: 0.25 }],
       }),
     });
     vi.stubGlobal("fetch", fetchMock);
 
     const initialSearch = window.location.search;
-    await renderFinder();
-
-    const scopusChip = Array.from(container.querySelectorAll("button")).find(
-      (btn) => btn.textContent?.includes("Scopus"),
-    );
-    expect(scopusChip).toBeTruthy();
-    await act(async () => scopusChip!.click());
-
-    const indexedCheckbox = Array.from(
-      container.querySelectorAll<HTMLInputElement>('input[type="checkbox"]'),
-    ).find((input) => input.closest("label")?.textContent?.includes("Indexed"));
-    expect(indexedCheckbox).toBeTruthy();
-    await act(async () => indexedCheckbox!.click());
+    await act(async () => {
+      root.render(
+        <JournalFinderResultsProvider initialFilters={{ scopus: ["VERIFIED"] }}>
+          <JournalFinderTabs />
+          <JournalFinder />
+          <ResultsProbe />
+        </JournalFinderResultsProvider>,
+      );
+    });
 
     expect(window.location.search).toBe(initialSearch);
 

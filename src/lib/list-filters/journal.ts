@@ -16,7 +16,36 @@
  * carries them. Open access only offers tiers the source data can distinguish;
  * Gold vs Hybrid is not one of them.
  */
-import type { FilterSpec } from "./types";
+import { isSearchableQuery } from "@/lib/search-guard";
+import type { FilterSpec, ListSortOption, FilterValues } from "./types";
+import { andWhereClauses, buildFilterWhere } from "./where";
+
+export const JOURNAL_SORTS = [
+  { value: "newest", label: "Newest", orderBy: { createdAt: "desc" } },
+  {
+    value: "jcr",
+    label: "JCR Impact Factor",
+    orderBy: [{ jcrImpactFactor: "desc" }, { createdAt: "desc" }],
+    where: () => ({ jcrImpactFactor: { not: null } }),
+  },
+  {
+    value: "sjr",
+    label: "SJR Score",
+    orderBy: [{ sjrScore: "desc" }, { createdAt: "desc" }],
+    where: () => ({ sjrScore: { not: null } }),
+  },
+  {
+    value: "citescore",
+    label: "CiteScore",
+    orderBy: [{ citeScore: "desc" }, { createdAt: "desc" }],
+    where: () => ({ citeScore: { not: null } }),
+  },
+  {
+    value: "reviews",
+    label: "Most reviewed",
+    orderBy: [{ reviewCount: "desc" }, { createdAt: "desc" }],
+  },
+] as const satisfies readonly ListSortOption[];
 
 export const JOURNAL_FILTER_SPEC = [
   {
@@ -94,4 +123,92 @@ export const JOURNAL_FILTER_SPEC = [
       { value: "CLOSED", label: "Closed", description: "Journal is not catalogued as open access." },
     ],
   },
+  {
+    key: "doaj",
+    label: "DOAJ",
+    column: "openAlexDoajListed",
+    valueType: "boolean",
+    options: [
+      {
+        value: "true",
+        label: "DOAJ listed",
+        description: "Included in the Directory of Open Access Journals.",
+      },
+    ],
+  },
+  {
+    key: "waiver",
+    label: "Fee waiver",
+    column: "doajHasWaiverPolicy",
+    valueType: "boolean",
+    options: [
+      {
+        value: "true",
+        label: "Waiver available",
+        description: "DOAJ reports an APC waiver or discount policy.",
+      },
+    ],
+  },
 ] as const satisfies FilterSpec;
+
+/** Watchlist is already locked to `scopusIndexStatus = 'STALE'`, so omit Scopus. */
+export const JOURNAL_WATCHLIST_FILTER_SPEC: FilterSpec = JOURNAL_FILTER_SPEC.filter(
+  (field) => field.key !== "scopus",
+);
+
+/** Shared indexed search predicate (reuses the repo-wide 3-char floor). */
+export function buildJournalSearchWhere(
+  query?: string | null,
+): Record<string, unknown> {
+  if (!isSearchableQuery(query)) return {};
+  const term = query!.trim();
+  return {
+    OR: [
+      { title: { contains: term, mode: "insensitive" as const } },
+      { issn: { contains: term, mode: "insensitive" as const } },
+      { printIssn: { contains: term, mode: "insensitive" as const } },
+      { electronicIssn: { contains: term, mode: "insensitive" as const } },
+    ],
+  };
+}
+
+/** Resolves a validated sort option's `where` and `orderBy` clauses. */
+export function resolveJournalSort(sort?: string | null): {
+  where: Record<string, unknown>;
+  orderBy: Record<string, unknown>[];
+} {
+  const option = JOURNAL_SORTS.find((entry) => entry.value === sort);
+  const where =
+    option && "where" in option && typeof option.where === "function"
+      ? option.where()
+      : {};
+  const orderBy = option?.orderBy
+    ? Array.isArray(option.orderBy)
+      ? [...option.orderBy]
+      : [option.orderBy]
+    : [{ updatedAt: "desc" }];
+  return { where, orderBy };
+}
+
+/** Single shared `where` builder for Journal Finder's shortlist and watchlist views. */
+export function buildJournalQueryWhere({
+  query,
+  filters,
+  spec = JOURNAL_FILTER_SPEC,
+  sort,
+  extraWhere,
+}: {
+  query?: string | null;
+  filters?: FilterValues;
+  spec?: FilterSpec;
+  sort?: string | null;
+  extraWhere?: Record<string, unknown>;
+}): Record<string, unknown> {
+  return andWhereClauses(
+    { isDeleted: false },
+    extraWhere ?? {},
+    buildJournalSearchWhere(query),
+    buildFilterWhere(spec, filters),
+    resolveJournalSort(sort).where,
+  );
+}

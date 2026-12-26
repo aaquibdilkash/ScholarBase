@@ -26,7 +26,8 @@ export function InfoTooltip({ message }: InfoTooltipProps) {
     const rect = trigger.getBoundingClientRect();
     const tooltipWidth = Math.min(256, window.innerWidth - 16);
     const gap = 8;
-    const opensLeft = rect.left >= tooltipWidth + gap + 8;
+    const spaceRight = window.innerWidth - rect.right - gap - 8;
+    const opensLeft = spaceRight < tooltipWidth && rect.left >= tooltipWidth + gap + 8;
     const left = opensLeft
       ? rect.left - tooltipWidth - gap
       : Math.min(rect.right + gap, window.innerWidth - tooltipWidth - 8);

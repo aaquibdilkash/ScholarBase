@@ -20,6 +20,7 @@ export function ListFilterBar({
   onClearAll,
   sort,
   trailing,
+  wrap = false,
   className = "",
 }: {
   spec: FilterSpec;
@@ -34,6 +35,8 @@ export function ListFilterBar({
   };
   /** Optional action pinned to the far right of the row. */
   trailing?: ReactNode;
+  /** Allow filter chips to wrap cleanly instead of clipping horizontally. */
+  wrap?: boolean;
   className?: string;
 }) {
   // A field with no options is a placeholder (dependent filters before their
@@ -50,13 +53,12 @@ export function ListFilterBar({
     <div
       role="group"
       aria-label="Filters"
-      className={`flex flex-col gap-2 sm:flex-row sm:flex-nowrap sm:items-center ${className}`.trim()}
+      className={`flex flex-col gap-2 sm:flex-row ${wrap ? "sm:flex-wrap sm:items-center" : "sm:flex-nowrap sm:items-center"} ${className}`.trim()}
     >
       {(fields.length > 0 || activeCount > 0) && (
-        // One line at every size: the chip strip scrolls horizontally when it
-        // runs out of room, while the icon and Clear all stay pinned so the
-        // clear action never wraps onto a second row.
-        <div className="flex min-w-0 items-center gap-2 max-sm:-mx-4 max-sm:px-4 sm:flex-1">
+        <div
+          className={`flex min-w-0 items-center gap-2 ${wrap ? "flex-wrap sm:flex-1" : "max-sm:-mx-4 max-sm:px-4 sm:flex-1"}`}
+        >
           {fields.length > 0 && (
             <span className="inline-flex shrink-0 items-center gap-1.5 text-xs font-semibold uppercase tracking-wide sm:text-sm text-slate-500 dark:text-slate-400">
               <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
@@ -64,7 +66,13 @@ export function ListFilterBar({
             </span>
           )}
           {fields.length > 0 && (
-            <div className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto py-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <div
+              className={
+                wrap
+                  ? "flex min-w-0 flex-1 flex-wrap items-center gap-2 py-0.5"
+                  : "flex min-w-0 flex-1 items-center gap-2 overflow-x-auto py-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+              }
+            >
               {fields.map((field) => (
                 <FilterMenu
                   key={field.key}

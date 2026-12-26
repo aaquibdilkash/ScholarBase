@@ -230,6 +230,8 @@ model Journal {
   @@index([trendingScore(sort: Desc)])
   @@index([dataSource, isDeleted, sourceDataCheckedAt, createdAt(sort: Asc)])
   // Partial index for the bounded Gemini worker; SQL is in its migration.
+  // Partial indexes for JOURNAL_SORTS and /journal-finder/watchlist; SQL is in
+  // 20261226190000_journal_sort_and_watchlist_indexes.
 }
 
 model JournalVote {

@@ -45,6 +45,9 @@ MAX_BACKOFF="${SYNTH_ENRICH_MAX_BACKOFF_SECONDS:-300}"
 # Must exceed SYNTH_PDF_WALK_BUDGET_MS plus the parallel AI extraction of a run.
 CURL_TIMEOUT="${SYNTH_ENRICH_CURL_TIMEOUT_SECONDS:-300}"
 PROD_TUNNEL_PORT="${PROD_TUNNEL_PORT:-15442}"
+# Port for the enrichment server. Defaults to 3000; set SYNTH_ENRICH_PORT=3001
+# to run enrichment beside a dev:local server that owns 3000.
+ENRICH_PORT="${SYNTH_ENRICH_PORT:-3000}"
 DB_CONTAINER="${PRODUCTION_DB_CONTAINER:-supabase-db-wymwfhtdtx1numd0ulns7fx8}"
 SSH_HOST="${SYNTH_SSH_HOST:-ubuntu@100.114.43.64}"
 SSH_KEY="${SYNTH_SSH_KEY:-$HOME/.ssh/scholarbase_oracle}"
@@ -97,10 +100,13 @@ ensure_server() {
   local code
   # Hard timeout: a dev server that accepts the connection but never answers
   # (event loop busy with PDF parsing) used to hang the whole supervisor here.
-  code=$(curl -s -m 10 -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/api/health 2>/dev/null)
+  code=$(curl -s -m 10 -o /dev/null -w '%{http_code}' http://127.0.0.1:${ENRICH_PORT}/api/health 2>/dev/null)
   if [ "$code" = "200" ]; then return 0; fi
   log "server: unhealthy (${code:-no response}); restarting next dev"
-  pgrep -f 'ScholarBase/node_modules/.bin/next dev' | xargs -r kill 2>/dev/null
+  # Kill only the enrichment server on ENRICH_PORT: a blanket next-dev kill
+  # would also take down a dev:local server sharing the machine.
+  pgrep -f "next dev -p ${ENRICH_PORT}" | xargs -r kill 2>/dev/null
+  ss -ltnp 2>/dev/null | grep ":${ENRICH_PORT} " | grep -oE 'pid=[0-9]+' | cut -d= -f2 | xargs -r kill 2>/dev/null
   sleep 2
   local password
   password=$(db_password)
@@ -108,14 +114,15 @@ ensure_server() {
   # (observed after a laptop resume: every Upstash request timed out while
   # curl reached the same host fine). Keep the plain IPv4 order.
   NODE_OPTIONS="--no-network-family-autoselection${NODE_OPTIONS:+ $NODE_OPTIONS}" \
+    NEXT_DIST_DIR="${SYNTH_ENRICH_DIST_DIR:-.next}" \
     DATABASE_URL="postgresql://postgres:${password}@127.0.0.1:${PROD_TUNNEL_PORT}/postgres" \
     DIRECT_URL="postgresql://postgres:${password}@127.0.0.1:${PROD_TUNNEL_PORT}/postgres" \
     # Pin the port: without it Next silently moves to 3001+ when 3000 is still
     # held by a dying process, and the health check on 3000 never passes again.
-    nohup npm run dev -- -p 3000 >>"$LOG_FILE" 2>&1 &
+    nohup npm run dev -- -p ${ENRICH_PORT} >>"$LOG_FILE" 2>&1 &
   local i
   for i in $(seq 1 90); do
-    if [ "$(curl -s -m 5 -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/api/health 2>/dev/null)" = "200" ]; then
+    if [ "$(curl -s -m 5 -o /dev/null -w '%{http_code}' http://127.0.0.1:${ENRICH_PORT}/api/health 2>/dev/null)" = "200" ]; then
       log "server: ready"
       return 0
     fi
@@ -140,12 +147,14 @@ detect_resume() {
 force_recover() {
   log "resume detected (gap > ${RESUME_GAP_SECONDS}s): resetting tunnel and dev server"
   pgrep -f "ssh -N .*-L ${PROD_TUNNEL_PORT}:" | xargs -r kill 2>/dev/null
-  pgrep -f 'ScholarBase/node_modules/.bin/next dev' | xargs -r kill 2>/dev/null
+  # Same port-scoped kill as ensure_server: never touch a dev:local server.
+  pgrep -f "next dev -p ${ENRICH_PORT}" | xargs -r kill 2>/dev/null
+  ss -ltnp 2>/dev/null | grep ":${ENRICH_PORT} " | grep -oE 'pid=[0-9]+' | cut -d= -f2 | xargs -r kill 2>/dev/null
   sleep 2
 }
 
 backoff=$INTERVAL
-log "supervisor: start (limit=${LIMIT} shards=${SHARDS} interval=${INTERVAL}s pid=$$)"
+log "supervisor: start (limit=${LIMIT} shards=${SHARDS} port=${ENRICH_PORT} interval=${INTERVAL}s pid=$$)"
 while true; do
   if detect_resume; then
     force_recover
@@ -162,7 +171,7 @@ while true; do
   for shard in $(seq 0 $((SHARDS - 1))); do
     (
       curl -s -m "$CURL_TIMEOUT" -H "Authorization: Bearer ${CRON_SECRET:-}" \
-        "http://127.0.0.1:3000/api/cron/enrich-synth-papers?limit=${LIMIT}&shard=${shard}" >>"$local_tmp"
+        "http://127.0.0.1:${ENRICH_PORT}/api/cron/enrich-synth-papers?limit=${LIMIT}&shard=${shard}" >>"$local_tmp"
       echo >>"$local_tmp"
     ) &
     shard_pids+=($!)

@@ -14,9 +14,8 @@ import ListPageShell from "@/components/layout/ListPageShell";
 import { JournalsList } from "@/components/journals/JournalsList";
 import { getTrendingJournals } from "@/lib/trending";
 import { TrendingList } from "@/components/feed/TrendingList";
-import { getJournals } from "@/app/actions/journals";
+import { getEstimatedJournalCount, getJournals } from "@/app/actions/journals";
 import { AsyncListRegion } from "@/components/cards/AsyncListRegion";
-import { JournalFinder } from "@/components/journals/JournalFinder";
 import { JournalFinderResultsProvider } from "@/components/journals/JournalFinderResultsContext";
 import { JournalFinderTabs } from "@/components/journals/JournalFinderTabs";
 import { JOURNAL_FILTER_SPEC } from "@/lib/list-filters/journal";
@@ -30,20 +29,16 @@ export default async function JournalsPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const params = await searchParams;
-  const { q, tab } = params;
+  const { q, tab, sort } = params;
   const query = typeof q === "string" ? q : undefined;
+  const initialSort = typeof sort === "string" ? sort : undefined;
   const initialFilters = parseFilterParams(JOURNAL_FILTER_SPEC, params);
 
   return (
-    <JournalFinderResultsProvider>
+    <JournalFinderResultsProvider initialFilters={initialFilters}>
       <ListPageShell
         title={LIST_PAGE_TEXT.journals.title}
         description={LIST_PAGE_TEXT.journals.description}
-        headerContent={
-          <div className="mb-8">
-            <JournalFinder />
-          </div>
-        }
         tabBar={<JournalFinderTabs tab={typeof tab === "string" ? tab : undefined} />}
         addHref="/journal-finder/add"
         addLabel="+ Suggest a Journal"
@@ -75,25 +70,25 @@ export default async function JournalsPage({
         }
         all={
           <AsyncListRegion
-            key={`${query ?? ""}|${JSON.stringify(initialFilters)}`}
+            key={`${query ?? ""}|${JSON.stringify(initialFilters)}|${initialSort ?? ""}`}
             fetcher={async () => {
-              const user = await getCurrentUser();
-              const journals = await getJournals(
-                query ?? "",
-                10,
-                undefined,
-                initialFilters,
-              );
-              return { journals, userId: user?.id };
+              const [user, journals, totalJournalCount] = await Promise.all([
+                getCurrentUser(),
+                getJournals(query ?? "", 10, undefined, initialFilters, initialSort),
+                getEstimatedJournalCount().catch(() => 0),
+              ]);
+              return { journals, totalJournalCount, userId: user?.id };
             }}
           >
-            {({ journals, userId }) => (
+            {({ journals, totalJournalCount, userId }) => (
               <section aria-labelledby="journal-directory-heading">
                 <JournalsList
                   journals={journals}
+                  totalJournalCount={totalJournalCount}
                   currentUserId={userId}
                   initialQuery={query ?? ""}
                   initialFilters={initialFilters}
+                  initialSort={initialSort}
                 />
               </section>
             )}

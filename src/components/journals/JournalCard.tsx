@@ -16,6 +16,7 @@ import { RichContent } from "@/components/content/RichContent";
 import { SafeExternalLink } from "@/components/ui/SafeExternalLink";
 import type { JournalWithAuthor } from "@/types/cards";
 import { stripHtmlTags } from "@/lib/html";
+import type { JournalEvidencePaper } from "@/app/actions/journals";
 import {
   METADATA_CHIP_AMBER as CHIP_AMBER,
   METADATA_CHIP_BLUE as CHIP_BLUE,
@@ -28,11 +29,19 @@ export function JournalCard({
   currentUserId,
   viewWebsiteHref,
   matchRank,
+  matchScore,
+  matchReason,
+  evidencePapers,
+  isLowConfidence = false,
 }: {
   journal: JournalWithAuthor;
   currentUserId?: string;
   viewWebsiteHref?: string;
   matchRank?: number;
+  matchScore?: number;
+  matchReason?: string;
+  evidencePapers?: JournalEvidencePaper[];
+  isLowConfidence?: boolean;
 }) {
   const queryClient = useQueryClient();
   const { toast } = useToast();
@@ -107,6 +116,18 @@ export function JournalCard({
       ? `SJR ${journal.sjrScore}${journal.sjrYear ? ` (${journal.sjrYear})` : ""}`
       : null,
     journal.citeScore != null ? `CiteScore ${journal.citeScore}` : null,
+    journal.doajHasApc === false
+      ? "No APC"
+      : journal.doajHasApc === true
+        ? journal.doajApcAmount
+          ? `APC ${journal.doajApcAmount}`
+          : "APC applies"
+        : null,
+    journal.doajHasWaiverPolicy === true ? "Waiver available" : null,
+    typeof journal.doajAverageWeeksToPublication === "number" &&
+    journal.doajAverageWeeksToPublication > 0
+      ? `~${journal.doajAverageWeeksToPublication}w to publish`
+      : null,
   ]
     .filter((metric): metric is string => Boolean(metric))
     .join(" · ");
@@ -229,9 +250,25 @@ export function JournalCard({
         className="block group"
       >
         {matchRank != null && (
-          <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-            Best match {matchRank}
-          </p>
+          <div className="mb-2 space-y-1">
+            <p
+              className={`text-xs font-semibold uppercase tracking-wide ${
+                isLowConfidence
+                  ? "text-amber-700 dark:text-amber-300"
+                  : "text-slate-500 dark:text-slate-400"
+              }`}
+            >
+              {isLowConfidence ? `Possible match ${matchRank}` : `Match ${matchRank}`}
+              {typeof matchScore === "number" && Number.isFinite(matchScore)
+                ? ` · ${Math.round(matchScore * 100)}% fit`
+                : ""}
+            </p>
+            {matchReason && (
+              <p className="text-xs text-slate-600 dark:text-slate-400">
+                {matchReason}
+              </p>
+            )}
+          </div>
         )}
         <div className="mb-2 flex flex-wrap items-center gap-2">
           {journal.publisher && (
@@ -308,6 +345,31 @@ export function JournalCard({
           </div>
         )}
       </Link>
+      {Array.isArray(evidencePapers) && evidencePapers.length > 0 && (
+        <div className="mt-3 rounded-xl border border-slate-200/80 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-900/50">
+          <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+            Recent papers in Scholar Synth
+          </p>
+          <ul className="space-y-1">
+            {evidencePapers.map((paper) => (
+              <li key={paper.id} className="text-xs">
+                <Link
+                  href={`/synth/papers/${encodeURIComponent(paper.slug)}`}
+                  prefetch={false}
+                  className="text-blue-700 hover:underline dark:text-blue-300"
+                >
+                  {paper.title}
+                </Link>
+                {paper.publicationYear ? (
+                  <span className="ml-1.5 text-slate-500 dark:text-slate-400">
+                    ({paper.publicationYear})
+                  </span>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </ListPageCardShell>
   );
 }

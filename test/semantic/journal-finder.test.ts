@@ -17,6 +17,7 @@ vi.mock("@/lib/semantic/model", () => ({
 
 import {
   JournalFinderEmbeddingError,
+  buildMatchRationale,
   findJournalsForAbstract,
 } from "@/lib/semantic/journal-finder";
 import {
@@ -91,7 +92,7 @@ describe("journal finder matching", () => {
     expect(Math.hypot(...result)).toBeCloseTo(1);
   });
 
-  it("queries only live journals with scope metadata and strips the internal score", async () => {
+  it("queries only live journals with scope metadata and returns clamped similarity", async () => {
     const match = {
       id: "journal-1",
       title: "Journal of Graphs",
@@ -124,7 +125,11 @@ describe("journal finder matching", () => {
     mocks.embedTexts.mockResolvedValue([Array.from({ length: 384 }, () => 1)]);
     mocks.queryRaw.mockResolvedValue([match]);
 
-    const { similarity: _similarity, ...expected } = match;
+    const expected = {
+      ...match,
+      similarity: 0.82,
+      matchReason: "Closest scope area: MATHEMATICS",
+    };
     await expect(
       findJournalsForAbstract("A sufficiently long research abstract."),
     ).resolves.toEqual([expected]);
@@ -170,5 +175,25 @@ describe("journal finder matching", () => {
       findJournalsForAbstract("A sufficiently long research abstract."),
     ).rejects.toBeInstanceOf(JournalFinderEmbeddingError);
     expect(mocks.queryRaw).not.toHaveBeenCalled();
+  });
+
+  it("builds a concise rationale from overlapping scope terms", () => {
+    const reason = buildMatchRationale(
+      "Stochastic volatility option pricing in emerging equity markets.",
+      {
+        subjectArea: "Finance",
+        doajSubjects: null,
+        doajKeywords: "volatility, option pricing, derivatives",
+        scopusSubjectAreas: ["Economics"],
+        jcrDisciplines: [],
+        wosCategories: [],
+        scimagoCategories: [],
+        scimagoAreas: [],
+        about: null,
+      },
+    );
+    expect(reason).toContain("volatility");
+    expect(reason).toContain("option");
+    expect(reason).toContain("pricing");
   });
 });

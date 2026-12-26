@@ -256,7 +256,7 @@ const ExamDetailPage = async ({
       )}
 
       {(links.primary || links.secondary) && (
-        <div className="flex gap-3 sm:gap-4 mb-6 sm:mb-8">
+        <div className="mb-6 flex flex-col gap-3 sm:mb-8 sm:flex-row sm:gap-4">
           {links.primary && (
             <SafeExternalLink
               url={links.primary.href}

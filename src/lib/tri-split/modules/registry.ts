@@ -25,7 +25,7 @@ import {
   toSortOrderByMap,
   toSortWhereMap,
 } from "@/lib/list-filters/parse";
-import { JOURNAL_FILTER_SPEC } from "@/lib/list-filters/journal";
+import { JOURNAL_FILTER_SPEC, JOURNAL_SORTS } from "@/lib/list-filters/journal";
 import {
   ACADEMIC_POSITION_FILTERS,
   ACADEMIC_POSITION_SORTS,
@@ -383,8 +383,18 @@ export const CONTENT_LIST_CONFIGS = {
       wosIndex: true,
       wosQuartile: true,
       sjrQuartile: true,
+      sjrScore: true,
+      sjrYear: true,
+      citeScore: true,
       abdcRanking: true,
+      abdcYear: true,
       openAccess: true,
+      openAlexDoajListed: true,
+      doajHasApc: true,
+      doajApcAmount: true,
+      doajHasWaiverPolicy: true,
+      doajAverageWeeksToPublication: true,
+      issn: true,
       printIssn: true,
       electronicIssn: true,
       website: true,
@@ -407,6 +417,8 @@ export const CONTENT_LIST_CONFIGS = {
       { field: "electronicIssn" },
     ],
     filters: JOURNAL_FILTER_SPEC,
+    sorts: toSortOrderByMap(JOURNAL_SORTS),
+    sortWhere: toSortWhereMap(JOURNAL_SORTS),
     dateKeys: DATES,
   },
   EXAM: {

@@ -3,6 +3,7 @@ import type { Prisma } from "@prisma/client";
 import type { JournalSourceData } from "@/lib/openalex/journal-source-data";
 
 export type ExistingJournalSourceFields = {
+  openAccess?: string;
   openAlexDoajListed: boolean | null;
   printIssn?: string | null;
   electronicIssn?: string | null;
@@ -68,6 +69,7 @@ export type ExistingJournalSourceFields = {
 
 type JournalSourcePatch = Pick<
   Prisma.JournalUncheckedCreateInput,
+  | "openAccess"
   | "openAlexDoajListed"
   | "printIssn"
   | "electronicIssn"
@@ -215,6 +217,18 @@ export function journalSourceFieldPatch(
 
   if (sourceData.doajListed && existing?.openAlexDoajListed !== true) {
     patch.openAlexDoajListed = true;
+  }
+  if (!existing?.openAccess || existing.openAccess === "UNKNOWN") {
+    if (sourceData.scimagoOpenAccessDiamond === true) {
+      patch.openAccess = "DIAMOND";
+    } else if (
+      sourceData.scimagoOpenAccess === true ||
+      sourceData.doajListed === true
+    ) {
+      patch.openAccess = "GOLD";
+    } else if (sourceData.scimagoOpenAccess === false) {
+      patch.openAccess = "CLOSED";
+    }
   }
   if (sourceData.printIssn && !existing?.printIssn) {
     patch.printIssn = sourceData.printIssn;

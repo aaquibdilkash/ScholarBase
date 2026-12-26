@@ -8,7 +8,7 @@ import { type ModuleKey } from "@/lib/transactions";
 import { useQueryClient } from "@tanstack/react-query";
 import { Bookmark, Loader2 } from "lucide-react";
 import { useOptimistic, useState, useTransition } from "react";
-import { PROFILE_TAB_KEYS } from "@/utils/cacheMutation";
+import { patchBookmarkInLists, PROFILE_TAB_KEYS } from "@/utils/cacheMutation";
 
 type BookmarkState = {
   totalBookmarks: number;
@@ -72,6 +72,10 @@ export function BookmarkButton({
 
       if (result.success && result.data) {
         setNonOptimisticState({
+          totalBookmarks: result.data.totalBookmarks,
+          isBookmarked: result.data.isBookmarked,
+        });
+        patchBookmarkInLists(queryClient, module, targetId, {
           totalBookmarks: result.data.totalBookmarks,
           isBookmarked: result.data.isBookmarked,
         });

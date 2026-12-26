@@ -41,6 +41,8 @@ export type FilterField = {
    * builds a `where`; it is never accepted from the client.
    */
   column: string;
+  /** Coerce `"true"` / `"false"` option values to booleans in Prisma/SQL. */
+  valueType?: "boolean";
 };
 
 /** A module's complete filter surface. Plain data, safe to import client-side. */

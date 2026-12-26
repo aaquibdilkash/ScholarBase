@@ -691,6 +691,10 @@ const loadRelatedContentCached = createCachedValue(
       return [{ ...item, id: match.id, similarity: match.similarity }];
     });
   },
+  // Related-content vectors only change on content edits or embedding runs;
+  // 6h avoids re-running pgvector cosine queries and rewriting cache files
+  // every 5 minutes across thousands of crawler-visited detail pages.
+  { revalidateSeconds: 6 * 60 * 60 },
 );
 
 /**

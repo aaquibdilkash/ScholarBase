@@ -1878,7 +1878,9 @@ const loadPeerOptionDistributionCached = createCachedValue(
     }
     return { totalResponses, byOptionId };
   },
-  { revalidateSeconds: 300 },
+  // Aggregate mock response percentages change slowly; 1h avoids regenerating
+  // thousands of empty/unchanged JSON cache files every 5 minutes on crawls.
+  { revalidateSeconds: 60 * 60 },
 );
 
 export async function getPeerOptionDistribution(

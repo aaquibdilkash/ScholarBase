@@ -40,7 +40,18 @@ export function buildFilterWhere(
       ),
     ];
     if (databaseValues.length > 0) {
-      clauses.push({ [field.column]: { in: databaseValues } });
+      if (field.valueType === "boolean") {
+        const boolValues = databaseValues
+          .filter((value) => value === "true" || value === "false")
+          .map((value) => value === "true");
+        if (boolValues.length === 1) {
+          clauses.push({ [field.column]: boolValues[0] });
+        } else if (boolValues.length > 1) {
+          clauses.push({ [field.column]: { in: boolValues } });
+        }
+      } else {
+        clauses.push({ [field.column]: { in: databaseValues } });
+      }
     }
   }
 

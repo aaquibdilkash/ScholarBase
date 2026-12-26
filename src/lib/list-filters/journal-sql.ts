@@ -23,6 +23,8 @@ const COLUMN_SQL: Record<string, Prisma.Sql> = {
   sjrQuartile: Prisma.sql`journal."sjrQuartile"::text`,
   abdcRanking: Prisma.sql`journal."abdcRanking"::text`,
   openAccess: Prisma.sql`journal."openAccess"::text`,
+  openAlexDoajListed: Prisma.sql`journal."openAlexDoajListed"`,
+  doajHasWaiverPolicy: Prisma.sql`journal."doajHasWaiverPolicy"`,
 };
 
 /** Columns with a SQL fragment. Exported for the alignment test. */
@@ -49,6 +51,18 @@ export function buildJournalFilterSql(input: unknown): Prisma.Sql {
       .filter((option) => selected.includes(option.value))
       .flatMap((option) => option.matches ?? [option.sqlValue ?? option.value]);
     if (sqlValues.length === 0) continue;
+
+    if (field.valueType === "boolean") {
+      const boolValues = [...new Set(sqlValues)]
+        .filter((value) => value === "true" || value === "false")
+        .map((value) => value === "true");
+      if (boolValues.length > 0) {
+        clauses.push(
+          Prisma.sql`${columnSql} IN (${Prisma.join(boolValues)})`,
+        );
+      }
+      continue;
+    }
 
     clauses.push(
       Prisma.sql`${columnSql} IN (${Prisma.join([...new Set(sqlValues)])})`,

@@ -34,6 +34,22 @@ import { getModeratorDeletedContent } from "@/lib/deleted-content";
 import { RemovedContentNotice } from "@/components/moderation/RemovedContentNotice";
 import { formatIssn } from "@/lib/publishing/identifiers";
 
+function formatJsonArrayEntry(entry: string): string[] {
+  const trimmed = entry.trim();
+  if (!trimmed.startsWith("[")) return [trimmed];
+  try {
+    const parsed = JSON.parse(trimmed);
+    if (Array.isArray(parsed)) {
+      return parsed
+        .map((item) => String(item).trim())
+        .filter(Boolean);
+    }
+  } catch {
+    // Fall back to the raw string when the value is not valid JSON.
+  }
+  return [trimmed];
+}
+
 export async function generateMetadata({
   params,
 }: {
@@ -540,7 +556,7 @@ const JournalDetailPage = async ({
               <div>
                 <dt className="font-medium text-slate-600">JCR disciplines</dt>
                 <dd className="mt-0.5 wrap-break-word text-slate-900">
-                  {j.jcrDisciplines.join(", ")}
+                  {j.jcrDisciplines.flatMap(formatJsonArrayEntry).join(", ")}
                 </dd>
               </div>
             )}
@@ -551,6 +567,7 @@ const JournalDetailPage = async ({
                 </dt>
                 <dd className="mt-0.5 wrap-break-word text-slate-900">
                   {j.jcrCategoryQuartiles
+                    .flatMap(formatJsonArrayEntry)
                     .map((entry) => entry.replace("|", " — "))
                     .join("; ")}
                 </dd>

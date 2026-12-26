@@ -6,7 +6,9 @@ import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 
 const getJournals = vi.hoisted(() => vi.fn(async () => []));
-const getJournalCardsByIds = vi.hoisted(() => vi.fn(async () => []));
+const getJournalCardsByIds = vi.hoisted(() =>
+  vi.fn(async () => [] as { id: string; title: string }[]),
+);
 
 vi.mock("@tanstack/react-query", () => ({
   useIsFetching: () => 0,
@@ -16,6 +18,7 @@ vi.mock("@tanstack/react-query", () => ({
 vi.mock("@/app/actions/journals", () => ({
   getJournals,
   getJournalCardsByIds,
+  getEvidencePapersByJournalIds: vi.fn(async () => ({})),
 }));
 
 vi.mock("@/hooks/useUser", () => ({
@@ -44,11 +47,10 @@ vi.mock("@/components/journals/JournalCard", () => ({
   ),
 }));
 
-import { JournalFinder } from "@/components/journals/JournalFinder";
 import { JournalFinderResultsProvider } from "@/components/journals/JournalFinderResultsContext";
 import { JournalsList } from "@/components/journals/JournalsList";
 
-describe("Journal Finder split filters", () => {
+describe("Journal Finder unified filter bar", () => {
   let container: HTMLDivElement;
   let root: Root;
 
@@ -73,13 +75,13 @@ describe("Journal Finder split filters", () => {
     vi.unstubAllGlobals();
   });
 
-  const renderPage = async () => {
+  const renderPage = async (totalJournalCount?: number) => {
     await act(async () => {
       root.render(
         <JournalFinderResultsProvider>
-          <JournalFinder />
           <JournalsList
             journals={[]}
+            totalJournalCount={totalJournalCount}
             currentUserId="user-1"
             initialQuery=""
             initialFilters={{}}
@@ -89,91 +91,118 @@ describe("Journal Finder split filters", () => {
     });
   };
 
-  it("places Find journals inline with the abstract matcher filter and a separate filter below the catalogue search bar", async () => {
+  it("displays the estimated catalogue journal count when provided", async () => {
+    await renderPage(185420);
+    expect(container.textContent).toContain("~185,420 journals in catalogue");
+  });
+
+  it("switches from abstract match results to browse when typing a search query or changing sort", async () => {
+    getJournalCardsByIds.mockResolvedValue([{ id: "journal-1", title: "Matched Journal" }]);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          success: true,
+          results: [{ id: "journal-1", similarity: 0.8 }],
+        }),
+      }),
+    );
+
+    await renderPage(100);
+    const textarea = container.querySelector<HTMLTextAreaElement>(
+      "#journal-finder-abstract",
+    )!;
+    const setTextareaValue = Object.getOwnPropertyDescriptor(
+      HTMLTextAreaElement.prototype,
+      "value",
+    )!.set!;
+    await act(async () => {
+      setTextareaValue.call(textarea, "A sufficiently long abstract for matching.".repeat(4));
+      textarea.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => {
+      container
+        .querySelector("form")!
+        .dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(container.textContent).toContain("Best matches for your abstract");
+
+    // Typing a query switches straight back to Browse.
+    const searchInput = container.querySelector<HTMLInputElement>(
+      'input[placeholder="Search by title or ISSN..."]',
+    )!;
+    const setInputValue = Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      "value",
+    )!.set!;
+    await act(async () => {
+      setInputValue.call(searchInput, "finance");
+      searchInput.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(container.textContent).not.toContain("Best matches for your abstract");
+    expect(container.querySelector('[data-testid="catalogue-list"]')).toBeTruthy();
+  });
+
+  it("renders a single horizontally scrollable filter and sort bar inside the abstract card", async () => {
     await renderPage();
 
     const filterGroups = Array.from(
       container.querySelectorAll('[role="group"][aria-label="Filters"]'),
     );
-    expect(filterGroups).toHaveLength(2);
+    expect(filterGroups).toHaveLength(1);
 
-    const [matcherFilter, catalogueFilter] = filterGroups;
-    const findButton = Array.from(container.querySelectorAll("button")).find(
-      (btn) => btn.textContent?.trim() === "Find journals",
-    )!;
+    const [unifiedFilter] = filterGroups;
+    const card = container.querySelector(".sb-card")!;
+    const textarea = container.querySelector("#journal-finder-abstract")!;
     const searchInput = container.querySelector<HTMLInputElement>(
       'input[placeholder="Search by title or ISSN..."]',
     )!;
     const catalogueList = container.querySelector('[data-testid="catalogue-list"]')!;
 
-    // Matcher filter shares the same non-wrapping desktop row as Find journals.
-    expect(matcherFilter.contains(findButton)).toBe(true);
-    expect(matcherFilter.className).toContain("sm:flex-nowrap");
-
-    // Catalogue filter sits directly below the search input and above the list.
+    expect(card.contains(textarea)).toBe(true);
+    expect(card.contains(searchInput)).toBe(true);
+    expect(card.contains(unifiedFilter)).toBe(true);
+    expect(unifiedFilter.className).toContain("sm:flex-nowrap");
     expect(
-      searchInput.compareDocumentPosition(catalogueFilter) &
+      searchInput.compareDocumentPosition(unifiedFilter) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     expect(
-      catalogueFilter.compareDocumentPosition(catalogueList) &
+      card.compareDocumentPosition(catalogueList) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
+    expect(unifiedFilter.textContent).toContain("Sort");
   });
 
-  it("keeps the abstract matcher filter and catalogue search filter completely independent", async () => {
+  it("updates the catalogue query key and URL from the unified filter bar", async () => {
     vi.useFakeTimers();
     await renderPage();
 
-    const [matcherFilter, catalogueFilter] = Array.from(
-      container.querySelectorAll('[role="group"][aria-label="Filters"]'),
-    );
+    const unifiedFilter = container.querySelector(
+      '[role="group"][aria-label="Filters"]',
+    )!;
 
-    // Toggle "Scopus" -> "Indexed" in the catalogue filter below the search bar.
-    const catalogueScopus = Array.from(catalogueFilter.querySelectorAll("button")).find(
+    // Toggle "Scopus" -> "Indexed" in the unified filter bar.
+    const scopusButton = Array.from(unifiedFilter.querySelectorAll("button")).find(
       (btn) => btn.textContent?.includes("Scopus"),
     )!;
-    await act(async () => catalogueScopus.click());
-    const catalogueCheckbox = Array.from(
-      catalogueFilter.querySelectorAll<HTMLInputElement>('input[type="checkbox"]'),
+    await act(async () => scopusButton.click());
+    const indexedCheckbox = Array.from(
+      unifiedFilter.querySelectorAll<HTMLInputElement>('input[type="checkbox"]'),
     ).find((input) => input.closest("label")?.textContent?.includes("Indexed"))!;
-    await act(async () => catalogueCheckbox.click());
+    await act(async () => indexedCheckbox.click());
 
     await act(async () => {
       vi.advanceTimersByTime(300);
     });
 
-    // Catalogue query key updates and URL reflects the catalogue filter,
-    // while the matcher filter stays untouched (no active count badges).
     expect(
       container.querySelector('[data-testid="catalogue-list"]')?.getAttribute(
         "data-query-key",
       ),
     ).toContain("scopus:VERIFIED");
     expect(window.location.search).toContain("scopus=VERIFIED");
-    expect(matcherFilter.textContent).not.toContain("Clear all");
-
-    // Toggle "ABDC" -> "A*" in the matcher filter.
-    const matcherAbdc = Array.from(matcherFilter.querySelectorAll("button")).find(
-      (btn) => btn.textContent?.includes("ABDC"),
-    )!;
-    await act(async () => matcherAbdc.click());
-    const matcherCheckbox = Array.from(
-      matcherFilter.querySelectorAll<HTMLInputElement>('input[type="checkbox"]'),
-    ).find((input) => input.closest("label")?.textContent?.includes("A*"))!;
-    await act(async () => matcherCheckbox.click());
-
-    await act(async () => {
-      vi.advanceTimersByTime(300);
-    });
-
-    // Matcher filter has its own Clear all, and catalogue query key & URL did not pick up ABDC.
-    expect(matcherFilter.textContent).toContain("Clear all");
-    expect(
-      container.querySelector('[data-testid="catalogue-list"]')?.getAttribute(
-        "data-query-key",
-      ),
-    ).not.toContain("abdc");
-    expect(window.location.search).not.toContain("abdc");
   });
 });

@@ -202,7 +202,7 @@ const EventDetailPage = async ({
       }
       bodyBottomContent={
         <div className="mt-3 flex flex-col gap-3 sm:mt-4 sm:gap-4">
-          <div className="flex gap-3 sm:gap-4">
+          <div className="flex flex-col gap-3 sm:flex-row sm:gap-4">
             <SmartExternalLink
               url={event.notificationLink}
               className="flex-1 sb-button-soft justify-center"

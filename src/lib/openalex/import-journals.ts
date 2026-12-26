@@ -35,6 +35,7 @@ const OPENALEX_REQUEST_TIMEOUT_MS = 30_000;
 const DEFAULT_LIMIT = 25;
 const MAX_LIMIT = 100;
 const SOURCE_DATA_SELECT = {
+  openAccess: true,
   openAlexDoajListed: true,
   printIssn: true,
   electronicIssn: true,

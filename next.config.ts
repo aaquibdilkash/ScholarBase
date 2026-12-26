@@ -46,6 +46,10 @@ const nextConfig: NextConfig = {
   // coding agent.
   agentRules: false,
   output: "standalone",
+  // Keep Next.js's in-memory cache bounded (default is 50 MB) so crawlers
+  // walking thousands of detail pages cannot inflate Node's heap alongside
+  // Prisma and ONNX. Hot pages still hit disk and Cloudflare edge cache.
+  cacheMaxMemorySize: 16 * 1024 * 1024,
   outputFileTracingIncludes: {
     "/api/cron/embed-content": [
       "./node_modules/onnxruntime-node/package.json",

@@ -214,7 +214,7 @@ const AdmissionDetailPage = async ({
         />
       }
       bodyBottomContent={
-        <div className="flex gap-3 sm:gap-4 mt-3 sm:mt-4">
+        <div className="mt-3 flex flex-col gap-3 sm:mt-4 sm:flex-row sm:gap-4">
           <SmartExternalLink
             url={admission.notificationLink}
             className="flex-1 sb-button-soft"

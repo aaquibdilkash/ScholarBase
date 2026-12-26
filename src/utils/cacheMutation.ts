@@ -32,6 +32,42 @@ export function removeFromList<T extends { id: string }>(
   );
 }
 
+const MODULE_LIST_QUERY_KEYS: Partial<Record<string, readonly unknown[]>> = {
+  JOURNAL: ["journals"],
+};
+
+/**
+ * Patch bookmark state across cached list queries for a module so returning
+ * from a detail page never reverts a toggle to its stale cached value.
+ */
+export function patchBookmarkInLists(
+  queryClient: QueryClient,
+  module: string,
+  entityId: string,
+  state: { totalBookmarks: number; isBookmarked: boolean },
+): void {
+  const listKey = MODULE_LIST_QUERY_KEYS[module];
+  if (!listKey) return;
+  queryClient.setQueriesData({ queryKey: listKey }, (oldData: unknown) => {
+    if (!Array.isArray(oldData)) return oldData;
+    return oldData.map((entry) => {
+      if (
+        !entry ||
+        typeof entry !== "object" ||
+        !("id" in entry) ||
+        (entry as { id: unknown }).id !== entityId
+      ) {
+        return entry;
+      }
+      return {
+        ...entry,
+        totalBookmarks: state.totalBookmarks,
+        bookmarks: state.isBookmarked ? [{ id: "optimistic" }] : [],
+      };
+    });
+  });
+}
+
 /** The three data tabs on a scholar profile, keyed by tab. */
 export const PROFILE_TAB_KEYS = {
   content: ["profile-content"] as const,

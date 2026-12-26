@@ -38,7 +38,87 @@ export type JournalFinderMatch = {
   sjrQuartile: string;
   scimagoCategories: string[];
   scimagoAreas: string[];
+  similarity?: number;
+  matchReason?: string;
 };
+
+const RATIONALE_STOP_WORDS = new Set([
+  "about", "after", "again", "against", "among", "because", "before", "being",
+  "between", "could", "during", "first", "found", "from", "given", "have",
+  "however", "including", "into", "journal", "journals", "large", "local",
+  "many", "method", "methods", "model", "models", "more", "most", "multi",
+  "other", "over", "paper", "present", "proposed", "research", "result",
+  "results", "review", "several", "should", "show", "shows", "study", "studies",
+  "their", "there", "these", "this", "those", "through", "under", "using",
+  "value", "values", "which", "while", "with", "within", "without",
+]);
+
+/**
+ * Builds a concise, zero-LLM rationale showing which subject/scope terms from
+ * the journal metadata overlap with the submitted abstract.
+ */
+export function buildMatchRationale(
+  abstract: string,
+  match: Pick<
+    JournalFinderMatch,
+    | "subjectArea"
+    | "doajSubjects"
+    | "doajKeywords"
+    | "scopusSubjectAreas"
+    | "jcrDisciplines"
+    | "wosCategories"
+    | "scimagoCategories"
+    | "scimagoAreas"
+    | "about"
+  >,
+): string | undefined {
+  const abstractTokens = new Set(
+    (abstract.toLowerCase().match(/[a-z][a-z0-9-]{3,}/g) ?? []).filter(
+      (token) => !RATIONALE_STOP_WORDS.has(token),
+    ),
+  );
+  if (abstractTokens.size === 0) return undefined;
+
+  const candidateFields = [
+    match.subjectArea,
+    match.doajSubjects,
+    match.doajKeywords,
+    ...match.scopusSubjectAreas,
+    ...match.jcrDisciplines,
+    ...match.wosCategories,
+    ...match.scimagoCategories,
+    ...match.scimagoAreas,
+  ].filter((value): value is string => Boolean(value && value.trim()));
+
+  const matchedTerms: string[] = [];
+  const seen = new Set<string>();
+  for (const field of candidateFields) {
+    const tokens = field.toLowerCase().match(/[a-z][a-z0-9-]{3,}/g) ?? [];
+    for (const token of tokens) {
+      if (seen.has(token) || RATIONALE_STOP_WORDS.has(token)) continue;
+      if (abstractTokens.has(token)) {
+        seen.add(token);
+        matchedTerms.push(token);
+        if (matchedTerms.length >= 4) break;
+      }
+    }
+    if (matchedTerms.length >= 4) break;
+  }
+
+  if (matchedTerms.length > 0) {
+    return `Overlapping scope terms: ${matchedTerms.join(", ")}`;
+  }
+
+  const fallbackSubject =
+    match.jcrDisciplines[0] ??
+    match.scopusSubjectAreas[0] ??
+    match.scimagoAreas[0] ??
+    match.subjectArea;
+  if (fallbackSubject) {
+    return `Closest scope area: ${fallbackSubject}`;
+  }
+  return undefined;
+}
 
 type RawJournalFinderMatch = JournalFinderMatch & {
   similarity: number | string;
@@ -159,7 +239,14 @@ export async function findJournalsForAbstract(
         `;
 
   return rows.map((row) => {
-    const { similarity: _similarity, ...journal } = row;
-    return journal;
+    const rawSimilarity = Number(row.similarity);
+    const matchReason = buildMatchRationale(abstract, row);
+    return {
+      ...row,
+      similarity: Number.isFinite(rawSimilarity)
+        ? Math.max(0, Math.min(1, rawSimilarity))
+        : 0,
+      ...(matchReason ? { matchReason } : {}),
+    };
   });
 }
