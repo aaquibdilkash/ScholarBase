@@ -204,15 +204,23 @@ export async function processNotificationPayload(payload: NotificationPayload) {
       const isUniqueViolation =
         error instanceof Prisma.PrismaClientKnownRequestError &&
         error.code === "P2002";
-      if (!isUniqueViolation) throw error;
+      const isWriteConflict =
+        (error instanceof Prisma.PrismaClientKnownRequestError &&
+          error.code === "P2034") ||
+        (error instanceof Error &&
+          (error.message.includes("TransactionWriteConflict") ||
+            error.message.includes("write conflict or a deadlock")));
+      if (!isUniqueViolation && !isWriteConflict) throw error;
 
-      // Concurrent insert won the `Notification_unread_dedupe_key` race.
-      // For non-rollup types, the unread row already exists (idempotent no-op).
-      // For rollup types, retry once so `findFirst` sees the winner and folds
-      // this event in instead of failing the QStash job with HTTP 500.
-      result = ROLLUP_TYPES.has(payload.type)
-        ? await runTargetedTransaction()
-        : { aggregated: true, duplicate: true };
+      // Concurrent insert won the `Notification_unread_dedupe_key` race or
+      // triggered a Serializable write conflict (P2034 / 40001).
+      // For non-rollup unique violations, the unread row already exists
+      // (idempotent no-op). Otherwise retry once so `findFirst` sees the
+      // winner and folds this event in instead of failing the QStash job.
+      result =
+        isWriteConflict || ROLLUP_TYPES.has(payload.type)
+          ? await runTargetedTransaction()
+          : { aggregated: true, duplicate: true };
     }
 
     return {

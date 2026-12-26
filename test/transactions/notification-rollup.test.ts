@@ -374,4 +374,27 @@ describe("TARGETED dedupe: non-rollup retries and P2002 races", () => {
     expect(unread()[0].count).toBe(2);
     expect(unread()[0].actorId).toBe("u-alice");
   });
+
+  it("retries once on Serializable write conflicts (P2034)", async () => {
+    onCreateOnce = () => {
+      throw new Prisma.PrismaClientKnownRequestError(
+        "Transaction failed due to a write conflict or a deadlock. Please retry your transaction",
+        { code: "P2034", clientVersion: "7.10.0" },
+      );
+    };
+
+    const result = await process(nonRollup());
+    expect(result).toEqual({ success: true, processed: 1, aggregated: false });
+    expect(unread()).toHaveLength(1);
+  });
+
+  it("retries once on DriverAdapterError TransactionWriteConflict", async () => {
+    onCreateOnce = () => {
+      throw new Error("TransactionWriteConflict");
+    };
+
+    const result = await process(targeted("u-alice"));
+    expect(result).toEqual({ success: true, processed: 1, aggregated: false });
+    expect(unread()).toHaveLength(1);
+  });
 });
