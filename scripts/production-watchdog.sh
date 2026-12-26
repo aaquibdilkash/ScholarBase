@@ -47,6 +47,12 @@ SUPABASE_STACK="${WATCHDOG_SUPABASE_STACK:-wymwfhtdtx1numd0ulns7fx8}"
 FAIL_THRESHOLD="${WATCHDOG_FAIL_THRESHOLD:-3}"
 # Do not re-act while a restart or redeploy is still settling.
 COOLDOWN_SECONDS="${WATCHDOG_COOLDOWN_SECONDS:-300}"
+# Restart-storm backoff: if the app restarts STORM_THRESHOLD times within
+# STORM_WINDOW_SECONDS, stretch the cooldown to STORM_COOLDOWN_SECONDS and
+# escalate the alert so a crash loop is not thrashed every 5 minutes.
+STORM_THRESHOLD="${WATCHDOG_STORM_THRESHOLD:-3}"
+STORM_WINDOW_SECONDS="${WATCHDOG_STORM_WINDOW_SECONDS:-1800}"
+STORM_COOLDOWN_SECONDS="${WATCHDOG_STORM_COOLDOWN_SECONDS:-900}"
 # A container this young is a deploy in progress, not an outage.
 BOOT_GRACE_SECONDS="${WATCHDOG_BOOT_GRACE_SECONDS:-240}"
 
@@ -59,6 +65,7 @@ STATE_DIR="${WATCHDOG_STATE_DIR:-/var/lib/scholarbase-watchdog}"
 STATE_FILE="${STATE_DIR}/consecutive-failures"
 DEEP_FILE="${STATE_DIR}/deep-failures"
 LAST_ACTION_FILE="${STATE_DIR}/last-action"
+RESTART_HISTORY_FILE="${STATE_DIR}/restart-history"
 ALERT_URL="${WATCHDOG_ALERT_URL:-}"
 DRY_RUN="${WATCHDOG_DRY_RUN:-0}"
 
@@ -67,16 +74,54 @@ log() {
 }
 
 notify() {
+  local message="$1"
+  local priority="${2:-}"
+  local tags="${3:-}"
   if [ -n "$ALERT_URL" ]; then
     if [ "${WATCHDOG_ALERT_JSON:-0}" = "1" ]; then
       # Slack reads "text", Discord reads "content"; each ignores the other key.
       curl -fsS -m 5 -X POST -H 'Content-Type: application/json' \
-        --data-binary "$(printf '{"text":%s,"content":%s}' "$(json_string "$1")" "$(json_string "$1")")" \
+        --data-binary "$(printf '{"text":%s,"content":%s}' "$(json_string "$message")" "$(json_string "$message")")" \
         "$ALERT_URL" >/dev/null 2>&1 || true
     else
-      curl -fsS -m 5 -X POST --data-binary "$1" "$ALERT_URL" >/dev/null 2>&1 || true
+      local -a headers=()
+      [ -n "$priority" ] && headers+=(-H "Priority: $priority")
+      [ -n "$tags" ] && headers+=(-H "Tags: $tags")
+      curl -fsS -m 5 -X POST "${headers[@]}" --data-binary "$message" "$ALERT_URL" >/dev/null 2>&1 || true
     fi
   fi
+}
+
+diag_summary() {
+  local target="${1:-}"
+  local load swap mem
+  load=$(awk '{print $1","$2","$3}' /proc/loadavg 2>/dev/null || echo "?")
+  swap=$(free -h 2>/dev/null | awk '/^Swap:/ {print $3"/"$2}')
+  [ -n "$swap" ] || swap="?"
+  if [ -n "$target" ]; then
+    mem=$(docker stats --no-stream --format '{{.MemUsage}}' "$target" 2>/dev/null | awk '{print $1}' || echo "?")
+    [ -n "$mem" ] || mem="?"
+    printf 'load=%s swap=%s app_mem=%s' "$load" "$swap" "$mem"
+  else
+    printf 'load=%s swap=%s' "$load" "$swap"
+  fi
+}
+
+recent_restart_count() {
+  [ -f "$RESTART_HISTORY_FILE" ] || { printf '0'; return; }
+  local cutoff=$((now - STORM_WINDOW_SECONDS))
+  awk -v c="$cutoff" '$1 ~ /^[0-9]+$/ && $1 >= c { n++ } END { print n + 0 }' "$RESTART_HISTORY_FILE"
+}
+
+record_restart() {
+  local cutoff=$((now - STORM_WINDOW_SECONDS))
+  local tmp="${RESTART_HISTORY_FILE}.tmp"
+  {
+    if [ -f "$RESTART_HISTORY_FILE" ]; then
+      awk -v c="$cutoff" '$1 ~ /^[0-9]+$/ && $1 >= c { print $1 }' "$RESTART_HISTORY_FILE"
+    fi
+    printf '%s\n' "$now"
+  } > "$tmp" && mv "$tmp" "$RESTART_HISTORY_FILE"
 }
 
 json_string() {
@@ -198,6 +243,9 @@ code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time "$PROBE_TIMEOUT" \
 if [ "$code" = "200" ]; then
   if [ "$failures" -ne 0 ]; then
     log "recovered (http 200) after $failures failed probe(s)"
+    if [ "$failures" -ge "$FAIL_THRESHOLD" ]; then
+      notify "ScholarBase: recovered (http 200) after $failures failed probe(s) ($(diag_summary))" "default" "white_check_mark"
+    fi
   fi
   printf '0\n' > "$STATE_FILE"
 
@@ -205,7 +253,13 @@ if [ "$code" = "200" ]; then
   deep=$(curl -sS -o /dev/null -w '%{http_code}' --max-time "$PROBE_TIMEOUT" \
     --resolve "$PROBE_RESOLVE" "$DEEP_URL" 2>/dev/null) || deep=000
   if [ "$deep" = "200" ]; then
-    [ "$(read_state "$DEEP_FILE")" -ne 0 ] && log "deep check recovered: the database is reachable again"
+    prev_deep=$(read_state "$DEEP_FILE")
+    if [ "$prev_deep" -ne 0 ]; then
+      log "deep check recovered: the database is reachable again"
+      if [ "$prev_deep" -ge "$FAIL_THRESHOLD" ]; then
+        notify "ScholarBase: ?deep=1 recovered (database reachable again after $prev_deep failed probe(s))" "default" "white_check_mark"
+      fi
+    fi
     printf '0\n' > "$DEEP_FILE"
     [ "${WATCHDOG_VERBOSE:-0}" = "1" ] && log "probe ok: http=200 deep=200"
   else
@@ -213,7 +267,7 @@ if [ "$code" = "200" ]; then
     printf '%s\n' "$deepfails" > "$DEEP_FILE"
     log "deep check failed: http=$deep ($deepfails/$FAIL_THRESHOLD) — the app serves, the database does not"
     if [ "$deepfails" -eq "$FAIL_THRESHOLD" ]; then
-      notify "ScholarBase: the app answers but ?deep=1 returns $deep for $deepfails probes. The watchdog is not restarting the app for this; see what the Supabase sweep reports."
+      notify "ScholarBase: the app answers but ?deep=1 returns $deep for $deepfails probes. The watchdog is not restarting the app for this; see what the Supabase sweep reports. ($(diag_summary))" "high" "warning"
     fi
   fi
   exit 0
@@ -227,8 +281,13 @@ log "probe failed: http=$code ($failures/$FAIL_THRESHOLD consecutive)"
 
 # ---------------------------------------------------------------- guards
 last_action=$(read_state "$LAST_ACTION_FILE")
-if [ "$last_action" -gt 0 ] && [ $((now - last_action)) -lt "$COOLDOWN_SECONDS" ]; then
-  log "still failing, but the last recovery was $((now - last_action))s ago (< ${COOLDOWN_SECONDS}s); waiting"
+restarts_recent=$(recent_restart_count)
+effective_cooldown="$COOLDOWN_SECONDS"
+if [ "$restarts_recent" -ge "$STORM_THRESHOLD" ]; then
+  effective_cooldown="$STORM_COOLDOWN_SECONDS"
+fi
+if [ "$last_action" -gt 0 ] && [ $((now - last_action)) -lt "$effective_cooldown" ]; then
+  log "still failing, but the last recovery was $((now - last_action))s ago (< ${effective_cooldown}s cooldown, ${restarts_recent} restarts in ${STORM_WINDOW_SECONDS}s); waiting"
   exit 0
 fi
 
@@ -253,7 +312,11 @@ fi
 # Ask the container directly before restarting it.
 if [ "$state" = "running" ] && [ -n "$container" ]; then
   direct_ip=$(docker inspect "$container" \
-    --format '{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}' 2>/dev/null | awk '{print $1}')
+    --format '{{with index .NetworkSettings.Networks "coolify"}}{{.IPAddress}}{{end}}' 2>/dev/null || echo '')
+  if [ -z "$direct_ip" ]; then
+    direct_ip=$(docker inspect "$container" \
+      --format '{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}' 2>/dev/null | awk '{print $1}')
+  fi
   direct=000
   if [ -n "$direct_ip" ]; then
     direct=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 5 \
@@ -262,7 +325,7 @@ if [ "$state" = "running" ] && [ -n "$container" ]; then
   if [ "$direct" = "200" ]; then
     log "edge failed (http=$code) but ${container} answers ${direct_ip}:3000${PROBE_PATH} directly: this is a proxy/TLS/edge fault, not the app — not restarting"
     [ "$failures" -eq "$FAIL_THRESHOLD" ] && \
-      notify "ScholarBase: the edge returns $code but the app answers directly on :3000. Proxy/TLS fault — the watchdog is not restarting the container."
+      notify "ScholarBase: the edge returns $code but the app answers directly on :3000. Proxy/TLS fault — the watchdog is not restarting the container. ($(diag_summary "$container"))" "high" "warning"
     exit 0
   fi
   log "container also fails when asked directly (http=$direct)"
@@ -270,31 +333,38 @@ fi
 
 # ---------------------------------------------------------------- recover
 if [ "$DRY_RUN" = "1" ]; then
-  log "DRY RUN: would recover (container=$container state=$state http=$code)"
+  log "DRY RUN: would recover (container=$container state=$state http=$code restarts_recent=$restarts_recent $(diag_summary "$container"))"
   exit 0
 fi
 
 printf '%s\n' "$now" > "$LAST_ACTION_FILE"
+record_restart
+restarts_after=$(recent_restart_count)
+diag=$(diag_summary "$container")
+storm_note=""
+if [ "$restarts_after" -ge "$STORM_THRESHOLD" ]; then
+  storm_note=" [STORM: ${restarts_after} restarts in $((STORM_WINDOW_SECONDS / 60))m; cooldown now ${STORM_COOLDOWN_SECONDS}s]"
+fi
 
 case "$state" in
   running|unknown)
-    log "action: restarting $container (http=$code for $failures probes)"
-    notify "ScholarBase: $PROBE_URL returned $code for $failures probes; restarting $container"
+    log "action: restarting $container (http=$code for $failures probes; $diag)$storm_note"
+    notify "ScholarBase: $PROBE_URL returned $code for $failures probes; restarting $container ($diag)$storm_note" "urgent" "rotating_light"
     docker restart --time 15 "$container" >/dev/null && log "restart issued"
     ;;
   exited|created|paused|dead)
-    log "action: starting stopped container $container (state=$state)"
-    notify "ScholarBase: $PROBE_URL returned $code for $failures probes; starting $container"
+    log "action: starting stopped container $container (state=$state; $diag)$storm_note"
+    notify "ScholarBase: $PROBE_URL returned $code for $failures probes; starting $container ($diag)$storm_note" "urgent" "rotating_light"
     docker start "$container" >/dev/null && log "start issued"
     ;;
   *)
     if [ -z "$COOLIFY_TOKEN" ]; then
       log "CRITICAL: no $APP_IMAGE container exists and COOLIFY_API_TOKEN is unset, so a redeploy cannot be triggered"
-      notify "ScholarBase: production container is gone ($PROBE_URL http=$code); manual redeploy required"
+      notify "ScholarBase: production container is gone ($PROBE_URL http=$code); manual redeploy required ($diag)$storm_note" "urgent" "skull"
       exit 1
     fi
-    log "action: no $APP_IMAGE container; triggering Coolify redeploy of $APP_UUID"
-    notify "ScholarBase: production container is gone ($PROBE_URL http=$code); triggering Coolify redeploy"
+    log "action: no $APP_IMAGE container; triggering Coolify redeploy of $APP_UUID ($diag)$storm_note"
+    notify "ScholarBase: production container is gone ($PROBE_URL http=$code); triggering Coolify redeploy ($diag)$storm_note" "urgent" "rotating_light"
     if curl -fsS -m 30 -X POST -H "Authorization: Bearer $COOLIFY_TOKEN" \
       "$COOLIFY_API/api/v1/deploy?uuid=$APP_UUID&force=false" >/dev/null; then
       log "Coolify deploy accepted"
