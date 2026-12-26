@@ -32,15 +32,18 @@ export default async function DecisionBoardPage() {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
 
-  const roles = await prisma.editorialRole.findMany({
-    where: { userId: user.id },
-    select: {
-      roleTitle: true,
-      venue: { select: { id: true, name: true, type: true } },
-    },
-  });
+  const [isAdmin, roles] = await Promise.all([
+    isUserAdmin(user.id),
+    prisma.editorialRole.findMany({
+      where: { userId: user.id },
+      select: {
+        roleTitle: true,
+        venue: { select: { id: true, name: true, type: true } },
+      },
+    }),
+  ]);
 
-  if (roles.length === 0) {
+  if (!isAdmin && roles.length === 0) {
     return (
       <main>
         <Link
@@ -67,8 +70,15 @@ export default async function DecisionBoardPage() {
     );
   }
 
-  const isAdmin = await isUserAdmin(user.id);
-  const venueIds = [...new Set(roles.map((role) => role.venue.id))];
+  const allAdminVenues = isAdmin
+    ? await prisma.venue.findMany({
+        where: { isDemo: false },
+        select: { id: true, name: true, type: true },
+      })
+    : [];
+  const venueIds = isAdmin
+    ? allAdminVenues.map((venue) => venue.id)
+    : [...new Set(roles.map((role) => role.venue.id))];
 
   const manuscripts = await prisma.manuscript.findMany({
     where: {
@@ -95,6 +105,9 @@ export default async function DecisionBoardPage() {
   >();
   const rolesByVenue = new Map<string, EditorialRoleTitle[]>();
 
+  for (const venue of allAdminVenues) {
+    venues.set(venue.id, { name: venue.name, type: venue.type });
+  }
   for (const role of roles) {
     venues.set(role.venue.id, {
       name: role.venue.name,
@@ -152,13 +165,14 @@ export default async function DecisionBoardPage() {
           letter.
         </p>
         <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
-          You hold:{" "}
-          {roles
-            .map(
-              (role) =>
-                `${EDITORIAL_ROLE_LABELS[role.roleTitle]} at ${role.venue.name}`,
-            )
-            .join(" · ")}
+          {isAdmin
+            ? "Platform administrator · full decision access across all venues."
+            : `You hold: ${roles
+                .map(
+                  (role) =>
+                    `${EDITORIAL_ROLE_LABELS[role.roleTitle]} at ${role.venue.name}`,
+                )
+                .join(" · ")}`}
         </p>
       </header>
 

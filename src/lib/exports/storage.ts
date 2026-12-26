@@ -31,9 +31,15 @@ export async function uploadExportObject(
   return { error: error?.message ?? null };
 }
 
-export async function createSignedExportUrl(path: string): Promise<string | null> {
+export async function createSignedExportUrl(
+  path: string,
+  downloadFilename?: string,
+): Promise<string | null> {
   const supabase = createServiceClient();
-  const downloadName = path.slice(path.lastIndexOf("/") + 1);
+  const safeName = downloadFilename
+    ? downloadFilename.replace(/[^a-zA-Z0-9._-]+/g, "_").replace(/^_+|_+$/g, "")
+    : "";
+  const downloadName = safeName || path.slice(path.lastIndexOf("/") + 1);
   const { data, error } = await supabase.storage
     .from(EXPORTS_BUCKET)
     .createSignedUrl(path, EXPORTS_SIGNED_URL_TTL_SECONDS, { download: downloadName });

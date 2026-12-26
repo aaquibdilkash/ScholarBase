@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { formatDateTime } from "@/utils/date";
 
-/** Shows browser-local time after hydration, with a stable UTC fallback and reference. */
+/** Shows browser-local date and time after hydration, with UTC preserved in `title`. */
 export function LocalDateTime({ date }: { date: Date | string | number | null | undefined }) {
   const utcLabel = formatDateTime(date);
   const [localLabel, setLocalLabel] = useState<string | null>(null);
@@ -21,5 +21,15 @@ export function LocalDateTime({ date }: { date: Date | string | number | null | 
   }, [date]);
 
   if (!utcLabel) return null;
-  return <>{localLabel ?? utcLabel} ({utcLabel})</>;
+  const iso =
+    typeof date === "object" && date !== null
+      ? date.toISOString()
+      : date !== null && date !== undefined
+        ? new Date(date).toISOString()
+        : undefined;
+  return (
+    <time dateTime={iso} title={utcLabel}>
+      {localLabel ?? utcLabel}
+    </time>
+  );
 }

@@ -274,6 +274,111 @@ export async function getSurveys(
 >;
 }
 
+/**
+ * DB-efficient filtered survey loader powering the shared `<ListFilterBar />`
+ * on `/surveys`. When `scope === "mine"`, queries the signed-in scholar's own
+ * surveys directly using `@@index([authorId, createdAt(sort: Desc)])` so both
+ * PUBLIC and UNLISTED IRB/Prolific surveys appear cleanly.
+ */
+export async function getFilteredSurveys(options: {
+  q?: string;
+  limit?: number;
+  cursor?: string;
+  scope?: "all" | "mine";
+  status?: string[];
+  privacy?: string[];
+  openDataOnly?: boolean;
+  sort?: "newest" | "responses";
+}): Promise<SurveyWithAuthor[]> {
+  const limit = Math.min(Math.max(options.limit ?? 10, 1), 50);
+  const currentUser = await getCurrentUser();
+  const isMine = options.scope === "mine";
+
+  if (isMine && !currentUser) return [];
+
+  const validStatuses = (options.status ?? []).filter(
+    (s): s is "OPEN" | "CLOSED" => s === "OPEN" || s === "CLOSED",
+  );
+  const validPrivacy = (options.privacy ?? []).filter(
+    (p): p is "ANONYMOUS" | "NON_ANONYMOUS" | "HYBRID" =>
+      p === "ANONYMOUS" || p === "NON_ANONYMOUS" || p === "HYBRID",
+  );
+  const trimmedQ = options.q?.trim();
+
+  const where: Prisma.ResearchSurveyWhereInput = {
+    isDeleted: false,
+    ...(isMine && currentUser
+      ? { authorId: currentUser.id }
+      : { visibility: "PUBLIC" }),
+    ...(validStatuses.length > 0 ? { status: { in: validStatuses } } : {}),
+    ...(validPrivacy.length > 0 ? { privacy: { in: validPrivacy } } : {}),
+    ...(options.openDataOnly ? { shareData: true } : {}),
+    ...(trimmedQ
+      ? {
+          OR: [
+            { title: { contains: trimmedQ, mode: "insensitive" } },
+            { description: { contains: trimmedQ, mode: "insensitive" } },
+          ],
+        }
+      : {}),
+  };
+
+  const orderBy: Prisma.ResearchSurveyOrderByWithRelationInput[] =
+    options.sort === "responses"
+      ? [{ totalResponses: "desc" }, { id: "desc" }]
+      : [{ createdAt: "desc" }, { id: "desc" }];
+
+  const rows = await prisma.researchSurvey.findMany({
+    where,
+    orderBy,
+    take: limit,
+    ...(options.cursor ? { cursor: { id: options.cursor }, skip: 1 } : {}),
+    select: {
+      id: true,
+      title: true,
+      description: true,
+      privacy: true,
+      visibility: true,
+      shareData: true,
+      loginRequired: true,
+      status: true,
+      totalVotes: true,
+      totalBookmarks: true,
+      totalComments: true,
+      totalResponses: true,
+      totalQuestions: true,
+      totalBlocks: true,
+      trendingScore: true,
+      isFrozen: true,
+      hasActiveAppeal: true,
+      createdAt: true,
+      updatedAt: true,
+      editedAt: true,
+      authorId: true,
+      author: {
+        select: {
+          id: true,
+          name: true,
+          handle: true,
+          avatarUrl: true,
+          institutionVerifiedAt: true,
+          followers: currentUser
+            ? { where: { followerId: currentUser.id }, select: { followerId: true } }
+            : false,
+        },
+      },
+      votes: currentUser
+        ? { where: { userId: currentUser.id }, select: { voteType: true } }
+        : false,
+      bookmarks: currentUser
+        ? { where: { userId: currentUser.id }, select: { id: true } }
+        : false,
+    },
+  });
+
+  return rows as unknown as SurveyWithAuthor[];
+}
+
 export const getSurvey = cache(async (id: string, userId?: string) => {
   return prisma.researchSurvey.findUnique({
     where: { id, isDeleted: false },
@@ -464,6 +569,7 @@ export async function createSurvey(formData: FormData) {
         surveyId: newSurvey.id,
         type: q.type as SurveyQuestionType,
         title: q.title,
+        imageUrl: sanitizeRedirectUrl(q.imageUrl ?? null),
         required: q.required,
         order: q.order,
         minValue: q.minValue ?? null,
@@ -611,6 +717,7 @@ export async function updateSurvey(formData: FormData, surveyId: string) {
       select: {
         id: true,
         title: true,
+        imageUrl: true,
         type: true,
         required: true,
         order: true,
@@ -733,9 +840,40 @@ export async function updateSurvey(formData: FormData, surveyId: string) {
         existing.type !== question.type &&
         existing.totalAnswers > 0
       ) {
-        throw new Error(
-          `Cannot change the type of \"${existing.title}\" because it already has responses.`,
-        );
+        // Preserve historical answers by archiving the old question row and
+        // inserting a fresh question of the new type in the same slot.
+        await tx.surveyQuestion.update({
+          where: { id: existing.id },
+          data: {
+            archivedAt: new Date(),
+            options: {
+              updateMany: { where: {}, data: { archivedAt: new Date() } },
+            },
+          },
+        });
+        await tx.surveyQuestion.create({
+          data: {
+            surveyId,
+            type: question.type as SurveyQuestionType,
+            title: question.title,
+            imageUrl: sanitizeRedirectUrl(question.imageUrl ?? null),
+            required: question.required,
+            order: question.order,
+            minValue: question.minValue,
+            maxValue: question.maxValue,
+            ...buildQuestionExtras(question, blockIdMap),
+            options: question.options?.length
+              ? {
+                  create: question.options.map(({ value, label, order }) => ({
+                    value,
+                    label,
+                    order,
+                  })),
+                }
+              : undefined,
+          },
+        });
+        continue;
       }
 
       if (!existing) {
@@ -747,6 +885,7 @@ export async function updateSurvey(formData: FormData, surveyId: string) {
               : {}),
             type: question.type as SurveyQuestionType,
             title: question.title,
+            imageUrl: sanitizeRedirectUrl(question.imageUrl ?? null),
             required: question.required,
             order: question.order,
             minValue: question.minValue,
@@ -771,6 +910,7 @@ export async function updateSurvey(formData: FormData, surveyId: string) {
         data: {
           type: question.type as SurveyQuestionType,
           title: question.title,
+          imageUrl: sanitizeRedirectUrl(question.imageUrl ?? null),
           required: question.required,
           order: question.order,
           minValue: question.minValue,
@@ -867,6 +1007,7 @@ export async function updateSurvey(formData: FormData, surveyId: string) {
           stableJson({
             type: q.type,
             title: q.title,
+            imageUrl: q.imageUrl ?? null,
             required: q.required,
             order: q.order,
             minValue: q.minValue ?? null,
@@ -892,6 +1033,7 @@ export async function updateSurvey(formData: FormData, surveyId: string) {
           stableJson({
             type: q.type,
             title: q.title,
+            imageUrl: q.imageUrl ?? null,
             required: q.required,
             order: q.order,
             minValue: q.minValue ?? null,

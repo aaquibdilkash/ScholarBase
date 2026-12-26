@@ -88,6 +88,7 @@ export default function SurveyForm({
       id: q.id || generateId(),
       type: q.type,
       title: q.title,
+      imageUrl: q.imageUrl ?? null,
       required: q.required,
       order: q.order ?? i,
       minValue:

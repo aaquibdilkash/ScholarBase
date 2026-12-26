@@ -15,6 +15,10 @@ vi.mock("@/app/actions/manuscripts", () => ({
   createManuscriptUploadUrlAction: vi.fn(),
   submitCameraReadyAction: submitCameraReady,
   approveProofAction: approveProof,
+  requestProofCorrectionsAction: vi.fn(async () => ({
+    success: true,
+    message: "Proof corrections sent.",
+  })),
 }));
 
 vi.mock("@/lib/publishing/client-upload", () => ({
@@ -22,6 +26,7 @@ vi.mock("@/lib/publishing/client-upload", () => ({
 }));
 
 import { CameraReadyUploadPanel } from "@/components/workspace/CameraReadyUploadPanel";
+import { ToastProvider } from "@/components/ui/Toast";
 
 function selectFile(input: HTMLInputElement, file: Partial<File>) {
   Object.defineProperty(input, "files", {
@@ -84,5 +89,27 @@ describe("CameraReadyUploadPanel", () => {
       selectFile(docxInput, { name: "notes.pdf", type: "application/pdf", size: 1024 });
     });
     expect(container.textContent).toContain("The production source must be a .docx Word document.");
+  });
+
+  it("lets authors request proof corrections alongside approving an uploaded galley", async () => {
+    await act(async () => {
+      root.render(
+        <ToastProvider>
+          <CameraReadyUploadPanel manuscriptId="ms-1" hasCameraReady />
+        </ToastProvider>,
+      );
+    });
+
+    const toggleBtn = Array.from(container.querySelectorAll("button")).find((btn) =>
+      btn.textContent?.includes("Request corrections"),
+    );
+    expect(toggleBtn).toBeDefined();
+
+    await act(async () => {
+      toggleBtn?.click();
+    });
+
+    expect(container.querySelector("#proof-correction-note-ms-1")).not.toBeNull();
+    expect(container.textContent).toContain("Send correction request");
   });
 });

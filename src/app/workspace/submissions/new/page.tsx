@@ -6,6 +6,7 @@ import { ArrowRight, FilePlus2 } from "lucide-react";
 import { getCurrentUser } from "@/lib/auth";
 import prisma from "@/lib/db";
 import { formatDate } from "@/utils/date";
+import { startOfUtcDay } from "@/lib/publishing/constants";
 import { findOpenInvitationForAuthor } from "@/lib/publishing/invitations";
 import {
   orcidIdFromUrl,
@@ -94,6 +95,8 @@ export default async function NewSubmissionPage({
     );
   }
 
+  const todayUtc = startOfUtcDay();
+
   if (venueSlug) {
     const venue = await prisma.venue.findUnique({
       where: { slug: venueSlug },
@@ -104,7 +107,24 @@ export default async function NewSubmissionPage({
         type: true,
         isPublished: true,
         isDemo: true,
-        editions: { where: { isPublished: true, status: { in: ["CFP_OPEN", "REVIEW"] } }, orderBy: [{ year: "desc" }, { slug: "desc" }], select: { id: true, label: true, slug: true, volume: true, maxSubmissionsPerAuthor: true } },
+        editions: {
+          where: {
+            isPublished: true,
+            status: "CFP_OPEN",
+            OR: [
+              { submissionDeadline: null },
+              { submissionDeadline: { gte: todayUtc } },
+            ],
+          },
+          orderBy: [{ year: "desc" }, { slug: "desc" }],
+          select: {
+            id: true,
+            label: true,
+            slug: true,
+            volume: true,
+            maxSubmissionsPerAuthor: true,
+          },
+        },
       },
     });
 
@@ -171,13 +191,27 @@ export default async function NewSubmissionPage({
         name: true,
         type: true,
         editions: {
-          where: { isPublished: true, status: { in: ["CFP_OPEN", "REVIEW"] } },
+          where: {
+            isPublished: true,
+            status: "CFP_OPEN",
+            OR: [
+              { submissionDeadline: null },
+              { submissionDeadline: { gte: todayUtc } },
+            ],
+          },
           orderBy: [{ submissionDeadline: { sort: "asc", nulls: "last" } }, { year: "asc" }],
           take: 1,
           select: { label: true, cfpOpenAt: true, submissionDeadline: true },
         },
         journalIssues: {
-          where: { isPublished: true, status: "OPEN" },
+          where: {
+            isPublished: true,
+            status: "OPEN",
+            OR: [
+              { submissionDeadline: null },
+              { submissionDeadline: { gte: todayUtc } },
+            ],
+          },
           orderBy: [{ submissionDeadline: { sort: "asc", nulls: "last" } }, { volume: "desc" }, { number: "desc" }],
           take: 1,
           select: { volume: true, number: true, title: true, cfpOpenAt: true, submissionDeadline: true },
@@ -239,26 +273,46 @@ export default async function NewSubmissionPage({
                     {venue.name}
                   </p>
                   {venue.type === "CONFERENCE" && venue.editions[0] ? (
-                    <p className="mt-2 text-xs text-slate-600 dark:text-slate-300">
-                      {venue.editions[0].label}
-                      {venue.editions[0].cfpOpenAt
-                        ? ` · opens ${formatDate(venue.editions[0].cfpOpenAt)}`
-                        : ""}
-                      {venue.editions[0].submissionDeadline
-                        ? ` · deadline ${formatDate(venue.editions[0].submissionDeadline)}`
-                        : ""}
-                    </p>
+                    <div className="mt-2.5 space-y-1.5">
+                      <p className="text-xs font-medium text-slate-700 dark:text-slate-200">
+                        {venue.editions[0].label}
+                      </p>
+                      {(venue.editions[0].cfpOpenAt || venue.editions[0].submissionDeadline) ? (
+                        <div className="flex flex-wrap gap-1.5 text-[11px]">
+                          {venue.editions[0].cfpOpenAt ? (
+                            <span className="rounded-md border border-(--card-border) bg-slate-50 px-2 py-0.5 text-slate-600 dark:bg-slate-900/50 dark:text-slate-300">
+                              Opens {formatDate(venue.editions[0].cfpOpenAt)}
+                            </span>
+                          ) : null}
+                          {venue.editions[0].submissionDeadline ? (
+                            <span className="rounded-md border border-blue-200 bg-blue-50/70 px-2 py-0.5 font-medium text-blue-800 dark:border-blue-500/30 dark:bg-blue-950/40 dark:text-blue-200">
+                              Deadline {formatDate(venue.editions[0].submissionDeadline)}
+                            </span>
+                          ) : null}
+                        </div>
+                      ) : null}
+                    </div>
                   ) : null}
                   {venue.type === "JOURNAL" && venue.journalIssues[0] ? (
-                    <p className="mt-2 text-xs text-slate-600 dark:text-slate-300">
-                      {venue.journalIssues[0].title || `Volume ${venue.journalIssues[0].volume}, Issue ${venue.journalIssues[0].number}`}
-                      {venue.journalIssues[0].cfpOpenAt
-                        ? ` · opens ${formatDate(venue.journalIssues[0].cfpOpenAt)}`
-                        : ""}
-                      {venue.journalIssues[0].submissionDeadline
-                        ? ` · deadline ${formatDate(venue.journalIssues[0].submissionDeadline)}`
-                        : ""}
-                    </p>
+                    <div className="mt-2.5 space-y-1.5">
+                      <p className="text-xs font-medium text-slate-700 dark:text-slate-200">
+                        {venue.journalIssues[0].title || `Volume ${venue.journalIssues[0].volume}, Issue ${venue.journalIssues[0].number}`}
+                      </p>
+                      {(venue.journalIssues[0].cfpOpenAt || venue.journalIssues[0].submissionDeadline) ? (
+                        <div className="flex flex-wrap gap-1.5 text-[11px]">
+                          {venue.journalIssues[0].cfpOpenAt ? (
+                            <span className="rounded-md border border-(--card-border) bg-slate-50 px-2 py-0.5 text-slate-600 dark:bg-slate-900/50 dark:text-slate-300">
+                              Opens {formatDate(venue.journalIssues[0].cfpOpenAt)}
+                            </span>
+                          ) : null}
+                          {venue.journalIssues[0].submissionDeadline ? (
+                            <span className="rounded-md border border-blue-200 bg-blue-50/70 px-2 py-0.5 font-medium text-blue-800 dark:border-blue-500/30 dark:bg-blue-950/40 dark:text-blue-200">
+                              Deadline {formatDate(venue.journalIssues[0].submissionDeadline)}
+                            </span>
+                          ) : null}
+                        </div>
+                      ) : null}
+                    </div>
                   ) : null}
                 </div>
                 <span className="mt-4 inline-flex items-center gap-1 text-sm font-medium text-blue-700 dark:text-blue-300">

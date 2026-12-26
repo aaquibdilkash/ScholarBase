@@ -139,11 +139,9 @@ describe("VenueSettingsPanel", () => {
     const buttons = Array.from(container.querySelectorAll("form button")).map((b) =>
       b.textContent?.trim(),
     );
-    const saveContinueIdx = buttons.indexOf("Save & continue");
-    const saveIdx = buttons.indexOf("Save profile & board");
+    expect(buttons).toContain("Save & continue");
+    expect(buttons).not.toContain("Save profile & board");
     expect(buttons).not.toContain("Skip to policies");
-    expect(saveContinueIdx).toBeGreaterThan(-1);
-    expect(saveIdx).toBeGreaterThan(saveContinueIdx);
 
     await act(async () => {
       Array.from(container.querySelectorAll<HTMLButtonElement>("nav[aria-label=\"Setup progress\"] button"))

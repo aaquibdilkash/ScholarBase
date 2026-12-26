@@ -5,10 +5,13 @@ import { useIsFetching } from "@tanstack/react-query";
 import { useListSearch } from "@/hooks/useListSearch";
 import { listEmptyMessage } from "@/lib/list-search";
 import { SearchInput } from "@/components/ui/SearchInput";
+import { ListFilterBar } from "@/components/ui/filters/ListFilterBar";
+import { SURVEY_FILTERS, SURVEY_SORTS } from "@/lib/list-filters/modules";
+import type { FilterValues } from "@/lib/list-filters/types";
 import { SurveyCard } from "./SurveyCard";
 import type { SurveyWithAuthor } from "@/types/cards";
 import { CacheBackedList } from "@/components/layout/CacheBackedList";
-import { getSurveys } from "@/app/actions/surveys";
+import { getFilteredSurveys, getSurveys } from "@/app/actions/surveys";
 
 export function SurveysList({
   surveys,
@@ -23,25 +26,41 @@ export function SurveysList({
     "/surveys",
     initialQuery,
   );
-  // Client-side search: the key tracks the applied term, so a new term fetches
-  // its own first page instead of navigating and remounting the page.
+  const [filterValues, setFilterValues] = useState<FilterValues>({});
+  const [sort, setSort] = useState<"newest" | "responses">("newest");
+  const [scope, setScope] = useState<"all" | "mine">("all");
+
+  const hasActiveFilters =
+    scope === "mine" ||
+    sort !== "newest" ||
+    (filterValues.status?.length ?? 0) > 0 ||
+    (filterValues.privacy?.length ?? 0) > 0 ||
+    (filterValues.data?.length ?? 0) > 0;
+
+  const filterKey = JSON.stringify({ filterValues, sort, scope });
   const queryKey = useMemo(
-    () => ["surveys", appliedQuery] as const,
-    [appliedQuery],
+    () => ["surveys", appliedQuery, filterKey] as const,
+    [appliedQuery, filterKey],
   );
   const isFetching = useIsFetching({ queryKey, exact: true }) > 0;
   const isSearching = isDebouncing || isFetching;
-  // Only the server-rendered term has data to seed the cache with.
-  const [statusFilter, setStatusFilter] = useState<"ALL" | "OPEN" | "CLOSED" | "OPEN_DATA" | "MINE">("ALL");
-  const isServerQuery = appliedQuery === (initialQuery ?? "");
-  const matchesFilter = (survey: SurveyWithAuthor) => {
-    if (statusFilter === "OPEN") return survey.status === "OPEN";
-    if (statusFilter === "CLOSED") return survey.status === "CLOSED";
-    if (statusFilter === "OPEN_DATA") return Boolean(survey.shareData);
-    if (statusFilter === "MINE") return Boolean(currentUserId && survey.authorId === currentUserId);
-    return true;
+  const isServerQuery = appliedQuery === (initialQuery ?? "") && !hasActiveFilters;
+
+  const toggleFilter = (key: string, value: string) => {
+    setFilterValues((prev) => {
+      const current = prev[key] ?? [];
+      const next = current.includes(value)
+        ? current.filter((v) => v !== value)
+        : [...current, value];
+      return { ...prev, [key]: next };
+    });
   };
-  const filteredServerSurveys = surveys.filter(matchesFilter);
+
+  const clearAllFilters = () => {
+    setFilterValues({});
+    setSort("newest");
+    setScope("all");
+  };
 
   return (
     <div>
@@ -56,55 +75,67 @@ export function SurveysList({
           className="mb-3"
         />
       </form>
-      <div className="mb-4 flex flex-wrap gap-2">
-        {(
-          [
-            { key: "ALL", label: "All" },
-            { key: "OPEN", label: "Open" },
-            { key: "CLOSED", label: "Closed" },
-            { key: "OPEN_DATA", label: "Open Data" },
-            ...(currentUserId ? ([{ key: "MINE", label: "My Surveys" }] as const) : []),
-          ] as const
-        ).map((pill) => (
-          <button
-            key={pill.key}
-            type="button"
-            onClick={() => setStatusFilter(pill.key)}
-            className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
-              statusFilter === pill.key
-                ? "bg-blue-600 text-white"
-                : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
-            }`}
-          >
-            {pill.label}
-          </button>
-        ))}
-      </div>
-      {statusFilter !== "ALL" && isServerQuery && filteredServerSurveys.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-8 text-center text-sm text-slate-600 dark:border-slate-700 dark:bg-slate-900/50 dark:text-slate-300">
-          No loaded surveys match this filter yet.
-        </div>
-      ) : (
-        <CacheBackedList<SurveyWithAuthor>
-          queryKey={queryKey}
-          initialItems={isServerQuery ? surveys : undefined}
-          keepPreviousOnKeyChange
-          fetchPage={(cursor) => getSurveys(appliedQuery, 10, cursor)}
-          renderItem={(item) => {
-            const survey = item as SurveyWithAuthor;
-            if (!matchesFilter(survey)) return null;
-            return (
-              <SurveyCard
-                key={survey.id}
-                survey={survey}
-                currentUserId={currentUserId}
-              />
-            );
-          }}
-          className="grid gap-6"
-          emptyMessage={listEmptyMessage(appliedQuery, "No research surveys created yet.")}
-        />
-      )}
+      <ListFilterBar
+        spec={SURVEY_FILTERS}
+        values={filterValues}
+        onToggle={toggleFilter}
+        onClearAll={clearAllFilters}
+        sort={{
+          options: SURVEY_SORTS,
+          value: sort,
+          onChange: (value) => setSort(value === "responses" ? "responses" : "newest"),
+        }}
+        trailing={
+          currentUserId ? (
+            <button
+              type="button"
+              onClick={() => setScope((prev) => (prev === "mine" ? "all" : "mine"))}
+              className={`rounded-full px-3 py-1.5 text-xs font-semibold transition sm:text-sm ${
+                scope === "mine"
+                  ? "bg-blue-600 text-white"
+                  : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+              }`}
+            >
+              My Surveys
+            </button>
+          ) : null
+        }
+        className="mb-4"
+      />
+      <CacheBackedList<SurveyWithAuthor>
+        queryKey={queryKey}
+        initialItems={isServerQuery ? surveys : undefined}
+        keepPreviousOnKeyChange={!hasActiveFilters}
+        fetchPage={(cursor) =>
+          hasActiveFilters
+            ? getFilteredSurveys({
+                q: appliedQuery,
+                limit: 10,
+                cursor,
+                scope,
+                status: filterValues.status,
+                privacy: filterValues.privacy,
+                openDataOnly: (filterValues.data?.length ?? 0) > 0,
+                sort,
+              })
+            : getSurveys(appliedQuery, 10, cursor)
+        }
+        renderItem={(item) => (
+          <SurveyCard
+            key={(item as SurveyWithAuthor).id}
+            survey={item as SurveyWithAuthor}
+            currentUserId={currentUserId}
+          />
+        )}
+        className="grid gap-6"
+        emptyMessage={
+          scope === "mine"
+            ? "You haven't created any surveys matching these filters yet."
+            : hasActiveFilters
+              ? "No surveys match the selected filters."
+              : listEmptyMessage(appliedQuery, "No research surveys created yet.")
+        }
+      />
     </div>
   );
 }

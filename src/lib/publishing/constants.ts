@@ -148,3 +148,40 @@ export function validateManuscriptJelCodes(raw: string): string | null {
   }
   return null;
 }
+
+/** Midnight UTC for the given moment; aligns with `<input type="date">` values. */
+export function startOfUtcDay(now: Date = new Date()): Date {
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+}
+
+/**
+ * Checks whether a CFP/issue submission window is open right now.
+ * `<input type="date">` persists midnight UTC, so `submissionDeadline`
+ * remains open through `23:59:59.999 UTC` of the deadline date.
+ */
+export function submissionWindowError(params: {
+  label: string;
+  cfpOpenAt?: Date | null;
+  submissionDeadline?: Date | null;
+  now?: Date;
+}): string | null {
+  const nowMs = (params.now ?? new Date()).getTime();
+  if (params.cfpOpenAt && params.cfpOpenAt.getTime() > nowMs) {
+    return `Submissions for ${params.label} open on ${params.cfpOpenAt.toISOString().slice(0, 10)}.`;
+  }
+  if (params.submissionDeadline) {
+    const deadlineEnd = Date.UTC(
+      params.submissionDeadline.getUTCFullYear(),
+      params.submissionDeadline.getUTCMonth(),
+      params.submissionDeadline.getUTCDate(),
+      23,
+      59,
+      59,
+      999,
+    );
+    if (nowMs > deadlineEnd) {
+      return `The submission deadline for ${params.label} has passed.`;
+    }
+  }
+  return null;
+}

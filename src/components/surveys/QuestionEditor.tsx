@@ -294,6 +294,20 @@ export function QuestionEditor({
           <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
             {question.title.length}/{MAX_SURVEY_QUESTION_TITLE} characters
           </div>
+          <div className="mt-3">
+            <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">
+              Question Image URL (optional)
+            </label>
+            <input
+              type="url"
+              value={question.imageUrl ?? ""}
+              onChange={(e) =>
+                onChange({ ...question, imageUrl: e.target.value || null })
+              }
+              placeholder="https://example.com/stimulus-image.png"
+              className="sb-input w-full text-xs"
+            />
+          </div>
         </div>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">

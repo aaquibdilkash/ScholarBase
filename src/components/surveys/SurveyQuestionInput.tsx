@@ -100,64 +100,127 @@ export function SurveyQuestionInput({
         </div>
       );
 
-    case "MULTIPLE_CHOICE":
-      return (
-        <div className="space-y-2">
-          {orderedOptions.map((opt) => (
-            <label
-              key={opt.id ?? opt.value}
-              className={`flex cursor-pointer items-center gap-3 rounded-xl border p-3 transition hover:border-blue-200 hover:bg-blue-50/50 dark:hover:border-blue-400/30 dark:hover:bg-blue-900/20 ${
-                value === opt.value
-                  ? "border-blue-500 bg-blue-50 dark:bg-blue-900/30 dark:border-blue-400/50"
-                  : "border-slate-200 dark:border-slate-700"
-              }`}
-            >
-              <input
-                type="radio"
-                name={`${namePrefix}_${question.id}`}
-                value={opt.value}
-                checked={value === opt.value}
-                onChange={(e) => onChange(e.target.value)}
-                className="h-4 w-4 text-blue-600 focus:ring-blue-500"
-                required={question.required}
-              />
-              <span className="wrap-break-word text-sm font-medium text-slate-700 dark:text-slate-300">
-                {opt.label}
-              </span>
-            </label>
-          ))}
-        </div>
-      );
-
-    case "CHECKBOXES":
+    case "MULTIPLE_CHOICE": {
+      const isOtherOpt = (opt: QuestionOption) =>
+        opt.value.startsWith("other_") || opt.label.toLowerCase().startsWith("other");
+      const otherOpt = orderedOptions.find(isOtherOpt);
+      const isOtherCustomValue =
+        Boolean(otherOpt) &&
+        value !== "" &&
+        !orderedOptions.some((o) => o.value === value);
+      const selectedOtherValue = isOtherCustomValue ? value.replace(/^Other:\s*/i, "") : "";
       return (
         <div className="space-y-2">
           {orderedOptions.map((opt) => {
-            const currentValues = value ? (JSON.parse(value) as string[]) : [];
+            const checked = value === opt.value || (isOtherOpt(opt) && isOtherCustomValue);
             return (
-              <label
-                key={opt.id ?? opt.value}
-                className={`flex cursor-pointer items-center gap-3 rounded-xl border p-3 transition hover:border-blue-200 hover:bg-blue-50/50 dark:hover:border-blue-400/30 dark:hover:bg-blue-900/20 ${
-                  currentValues.includes(opt.value)
-                    ? "border-blue-500 bg-blue-50 dark:bg-blue-900/30 dark:border-blue-400/50"
-                    : "border-slate-200 dark:border-slate-700"
-                }`}
-              >
-                <input
-                  type="checkbox"
-                  value={opt.value}
-                  checked={currentValues.includes(opt.value)}
-                  onChange={(e) => onCheckboxChange(opt.value, e.target.checked)}
-                  className="h-4 w-4 rounded text-blue-600 focus:ring-blue-500"
-                />
-                <span className="wrap-break-word text-sm font-medium text-slate-700 dark:text-slate-300">
-                  {opt.label}
-                </span>
-              </label>
+              <div key={opt.id ?? opt.value}>
+                <label
+                  className={`flex cursor-pointer items-center gap-3 rounded-xl border p-3 transition hover:border-blue-200 hover:bg-blue-50/50 dark:hover:border-blue-400/30 dark:hover:bg-blue-900/20 ${
+                    checked
+                      ? "border-blue-500 bg-blue-50 dark:bg-blue-900/30 dark:border-blue-400/50"
+                      : "border-slate-200 dark:border-slate-700"
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name={`${namePrefix}_${question.id}`}
+                    value={opt.value}
+                    checked={checked}
+                    onChange={(e) => onChange(e.target.value)}
+                    className="h-4 w-4 text-blue-600 focus:ring-blue-500"
+                    required={question.required && !isOtherCustomValue}
+                  />
+                  <span className="wrap-break-word text-sm font-medium text-slate-700 dark:text-slate-300">
+                    {opt.label}
+                  </span>
+                </label>
+                {isOtherOpt(opt) && checked && (
+                  <input
+                    type="text"
+                    value={selectedOtherValue}
+                    onChange={(e) => {
+                      const typed = e.target.value;
+                      onChange(typed ? `Other: ${typed}` : opt.value);
+                    }}
+                    placeholder="Please specify your answer..."
+                    maxLength={MAX_SURVEY_ANSWER_SHORT}
+                    className="sb-input mt-2 w-full text-sm"
+                    autoFocus
+                  />
+                )}
+              </div>
             );
           })}
         </div>
-);
+      );
+    }
+
+    case "CHECKBOXES": {
+      const isOtherOpt = (opt: QuestionOption) =>
+        opt.value.startsWith("other_") || opt.label.toLowerCase().startsWith("other");
+      let currentValues: string[] = [];
+      try {
+        currentValues = value ? (JSON.parse(value) as string[]) : [];
+      } catch {
+        currentValues = [];
+      }
+      const otherEntry = currentValues.find((v) => v.startsWith("Other: "));
+      return (
+        <div className="space-y-2">
+          {orderedOptions.map((opt) => {
+            const isOther = isOtherOpt(opt);
+            const checked = currentValues.includes(opt.value) || (isOther && Boolean(otherEntry));
+            return (
+              <div key={opt.id ?? opt.value}>
+                <label
+                  className={`flex cursor-pointer items-center gap-3 rounded-xl border p-3 transition hover:border-blue-200 hover:bg-blue-50/50 dark:hover:border-blue-400/30 dark:hover:bg-blue-900/20 ${
+                    checked
+                      ? "border-blue-500 bg-blue-50 dark:bg-blue-900/30 dark:border-blue-400/50"
+                      : "border-slate-200 dark:border-slate-700"
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    value={opt.value}
+                    checked={checked}
+                    onChange={(e) => {
+                      if (isOther && !e.target.checked && otherEntry) {
+                        const filtered = currentValues.filter((v) => v !== opt.value && v !== otherEntry);
+                        onChange(JSON.stringify(filtered));
+                        return;
+                      }
+                      onCheckboxChange(opt.value, e.target.checked);
+                    }}
+                    className="h-4 w-4 rounded text-blue-600 focus:ring-blue-500"
+                  />
+                  <span className="wrap-break-word text-sm font-medium text-slate-700 dark:text-slate-300">
+                    {opt.label}
+                  </span>
+                </label>
+                {isOther && checked && (
+                  <input
+                    type="text"
+                    value={otherEntry ? otherEntry.replace(/^Other:\s*/i, "") : ""}
+                    onChange={(e) => {
+                      const typed = e.target.value;
+                      const withoutOther = currentValues.filter(
+                        (v) => v !== opt.value && !v.startsWith("Other: "),
+                      );
+                      withoutOther.push(typed ? `Other: ${typed}` : opt.value);
+                      onChange(JSON.stringify(withoutOther));
+                    }}
+                    placeholder="Please specify your answer..."
+                    maxLength={MAX_SURVEY_ANSWER_SHORT}
+                    className="sb-input mt-2 w-full text-sm"
+                  />
+                )}
+              </div>
+            );
+          })}
+        </div>
+      );
+    }
 case "DROPDOWN":
       return (
         <Select

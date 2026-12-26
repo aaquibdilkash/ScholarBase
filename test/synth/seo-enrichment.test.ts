@@ -1003,7 +1003,7 @@ describe("Scholar Synth SEO enrichment pipeline (Gemini + Groq parallel + fallba
     });
     extractOaPdfInMemoryMock.mockRejectedValue(
       Object.assign(
-        new Error("Open Access PDF has 82 pages (limit 30); treating as a long-form document."),
+        new Error("Open Access PDF has 82 pages (limit 60); treating as a long-form document."),
         { name: "OaFetchError", permanent: true, hostRefusal: false },
       ),
     );

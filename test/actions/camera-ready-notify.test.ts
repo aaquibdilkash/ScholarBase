@@ -52,7 +52,10 @@ vi.mock("next/cache", () => ({
   revalidatePath: mocks.revalidatePath,
 }));
 
-import { submitCameraReadyAction } from "@/app/actions/manuscripts";
+import {
+  requestProofCorrectionsAction,
+  submitCameraReadyAction,
+} from "@/app/actions/manuscripts";
 
 describe("submitCameraReadyAction desk notification", () => {
   beforeEach(() => {
@@ -106,9 +109,65 @@ describe("submitCameraReadyAction desk notification", () => {
       expect.objectContaining({
         recipientId: "u-eic",
         type: "manuscript-status-update",
-        targetType: "editorial",
+        targetType: "editorialManuscript",
         targetId: "ms-1",
         title: "Production files uploaded: Optics in Rural Clinics",
+      }),
+    );
+  });
+});
+
+describe("requestProofCorrectionsAction", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.getActiveUser.mockResolvedValue({
+      frozen: false,
+      user: { id: "u-author", email: "author@example.edu" },
+    });
+    mocks.manuscriptFindUnique.mockResolvedValue({
+      id: "ms-1",
+      title: "Optics in Rural Clinics",
+      authorId: "u-author",
+      venueId: "v-1",
+      status: "ACCEPTED_JOURNAL",
+      venue: { name: "Journal of Optics" },
+      files: [{ id: "file-cr" }],
+    });
+    mocks.transaction.mockImplementation(async (callback: (tx: unknown) => Promise<void>) =>
+      callback({
+        manuscript: { update: mocks.manuscriptUpdate },
+        manuscriptEvent: { create: mocks.eventCreate },
+      }),
+    );
+    mocks.roleFindMany.mockResolvedValue([{ userId: "u-eic" }]);
+  });
+
+  it("logs the correction request, clears proof approval, and notifies the editorial desk", async () => {
+    const fd = new FormData();
+    fd.set("manuscriptId", "ms-1");
+    fd.set("correctionNote", "Fix Table 2 unit label on page 4.");
+
+    const result = await requestProofCorrectionsAction({ success: false, message: "" }, fd);
+
+    expect(result.success).toBe(true);
+    expect(mocks.manuscriptUpdate).toHaveBeenCalledWith({
+      where: { id: "ms-1" },
+      data: { proofApprovedAt: null, proofApprovedById: null },
+    });
+    expect(mocks.eventCreate).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        manuscriptId: "ms-1",
+        type: "STATUS_CHANGED",
+        note: "Author requested proof corrections: Fix Table 2 unit label on page 4.",
+      }),
+    });
+    expect(mocks.notifyUserById).toHaveBeenCalledWith(
+      expect.objectContaining({
+        recipientId: "u-eic",
+        type: "manuscript-status-update",
+        targetType: "editorialManuscript",
+        targetId: "ms-1",
+        title: "Proof corrections requested: Optics in Rural Clinics",
       }),
     );
   });

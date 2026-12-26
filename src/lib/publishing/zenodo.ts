@@ -195,21 +195,25 @@ export async function createZenodoDeposit(): Promise<ZenodoDeposit> {
 }
 
 /**
- * Uploads one PDF to the pre-signed bucket URL. The bucket URL is already
- * authorised, so the access token is deliberately not sent with the bytes.
+ * Uploads one PDF to the Zenodo deposit bucket URL.
+ *
+ * Zenodo's InvenioRDM `/api/files/{bucket_id}/{filename}` endpoint requires both
+ * the bearer token and `Content-Type: application/octet-stream` on `PUT`.
  */
 export async function uploadZenodoFile(
   bucketUrl: string,
   fileName: string,
   pdf: ArrayBuffer,
 ): Promise<void> {
+  const authorization = `Bearer ${requireToken()}`;
   const response = await request(
     `${bucketUrl.replace(/\/+$/, "")}/${encodeURIComponent(fileName)}`,
     {
       method: "PUT",
-      // Zenodo's pre-signed bucket endpoint requires generic binary bytes,
-      // even though the deposited record describes the file as a PDF.
-      headers: { "Content-Type": "application/octet-stream" },
+      headers: {
+        Authorization: authorization,
+        "Content-Type": "application/octet-stream",
+      },
       body: pdf,
     },
   );

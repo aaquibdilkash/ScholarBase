@@ -126,7 +126,7 @@ export default async function EditorialManuscriptPage({
           reviewModel: true,
         },
       },
-      author: { select: { id: true, name: true, email: true, avatarUrl: true, orcidUrl: true } },
+      author: { select: { id: true, name: true, handle: true, email: true, avatarUrl: true, orcidUrl: true } },
       files: {
         orderBy: [{ round: "desc" }, { createdAt: "desc" }],
         select: {
@@ -351,7 +351,7 @@ export default async function EditorialManuscriptPage({
           </span>
         </div>
         <h1 className="sb-heading mt-2 text-2xl wrap-break-word">{manuscript.title}</h1>
-        <div className="mt-1 flex items-center gap-2 text-sm text-slate-600 dark:text-slate-400">
+        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-slate-600 dark:text-slate-400">
           {showAuthors ? (
             <Link
               href={`/scholars/${manuscript.author.id}`}
@@ -362,7 +362,17 @@ export default async function EditorialManuscriptPage({
                 <UserAvatar src={manuscript.author.avatarUrl} name={manuscript.author.name} email={manuscript.author.email} />
               </span>
               <span className="font-medium">{manuscript.author.name ?? manuscript.author.email}</span>
+              {permissions.isEditor && manuscript.author.handle ? (
+                <span className="text-xs text-slate-500 dark:text-slate-400">
+                  @{manuscript.author.handle}
+                </span>
+              ) : null}
             </Link>
+          ) : null}
+          {permissions.isEditor && showAuthors && manuscript.author.email ? (
+            <span className="text-xs text-slate-500 dark:text-slate-400">
+              ({manuscript.author.email})
+            </span>
           ) : null}
           <p>
             {showAuthors
@@ -505,6 +515,12 @@ export default async function EditorialManuscriptPage({
                   {index === 0 ? (
                     <span className="ml-2 rounded-full border border-(--card-border) px-2 py-0.5 text-[11px] text-slate-500 dark:text-slate-400">
                       Corresponding
+                    </span>
+                  ) : null}
+                  {permissions.isEditor && index === 0 ? (
+                    <span className="mt-0.5 block text-xs text-slate-500 dark:text-slate-400">
+                      {manuscript.author.handle ? `@${manuscript.author.handle} · ` : ""}
+                      {manuscript.author.email}
                     </span>
                   ) : null}
                   {author.affiliation ? (

@@ -283,15 +283,20 @@ export function SurveyResultsView({
 
     if (q.type === "LIKERT_SCALE") {
       const counts: Record<string, number> = {};
+      const ordinalByValue = new Map(q.options.map((opt, idx) => [opt.value, idx + 1]));
+      const numericValues: number[] = [];
       answers.forEach((a) => {
         const key = String(a);
         counts[key] = (counts[key] || 0) + 1;
+        const score = ordinalByValue.get(key);
+        if (score !== undefined) numericValues.push(score);
       });
       const orderedCounts: Record<string, number> = {};
       q.options.forEach((opt) => {
         orderedCounts[opt.label] = counts[opt.value] || 0;
       });
-      return { total, counts: orderedCounts };
+      const numericStats = computeNumericStats(numericValues);
+      return { total, counts: orderedCounts, numericStats };
     }
 
     if (q.type === "MATRIX_LIKERT") {
@@ -494,10 +499,22 @@ export function SurveyResultsView({
                 disabled={authLoading || exportStarting || exportInProgress || (!!exportJob && exportJob.format !== "numeric_csv")}
                 className="sb-button-soft text-xs sm:text-sm inline-flex min-w-0 items-center justify-center gap-2 whitespace-nowrap px-3 py-2 text-center disabled:opacity-50"
               >
-                <Download className="h-4 w-4 shrink-0" />
+                {startingFormat === "numeric_csv" || (exportJob?.format === "numeric_csv" && exportInProgress) ? (
+                  <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
+                ) : (
+                  <Download className="h-4 w-4 shrink-0" />
+                )}
                 <span className="flex min-w-0 flex-col items-start leading-tight">
-                  <span className="font-semibold">Numeric CSV</span>
-                  <span className="text-[11px] font-normal opacity-80">for SPSS .sps</span>
+                  {startingFormat === "numeric_csv" || (exportJob?.format === "numeric_csv" && exportInProgress) ? (
+                    <span className="font-medium">Starting Numeric CSV...</span>
+                  ) : exportJob?.format === "numeric_csv" && exportReady ? (
+                    <span className="font-medium">Download Numeric CSV</span>
+                  ) : (
+                    <>
+                      <span className="font-semibold">Numeric CSV</span>
+                      <span className="text-[11px] font-normal opacity-80">for SPSS .sps</span>
+                    </>
+                  )}
                 </span>
               </button>
 

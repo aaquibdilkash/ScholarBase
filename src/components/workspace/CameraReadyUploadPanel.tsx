@@ -6,9 +6,11 @@ import { CheckCircle2, FileText, Loader2, Upload } from "lucide-react";
 
 import {
   approveProofAction,
+  requestProofCorrectionsAction,
   submitCameraReadyAction,
   type ManuscriptActionResult,
 } from "@/app/actions/manuscripts";
+import { CharacterCounter } from "@/components/ui/CharacterCounter";
 import { FieldLabel } from "@/components/ui/FieldLabel";
 import { LocalDate } from "@/components/ui/LocalDate";
 import { SubmitBtn } from "@/components/ui/SubmitBtn";
@@ -18,6 +20,7 @@ import { uploadSignedManuscriptFile } from "@/lib/publishing/client-upload";
 import {
   isPdfUpload,
   MANUSCRIPT_DOCX_MIME,
+  MAX_DECISION_NOTE,
   MAX_MANUSCRIPT_BYTES,
   MAX_MANUSCRIPT_SIZE_LABEL,
   MAX_MANUSCRIPT_SOURCE_BYTES,
@@ -64,6 +67,12 @@ export function CameraReadyUploadPanel({
   const [message, setMessage] = useState("");
   const [isError, setIsError] = useState(false);
   const [proofState, approveAction] = useActionState(approveProofAction, EMPTY_PROOF);
+  const [correctionState, correctionAction] = useActionState(
+    requestProofCorrectionsAction,
+    EMPTY_PROOF,
+  );
+  const [showCorrectionForm, setShowCorrectionForm] = useState(false);
+  const [correctionNote, setCorrectionNote] = useState("");
 
   function handlePdfChange(selected: File | null) {
     setIsError(false);
@@ -170,21 +179,58 @@ export function CameraReadyUploadPanel({
           </span>
         </div>
       ) : hasCameraReady && mode === "author" ? (
-        <form
-          action={approveAction}
-          className="rounded-xl border border-amber-300/70 bg-amber-50/70 p-3 dark:border-amber-500/30 dark:bg-amber-950/30"
-        >
-          <input type="hidden" name="manuscriptId" value={manuscriptId} />
+        <div className="space-y-3 rounded-xl border border-amber-300/70 bg-amber-50/70 p-3 dark:border-amber-500/30 dark:bg-amber-950/30">
           <p className="text-xs font-medium text-amber-900 dark:text-amber-200">
-            Review the latest uploaded final PDF under Files and confirm when it is ready to publish.
+            Review the latest uploaded final PDF under Files. Confirm when it is ready to publish, or send back requested corrections to the editorial office.
           </p>
-          <div className="mt-2.5 flex flex-wrap items-center gap-3">
-            <SubmitBtn className="sb-button-primary text-xs" loadingText="Confirming…">
-              Approve final proof
-            </SubmitBtn>
-            <ActionResultMessage state={proofState} />
+          <div className="flex flex-wrap items-center gap-3">
+            <form action={approveAction}>
+              <input type="hidden" name="manuscriptId" value={manuscriptId} />
+              <SubmitBtn className="sb-button-primary text-xs" loadingText="Confirming…">
+                Approve final proof
+              </SubmitBtn>
+            </form>
+            <button
+              type="button"
+              onClick={() => setShowCorrectionForm((current) => !current)}
+              className="sb-button-soft text-xs"
+            >
+              {showCorrectionForm ? "Hide corrections form" : "Request corrections"}
+            </button>
           </div>
-        </form>
+          <ActionResultMessage state={proofState} />
+          {showCorrectionForm ? (
+            <form action={correctionAction} className="space-y-2 border-t border-amber-300/50 pt-3 dark:border-amber-500/20">
+              <input type="hidden" name="manuscriptId" value={manuscriptId} />
+              <FieldLabel
+                htmlFor={`proof-correction-note-${manuscriptId}`}
+                tip="Describe typos, figure issues, or formatting edits needed in the formatted proof."
+              >
+                Requested corrections
+              </FieldLabel>
+              <textarea
+                id={`proof-correction-note-${manuscriptId}`}
+                name="correctionNote"
+                value={correctionNote}
+                onChange={(event) => setCorrectionNote(event.target.value)}
+                maxLength={MAX_DECISION_NOTE}
+                rows={3}
+                required
+                placeholder="List specific page, table, author detail, or typo corrections."
+                className="sb-textarea text-sm"
+              />
+              <CharacterCounter value={correctionNote.length} max={MAX_DECISION_NOTE} />
+              <div className="flex flex-wrap items-center gap-3">
+                <SubmitBtn className="sb-button-soft text-xs" loadingText="Sending…">
+                  Send correction request
+                </SubmitBtn>
+                <ActionResultMessage state={correctionState} />
+              </div>
+            </form>
+          ) : (
+            <ActionResultMessage state={correctionState} />
+          )}
+        </div>
       ) : null}
 
       <div className="grid gap-3 sm:grid-cols-2">

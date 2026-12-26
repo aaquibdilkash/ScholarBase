@@ -21,7 +21,7 @@ describe("LocalDateTime", () => {
     container.remove();
   });
 
-  it("shows browser-local time and keeps the UTC reference", async () => {
+  it("shows browser-local time without duplicating UTC text, keeping UTC on time title", async () => {
     const date = "2026-12-22T13:37:00.000Z";
     const local = new Intl.DateTimeFormat(undefined, {
       dateStyle: "medium",
@@ -32,7 +32,9 @@ describe("LocalDateTime", () => {
       root.render(<LocalDateTime date={date} />);
     });
 
-    expect(container.textContent).toContain(local);
-    expect(container.textContent).toContain("(Dec 22, 2026, 13:37 UTC)");
+    const timeEl = container.querySelector("time");
+    expect(timeEl?.textContent).toBe(local);
+    expect(timeEl?.getAttribute("title")).toBe("Dec 22, 2026, 13:37 UTC");
+    expect(container.textContent).not.toContain("(Dec 22, 2026, 13:37 UTC)");
   });
 });

@@ -150,22 +150,19 @@ function VenueActionButtons({
   const { pending } = useFormStatus();
   return (
     <div className="flex flex-wrap items-center gap-3">
-      {onContinue ? (
-        <button
-          type="submit"
-          disabled={pending}
-          onClick={onSaveAndContinue}
-          className="sb-button-soft"
-        >
-          {pending ? "Saving…" : "Save & continue"}
-        </button>
-      ) : null}
-      <button type="submit" disabled={pending} className="sb-button-primary">
+      <button
+        type="submit"
+        disabled={pending}
+        onClick={onContinue ? onSaveAndContinue : undefined}
+        className="sb-button-primary"
+      >
         {pending ? (
           <span className="inline-flex items-center gap-2">
             <Loader2 className="h-4 w-4 animate-spin" />
             Saving…
           </span>
+        ) : onContinue ? (
+          "Save & continue"
         ) : (
           saveLabel
         )}
@@ -461,7 +458,7 @@ export function VenueSettingsForm({ venue, section = "general", onContinue }: { 
       {!isRestored && <p className="text-xs text-slate-500 dark:text-slate-400">Restoring your draft…</p>}
       <div className="flex flex-wrap items-center justify-between gap-4 border-t border-(--card-border) pt-4">
         <p className="text-xs text-slate-500 dark:text-slate-400">
-          Green checks update only after saving. Choosing Skip keeps an unsaved draft on this browser without saving to the database.
+          Green checks update only after saving. Use the step tabs above to inspect another section without saving.
         </p>
         <VenueActionButtons
           saveLabel={section === "policies" ? "Save policies" : "Save profile & board"}

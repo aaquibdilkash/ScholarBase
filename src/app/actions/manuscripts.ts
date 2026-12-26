@@ -27,6 +27,7 @@ import {
   MANUSCRIPT_PDF_MIME,
   parseManuscriptKeywords,
   parseManuscriptJelCodes,
+  submissionWindowError,
   validateManuscriptJelCodes,
   validateManuscriptKeywords,
 } from "@/lib/publishing/constants";
@@ -182,10 +183,9 @@ export async function inviteAuthorToJournalAction(
     );
   }
 
-  // Hard conflict-of-interest block: never invite into a venue where the actor
-  // also decides. Without this, a Track Chair who is also the journal's EiC can
-  // originate a paper and then accept it through the receiving venue's gate.
-  if (roles.some((role) => role.venueId === targetVenueId)) {
+  // Hard conflict-of-interest block for venue editors: never invite into a
+  // venue where the actor also decides. Platform admins retain full override.
+  if (!isAdmin && roles.some((role) => role.venueId === targetVenueId)) {
     return fail(
       `You hold a role at ${target.name}. Someone else at that journal must handle this transfer.`,
     );
@@ -409,7 +409,7 @@ export async function submitCameraReadyAction(
       manuscriptId: manuscript.id,
       excludeUserId: auth.user.id,
       type: "manuscript-status-update",
-      targetType: "editorial",
+      targetType: "editorialManuscript",
       title: `Production files uploaded: ${manuscript.title}`,
       body: `Author uploaded the camera-ready PDF and DOCX production source for ${manuscript.venue.name}. Ready for final publication check.`,
     });
@@ -499,6 +499,94 @@ export async function approveProofAction(
   revalidatePath("/workspace/editorial");
   revalidatePath(`/workspace/editorial/manuscripts/${manuscript.id}`);
   return { success: true, message: "Final proof approved. The editorial office has been notified." };
+}
+
+/**
+ * Author rejects the uploaded galley proof with specific corrections needed
+ * before publication.
+ */
+export async function requestProofCorrectionsAction(
+  _previous: ManuscriptActionResult,
+  formData: FormData,
+): Promise<ManuscriptActionResult> {
+  const auth = await getActiveUser("Log in to request proof corrections.");
+  if (auth.frozen) return fail(auth.message);
+
+  const limit = await enforceRateLimit({
+    namespace: "manuscript:request-proof-corrections",
+    key: auth.user.id,
+    limit: 20,
+    window: "1 h",
+  });
+  if (!limit.allowed) return { success: false, message: limit.error };
+
+  const manuscriptId = readFormValue(formData, "manuscriptId");
+  if (!manuscriptId) return fail("Select a submission first.");
+
+  const correctionNote = readFormValue(formData, "correctionNote").trim();
+  if (!correctionNote) {
+    return fail("Describe the corrections needed before sending back to production.");
+  }
+  if (correctionNote.length > MAX_DECISION_NOTE) {
+    return fail(`Keep the correction note under ${MAX_DECISION_NOTE} characters.`);
+  }
+
+  const manuscript = await prisma.manuscript.findUnique({
+    where: { id: manuscriptId },
+    select: {
+      id: true,
+      title: true,
+      authorId: true,
+      status: true,
+      venueId: true,
+      venue: { select: { name: true } },
+      files: { where: { kind: "CAMERA_READY" }, take: 1, select: { id: true } },
+    },
+  });
+  if (!manuscript || manuscript.authorId !== auth.user.id) {
+    return fail("That submission is not available.");
+  }
+  if (manuscript.status !== "ACCEPTED_JOURNAL" && manuscript.status !== "ACCEPTED_PROCEDINGS") {
+    return fail("Proof review is available only on accepted manuscripts.");
+  }
+  if (manuscript.files.length === 0) {
+    return fail("No final PDF galley has been uploaded yet.");
+  }
+
+  await prisma.$transaction(async (tx) => {
+    await tx.manuscript.update({
+      where: { id: manuscript.id },
+      data: { proofApprovedAt: null, proofApprovedById: null },
+    });
+    await tx.manuscriptEvent.create({
+      data: {
+        manuscriptId: manuscript.id,
+        type: "STATUS_CHANGED",
+        actorId: auth.user.id,
+        fromStatus: manuscript.status,
+        toStatus: manuscript.status,
+        note: `Author requested proof corrections: ${correctionNote}`,
+      },
+    });
+  });
+
+  await notifyDeskOfSubmission({
+    venueId: manuscript.venueId,
+    actorId: auth.user.id,
+    manuscriptId: manuscript.id,
+    title: `Proof corrections requested: ${manuscript.title}`,
+    body: `The author requested changes to the formatted galley for ${manuscript.venue.name}.`,
+    type: "manuscript-status-update",
+    targetType: "editorialManuscript",
+  });
+
+  revalidatePath(`/workspace/submissions/${manuscript.id}`);
+  revalidatePath("/workspace/editorial");
+  revalidatePath(`/workspace/editorial/manuscripts/${manuscript.id}`);
+  return {
+    success: true,
+    message: "Proof corrections sent to the editorial office.",
+  };
 }
 
 /**
@@ -1094,15 +1182,29 @@ export async function createDirectSubmissionAction(
   let edition: {
     id: string;
     label: string;
+    cfpOpenAt: Date | null;
+    submissionDeadline: Date | null;
     maxSubmissionsPerAuthor: number | null;
   } | null = null;
   if (venue.type === "CONFERENCE") {
     if (!editionId) return submitFail("Choose the conference edition receiving this paper.");
     edition = await prisma.conferenceEdition.findFirst({
-      where: { id: editionId, venueId: venue.id, isPublished: true, status: { in: ["CFP_OPEN", "REVIEW"] } },
-      select: { id: true, label: true, maxSubmissionsPerAuthor: true },
+      where: { id: editionId, venueId: venue.id, isPublished: true, status: "CFP_OPEN" },
+      select: {
+        id: true,
+        label: true,
+        cfpOpenAt: true,
+        submissionDeadline: true,
+        maxSubmissionsPerAuthor: true,
+      },
     });
     if (!edition) return submitFail("That conference edition is not accepting submissions.");
+    const windowProblem = submissionWindowError({
+      label: edition.label,
+      cfpOpenAt: edition.cfpOpenAt,
+      submissionDeadline: edition.submissionDeadline,
+    });
+    if (windowProblem) return submitFail(windowProblem);
     if (edition.maxSubmissionsPerAuthor !== null) {
       const existingCount = await prisma.manuscript.count({
         where: {

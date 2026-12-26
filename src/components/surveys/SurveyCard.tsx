@@ -139,6 +139,11 @@ export function SurveyCard({
           <span className="rounded-full bg-purple-100 px-3 py-1 text-xs font-semibold text-purple-700">
             {PRIVACY_LABELS[survey.privacy] || survey.privacy}
           </span>
+          {(survey as { visibility?: string }).visibility === "UNLISTED" && (
+            <span className="rounded-full bg-slate-200 px-3 py-1 text-xs font-semibold text-slate-700 dark:bg-slate-700 dark:text-slate-200">
+              Unlisted
+            </span>
+          )}
           {survey.loginRequired === false && (
             <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300">
               No sign-in required

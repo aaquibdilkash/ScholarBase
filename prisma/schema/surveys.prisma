@@ -155,6 +155,7 @@ model SurveyQuestion {
   surveyId   String
   type       SurveyQuestionType
   title      String
+  imageUrl   String?
   required   Boolean            @default(false)
   order      Int
   minValue   Int?

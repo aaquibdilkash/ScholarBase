@@ -117,6 +117,15 @@ export async function createConferenceEditionAction(
     return fail(error instanceof Error ? error.message : "Invalid per-author submission limit.");
   }
 
+  const startsAt = readOptionalIsoDate(formData, "startsAt");
+  const endsAt = readOptionalIsoDate(formData, "endsAt");
+  if (startsAt && endsAt && endsAt < startsAt) return fail("The end date cannot be before the start date.");
+  const cfpOpenAt = readOptionalIsoDate(formData, "cfpOpenAt");
+  const submissionDeadline = readOptionalIsoDate(formData, "submissionDeadline");
+  if (cfpOpenAt && submissionDeadline && submissionDeadline < cfpOpenAt) {
+    return fail("Submission deadline must be after the open date.");
+  }
+
   const promoted = await promoteContentImages({
     coverKind: "conference-cover",
     imageUrl: coverImageUrl,
@@ -135,13 +144,13 @@ export async function createConferenceEditionAction(
         label,
         volume,
         isbn: isbnRaw ? normalizeIsbn(isbnRaw) : null,
-        startsAt: readOptionalIsoDate(formData, "startsAt"),
-        endsAt: readOptionalIsoDate(formData, "endsAt"),
+        startsAt,
+        endsAt,
         location: readFormValue(formData, "location").trim() || null,
         timezone,
         websiteUrl,
-        cfpOpenAt: readOptionalIsoDate(formData, "cfpOpenAt"),
-        submissionDeadline: readOptionalIsoDate(formData, "submissionDeadline"),
+        cfpOpenAt,
+        submissionDeadline,
         notificationAt: readOptionalIsoDate(formData, "notificationAt"),
         cameraReadyAt: readOptionalIsoDate(formData, "cameraReadyAt"),
         maxSubmissionsPerAuthor,
@@ -205,6 +214,11 @@ export async function updateConferenceEditionAction(
   const startsAt = readOptionalIsoDate(formData, "startsAt");
   const endsAt = readOptionalIsoDate(formData, "endsAt");
   if (startsAt && endsAt && endsAt < startsAt) return fail("The end date cannot be before the start date.");
+  const cfpOpenAt = readOptionalIsoDate(formData, "cfpOpenAt");
+  const submissionDeadline = readOptionalIsoDate(formData, "submissionDeadline");
+  if (cfpOpenAt && submissionDeadline && submissionDeadline < cfpOpenAt) {
+    return fail("Submission deadline must be after the open date.");
+  }
   let maxSubmissionsPerAuthor: number | null;
   try {
     maxSubmissionsPerAuthor = readOptionalSubmissionCap(formData);
@@ -217,8 +231,8 @@ export async function updateConferenceEditionAction(
     status: nextStatus, isPublished, startsAt, endsAt,
     location: readFormValue(formData, "location").trim() || null,
     timezone, websiteUrl,
-    cfpOpenAt: readOptionalIsoDate(formData, "cfpOpenAt"),
-    submissionDeadline: readOptionalIsoDate(formData, "submissionDeadline"),
+    cfpOpenAt,
+    submissionDeadline,
     notificationAt: readOptionalIsoDate(formData, "notificationAt"),
     cameraReadyAt: readOptionalIsoDate(formData, "cameraReadyAt"),
     maxSubmissionsPerAuthor,

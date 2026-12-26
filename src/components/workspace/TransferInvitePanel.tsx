@@ -62,25 +62,30 @@ function SubmitButton() {
 function InviteForm({
   candidate,
   journals,
+  blockedVenueIds = [],
 }: {
   candidate: TransferCandidate;
   journals: JournalOption[];
+  blockedVenueIds?: readonly string[];
 }) {
   const [state, formAction] = useActionState(
     inviteAuthorToJournalAction,
     EMPTY_RESULT,
   );
 
+  const blockedSet = new Set(blockedVenueIds);
   const invitedVenueIds = new Set(
     candidate.invitations
       .filter((invitation) => !invitation.declined)
       .map((invitation) => invitation.venueId),
   );
-  const available = journals.filter(
+  const uninvited = journals.filter(
     (journal) =>
       !invitedVenueIds.has(journal.id) &&
       !candidate.transferredVenueIds.includes(journal.id),
   );
+  const available = uninvited.filter((journal) => !blockedSet.has(journal.id));
+  const blockedJournals = uninvited.filter((journal) => blockedSet.has(journal.id));
 
   return (
     <article className="sb-card">
@@ -106,7 +111,9 @@ function InviteForm({
         <p className="mt-4 text-sm text-slate-600 dark:text-slate-300">
           {journals.length === 0
             ? "No published journal is accepting extended versions yet."
-            : "This paper already has an open invitation or a submission at every available journal."}
+            : blockedJournals.length > 0
+              ? `You hold an editorial seat at ${blockedJournals.map((journal) => journal.name).join(", ")}; another editor at the target journal must initiate that transfer.`
+              : "This paper already has an open invitation or a submission at every available journal."}
         </p>
       ) : (
         <form action={formAction} className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end">
@@ -134,6 +141,12 @@ function InviteForm({
           <SubmitButton />
         </form>
       )}
+      {available.length > 0 && blockedJournals.length > 0 ? (
+        <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+          Omitted because you hold an editorial role there (another editor must invite):{" "}
+          {blockedJournals.map((journal) => journal.name).join(", ")}.
+        </p>
+      ) : null}
 
       <div className="mt-3 empty:hidden">
         <ActionResultMessage state={state} />
@@ -151,9 +164,11 @@ function InviteForm({
 export function TransferInvitePanel({
   candidates,
   journals,
+  blockedVenueIds = [],
 }: {
   candidates: TransferCandidate[];
   journals: JournalOption[];
+  blockedVenueIds?: readonly string[];
 }) {
   if (candidates.length === 0) {
     return (
@@ -170,6 +185,7 @@ export function TransferInvitePanel({
           key={candidate.id}
           candidate={candidate}
           journals={journals}
+          blockedVenueIds={blockedVenueIds}
         />
       ))}
     </div>

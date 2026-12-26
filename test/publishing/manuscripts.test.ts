@@ -1078,6 +1078,8 @@ describe("createDirectSubmissionAction", () => {
     mocks.conferenceEditionFindFirst.mockResolvedValue({
       id: "ed-1",
       label: "ICAI 2027",
+      cfpOpenAt: null,
+      submissionDeadline: null,
       maxSubmissionsPerAuthor: 2,
     });
     mocks.manuscriptCount.mockResolvedValue(2);
@@ -1090,6 +1092,35 @@ describe("createDirectSubmissionAction", () => {
     expect(result.success).toBe(false);
     if (!result.success) {
       expect(result.message).toMatch(/limits each author to 2 active submissions/i);
+    }
+    expect(mocks.manuscriptCreate).not.toHaveBeenCalled();
+  });
+
+  it("refuses conference submissions after the edition submission deadline", async () => {
+    mocks.venueFindUnique.mockResolvedValue({
+      id: "venue-conf",
+      name: "ICAI",
+      slug: "icai",
+      type: "CONFERENCE",
+      isPublished: true,
+      isDemo: false,
+    });
+    mocks.conferenceEditionFindFirst.mockResolvedValue({
+      id: "ed-closed",
+      label: "ICAI 2026",
+      cfpOpenAt: new Date("2025-01-01T00:00:00Z"),
+      submissionDeadline: new Date("2025-02-01T00:00:00Z"),
+      maxSubmissionsPerAuthor: null,
+    });
+
+    const result = await createDirectSubmissionAction(
+      EMPTY_SUBMIT,
+      directForm({ venueSlug: "icai", editionId: "ed-closed" }),
+    );
+
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.message).toMatch(/submission deadline.*passed/i);
     }
     expect(mocks.manuscriptCreate).not.toHaveBeenCalled();
   });

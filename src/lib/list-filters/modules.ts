@@ -121,3 +121,36 @@ export const RESEARCH_GRANT_SORTS: readonly ListSortOption[] = [
   newest,
   deadlineSort,
 ];
+
+export const SURVEY_FILTERS: FilterSpec = [
+  {
+    key: "status",
+    label: "Status",
+    column: "status",
+    options: [
+      { value: "OPEN", label: "Open" },
+      { value: "CLOSED", label: "Closed" },
+    ],
+  },
+  {
+    key: "privacy",
+    label: "Privacy",
+    column: "privacy",
+    options: [
+      { value: "ANONYMOUS", label: "Anonymous" },
+      { value: "HYBRID", label: "Hybrid" },
+      { value: "NON_ANONYMOUS", label: "Non-Anonymous" },
+    ],
+  },
+  {
+    key: "data",
+    label: "Data",
+    column: "shareData",
+    options: [{ value: "open", label: "Open Data" }],
+  },
+];
+
+export const SURVEY_SORTS: readonly ListSortOption[] = [
+  { value: "newest", label: "Newest" },
+  { value: "responses", label: "Most responses" },
+];

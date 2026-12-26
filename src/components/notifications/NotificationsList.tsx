@@ -131,7 +131,12 @@ export function NotificationCard({
   notification: NotificationWithActor;
 }) {
   const link = getNotificationLink(notification);
-  const useEditorialBadge = EDITORIAL_OFFICE_NOTICE_TYPES.has(notification.type);
+  // Author-bound manuscript status updates come from the editorial office, so
+  // hide the individual editor's avatar behind the SB office mark.
+  const useEditorialBadge =
+    EDITORIAL_OFFICE_NOTICE_TYPES.has(notification.type) ||
+    (notification.type === "manuscript-status-update" &&
+      notification.targetType === "manuscript");
   const actorName = notification.actor.handle || notification.actor.name || "A researcher";
   const displayTitle = notification.type === "content-published"
     ? formatPublishedContentTitle(notification.title, actorName, notification.targetType)

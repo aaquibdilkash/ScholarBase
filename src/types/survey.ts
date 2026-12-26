@@ -45,6 +45,7 @@ export interface SurveyQuestion {
   id: string;
   type: string;
   title: string;
+  imageUrl?: string | null;
   required: boolean;
   order: number;
   minValue?: number | null;
@@ -78,6 +79,7 @@ export interface Question {
   id: string;
   type: string;
   title: string;
+  imageUrl?: string | null;
   required: boolean;
   order: number;
   minValue?: number | null;
@@ -114,6 +116,7 @@ export interface SurveyQuestionInput {
   id?: string;
   type: string;
   title: string;
+  imageUrl?: string | null;
   required: boolean;
   order: number;
   minValue?: number;

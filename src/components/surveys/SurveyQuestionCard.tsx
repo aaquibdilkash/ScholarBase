@@ -7,7 +7,7 @@ import type { Question } from "@/types/survey";
  * randomized order while the preview passes the authored order. */
 type QuestionShape = Pick<
   Question,
-  "id" | "type" | "title" | "required" | "options" | "matrixMode"
+  "id" | "type" | "title" | "imageUrl" | "required" | "options" | "matrixMode"
 >;
 
 /**
@@ -56,6 +56,17 @@ export function SurveyQuestionCard({
           </span>
         </div>
       </div>
+      {question.imageUrl && (
+        <div className="mb-4 overflow-hidden rounded-xl border border-slate-200 dark:border-slate-700">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={question.imageUrl}
+            alt={question.title}
+            className="max-h-96 w-full object-contain bg-slate-50 dark:bg-slate-900"
+            loading="lazy"
+          />
+        </div>
+      )}
       <SurveyQuestionInput
         question={question}
         value={value}

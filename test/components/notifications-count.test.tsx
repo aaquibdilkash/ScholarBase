@@ -151,6 +151,7 @@ describe("NotificationCard clustered copy", () => {
     draw(
       makeNotification({
         type: "manuscript-status-update",
+        targetType: "editorialManuscript",
         actor: {
           id: "author-1",
           name: "Ada Lovelace",
@@ -162,6 +163,24 @@ describe("NotificationCard clustered copy", () => {
 
     expect(container.querySelector('img[src="https://images.example/ada.png"]')).not.toBeNull();
     expect(container.querySelector('img[src="/favicon.svg"]')).toBeNull();
+  });
+
+  it("uses the ScholarBase editorial office badge for author-facing status updates", () => {
+    draw(
+      makeNotification({
+        type: "manuscript-status-update",
+        targetType: "manuscript",
+        actor: {
+          id: "eic-1",
+          name: "Chief Editor",
+          handle: "eic",
+          avatarUrl: "https://images.example/eic.png",
+        },
+      }),
+    );
+
+    expect(container.querySelector('img[src="/favicon.svg"]')).not.toBeNull();
+    expect(container.querySelector('img[src="https://images.example/eic.png"]')).toBeNull();
   });
 
   it("keeps the cluster suffix while resolving the actor prefix to the current profile", () => {

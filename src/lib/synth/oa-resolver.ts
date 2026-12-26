@@ -12,7 +12,7 @@ const MAX_OA_PDF_BYTES = 8 * 1024 * 1024; // 8 MB strict memory cap
 // PDF (hundreds of pages) blocks every other shard for minutes and the health
 // probe times out. Real articles are far below this; long documents are books,
 // reports and theses that never carry a usable abstract/quote pair anyway.
-const MAX_OA_PDF_PAGES = 30;
+const MAX_OA_PDF_PAGES = 60;
 /**
  * PDF.js text extraction is synchronous CPU work on the one Node event loop, so
  * concurrent parses multiply latency instead of overlapping: 8 shards walking
