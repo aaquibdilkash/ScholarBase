@@ -223,7 +223,8 @@ export function journalSourceFieldPatch(
       patch.openAccess = "DIAMOND";
     } else if (
       sourceData.scimagoOpenAccess === true ||
-      sourceData.doajListed === true
+      sourceData.doajListed === true ||
+      existing?.openAlexDoajListed === true
     ) {
       patch.openAccess = "GOLD";
     } else if (sourceData.scimagoOpenAccess === false) {

@@ -5,7 +5,7 @@ import { notFound } from "next/navigation";
 import prisma from "@/lib/db";
 import { buildMetadata } from "@/lib/seo";
 import { SEO_PAGES } from "@/constants/seo";
-import { resolveLearnBackLink, withReturnTo } from "@/lib/exam-prep/navigation";
+import { resolveLearnBackLink } from "@/lib/exam-prep/navigation";
 import { stripMarkdownForSnippet } from "@/lib/exam-prep/exam-text.mjs";
 import { formatPaperTitle } from "@/lib/format";
 import { BackLink } from "@/components/ui/BackLink";
@@ -81,7 +81,6 @@ export default async function SolvedPaperHubPage({
     `/learn/subjects/${paper.subject.slug}`,
     paper.subject.name,
   );
-  const currentPaperUrl = `/learn/papers/${paper.slug}`;
 
   return (
     <main className="mx-auto w-full max-w-4xl space-y-6 py-6 sm:py-8">
@@ -116,7 +115,7 @@ export default async function SolvedPaperHubPage({
           {paper.questions.map((q, idx) => (
             <Link
               key={q.id}
-              href={withReturnTo(`/learn/questions/${q.slug}`, currentPaperUrl)}
+              href={`/learn/questions/${q.slug}`}
               className="flex items-start justify-between gap-4 p-4 transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/50"
               prefetch={false}
             >

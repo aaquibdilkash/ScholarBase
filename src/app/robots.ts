@@ -24,7 +24,7 @@ export default function robots(): MetadataRoute.Robots {
       // `/api/papers/` is allowed because `citation_pdf_url` points there and
       // Google Scholar must be able to fetch the version of record; the longer
       // allow rule wins over the `/api/` disallow.
-      disallow: ["/admin", "/messages", "/notifications", "/api/", "/auth/"],
+      disallow: ["/admin", "/messages", "/notifications", "/login", "/api/", "/auth/"],
     },
     sitemap: `${SITE_URL}/sitemap-index.xml`,
   };

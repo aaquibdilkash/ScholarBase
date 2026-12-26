@@ -60,7 +60,9 @@ export function SynthWorkspace({
 
   useEffect(() => {
     try {
-      const saved = window.localStorage.getItem(tabStorageKey);
+      const url = new URL(window.location.href);
+      const qTab = url.searchParams.get("tab");
+      const saved = qTab ?? window.localStorage.getItem(tabStorageKey);
       if (
         saved === "search" ||
         saved === "screen" ||
@@ -72,7 +74,7 @@ export function SynthWorkspace({
         setTab(saved);
       }
     } catch {
-      // localStorage may be unavailable; the server-safe default remains valid.
+      // storage/URL may be unavailable; the server-safe default remains valid.
     }
   }, [tabStorageKey]);
 
@@ -80,8 +82,11 @@ export function SynthWorkspace({
     setTab(nextTab);
     try {
       window.localStorage.setItem(tabStorageKey, nextTab);
+      const url = new URL(window.location.href);
+      url.searchParams.set("tab", nextTab);
+      window.history.replaceState(null, "", url.toString());
     } catch {
-      // Keep navigation functional when storage is unavailable.
+      // Keep navigation functional when storage/history is unavailable.
     }
   };
   const [showSettings, setShowSettings] = useState(false);
@@ -262,8 +267,9 @@ export function SynthWorkspace({
               <button
                 key={t.id}
                 type="button"
+                aria-current={tab === t.id ? "page" : undefined}
                 onClick={() => selectTab(t.id)}
-                className={`inline-flex shrink-0 items-center gap-1.5 rounded-2xl px-3.5 py-2 text-xs font-semibold transition sm:text-sm ${
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-2xl px-3.5 py-2 text-xs font-semibold sm:text-sm ${
                   tab === t.id
                     ? "bg-slate-900 text-white shadow-sm dark:bg-sky-600"
                     : "bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800/80 dark:text-slate-300 dark:hover:bg-slate-700 dark:hover:text-white"

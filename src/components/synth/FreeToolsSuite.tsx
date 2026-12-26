@@ -39,6 +39,7 @@ import {
   getCandidateExternalUrl,
   toImportCandidatePayload,
 } from "@/lib/synth/paper-seo";
+import { QUEUED_CANDIDATE_SESSION_KEY } from "./SynthCreateForm";
 import { deduplicateRecords, parseBibliographicFile } from "@/lib/synth/parsers";
 import type {
   ConceptBlock,
@@ -108,15 +109,20 @@ ER  -
 export function FreeToolsSuite({
   initialJournal = null,
   projects = [],
+  forcedTool,
 }: {
   initialJournal?: { id: string; title: string } | null;
   projects?: Array<{ id: string; title: string }>;
+  forcedTool?: "tagger" | "boolean";
 } = {}) {
   const router = useRouter();
   const { toast } = useToast();
   const { user } = useUser();
   const { openAuthModal } = useAuthModal();
-  const [activeTool, setActiveTool] = useState<"tagger" | "boolean">("boolean");
+  const [innerTool, setActiveTool] = useState<"tagger" | "boolean">(
+    forcedTool ?? "boolean",
+  );
+  const activeTool = forcedTool ?? innerTool;
   const [scopedJournal, setScopedJournal] = useState<{
     id: string;
     title: string;
@@ -323,12 +329,19 @@ export function FreeToolsSuite({
     }
 
     if (!targetProjectId || targetProjectId === "__new__") {
-      window.dispatchEvent(
-        new CustomEvent("scholarsynth:open-create", { detail: { candidate: paper } }),
+      try {
+        window.sessionStorage.setItem(
+          QUEUED_CANDIDATE_SESSION_KEY,
+          JSON.stringify(paper),
+        );
+      } catch {
+        // ignore storage errors
+      }
+      router.push(
+        scopedJournal
+          ? `/synth/add?journalId=${encodeURIComponent(scopedJournal.id)}`
+          : "/synth/add",
       );
-      document
-        .getElementById("synth-workspace-top")
-        ?.scrollIntoView({ behavior: "smooth" });
       return;
     }
 
@@ -369,34 +382,40 @@ export function FreeToolsSuite({
             Free Public Toolkit · No Login Required
           </span>
           <h2 className="mt-2 text-lg font-bold text-slate-950 sm:text-xl dark:text-slate-50">
-            Instant PRISMA Prep Tools
+            {forcedTool === "tagger"
+              ? ".RIS / .BIB Journal Tier Tagger & Deduplicator"
+              : forcedTool === "boolean"
+                ? "PRISMA-S Boolean Query Builder & OpenAlex Preview"
+                : "Instant PRISMA Prep Tools"}
           </h2>
         </div>
 
-        <div className="grid grid-cols-2 gap-1.5 rounded-2xl bg-slate-100 p-1 dark:bg-slate-800/80">
-          <button
-            type="button"
-            onClick={() => setActiveTool("boolean")}
-            className={`rounded-xl px-3 py-2 text-xs font-semibold transition sm:text-sm ${
-              activeTool === "boolean"
-                ? "bg-white text-slate-950 shadow-sm dark:bg-slate-950 dark:text-white"
-                : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
-            }`}
-          >
-            Boolean Query Translator
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTool("tagger")}
-            className={`rounded-xl px-3 py-2 text-xs font-semibold transition sm:text-sm ${
-              activeTool === "tagger"
-                ? "bg-white text-slate-950 shadow-sm dark:bg-slate-950 dark:text-white"
-                : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
-            }`}
-          >
-            .RIS / .BIB Tier Tagger
-          </button>
-        </div>
+        {!forcedTool && (
+          <div className="grid grid-cols-2 gap-1.5 rounded-2xl bg-slate-100 p-1 dark:bg-slate-800/80">
+            <button
+              type="button"
+              onClick={() => setActiveTool("boolean")}
+              className={`rounded-xl px-3 py-2 text-xs font-semibold transition sm:text-sm ${
+                activeTool === "boolean"
+                  ? "bg-white text-slate-950 shadow-sm dark:bg-slate-950 dark:text-white"
+                  : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
+              }`}
+            >
+              Boolean Query Translator
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTool("tagger")}
+              className={`rounded-xl px-3 py-2 text-xs font-semibold transition sm:text-sm ${
+                activeTool === "tagger"
+                  ? "bg-white text-slate-950 shadow-sm dark:bg-slate-950 dark:text-white"
+                  : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
+              }`}
+            >
+              .RIS / .BIB Tier Tagger
+            </button>
+          </div>
+        )}
       </div>
 
       {activeTool === "tagger" ? (
@@ -430,7 +449,8 @@ export function FreeToolsSuite({
               Drop Scopus, Web of Science, PubMed, or Google Scholar exports
             </p>
             <p className="mt-1 text-xs text-slate-600 dark:text-slate-400 sm:text-sm">
-              Supports multiple <code>.ris</code>, <code>.bib</code>, <code>.csv</code>, or{" "}
+              Supports multiple <code>.ris</code>, <code>.bib</code>, <code>.nbib</code>,{" "}
+              <code>.ciw</code>, <code>.enw</code>, <code>.xml</code>, <code>.csv</code>, or{" "}
               <code>.txt</code> files · Deduplicates &amp; tags ABDC A*/A, Scopus Q1–Q4 &amp; WoS in seconds
             </p>
           </button>
@@ -496,7 +516,7 @@ export function FreeToolsSuite({
                 </div>
               </div>
 
-              <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+              <div className="flex flex-col gap-3">
                 <ListFilterBar
                   spec={JOURNAL_FILTER_SPEC}
                   values={taggerFilters}
@@ -504,10 +524,10 @@ export function FreeToolsSuite({
                     setTaggerFilters((prev) => toggleSynthJournalFilter(prev, key, value))
                   }
                   onClearAll={() => setTaggerFilters({})}
-                  className="min-w-0 lg:flex-1"
+                  className="w-full min-w-0"
                 />
 
-                <div className="flex flex-wrap items-center gap-2 lg:shrink-0">
+                <div className="flex flex-wrap items-center justify-end gap-2">
                   <button
                     type="button"
                     onClick={() =>
@@ -750,12 +770,13 @@ export function FreeToolsSuite({
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 <button
                   type="button"
-                  onClick={() => {
-                    window.dispatchEvent(new CustomEvent("scholarsynth:open-create"));
-                    document
-                      .getElementById("synth-workspace-top")
-                      ?.scrollIntoView({ behavior: "smooth" });
-                  }}
+                  onClick={() =>
+                    router.push(
+                      scopedJournal
+                        ? `/synth/add?journalId=${encodeURIComponent(scopedJournal.id)}`
+                        : "/synth/add",
+                    )
+                  }
                   className="inline-flex w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-900 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-white dark:hover:bg-slate-800 sm:text-sm"
                 >
                   Create Review Project
@@ -955,10 +976,11 @@ export function FreeToolsSuite({
                       router.push(`/synth/${targetProjectId}`);
                       return;
                     }
-                    window.dispatchEvent(new CustomEvent("scholarsynth:open-create"));
-                    document
-                      .getElementById("synth-workspace-top")
-                      ?.scrollIntoView({ behavior: "smooth" });
+                    router.push(
+                      scopedJournal
+                        ? `/synth/add?journalId=${encodeURIComponent(scopedJournal.id)}`
+                        : "/synth/add",
+                    );
                   }}
                   className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-sky-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-sky-500 sm:text-sm"
                 >

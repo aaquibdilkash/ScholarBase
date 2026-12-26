@@ -111,9 +111,19 @@ export const JOURNAL_FILTER_SPEC = [
     options: [
       {
         value: "OPEN",
-        label: "Open access",
-        description: "Journal-level licence status; does not guarantee a downloadable PDF.",
+        label: "All open access",
+        description: "Matches Gold, Hybrid, and Diamond open access journals.",
         matches: ["GOLD", "HYBRID", "DIAMOND"],
+      },
+      {
+        value: "GOLD",
+        label: "Gold",
+        description: "Open access journal (including DOAJ/SCImago OA entries).",
+      },
+      {
+        value: "HYBRID",
+        label: "Hybrid",
+        description: "Subscription journal offering an open access option.",
       },
       {
         value: "DIAMOND",

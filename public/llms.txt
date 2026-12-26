@@ -1,0 +1,32 @@
+# ScholarBase
+
+> Free academic community and research platform for scholars, PhD candidates, and educators. Includes PRISMA 2020 systematic literature reviews (Scholar Synth), UGC-NET exam preparation and CBT mock tests (Learning Zone), on-device AI writing detection (Scholar Shield), journal discovery with peer reviews, PhD supervisors, admissions, grants, academic positions, and calls for papers.
+
+## Core Hubs
+
+- [Home](https://scholarbase.app/): Overview of the ScholarBase academic platform and research tools.
+- [Learning Zone](https://scholarbase.app/learn): UGC-NET previous year questions (PYQs), subject syllabi, solved papers, CBT mock tests, and leaderboards.
+- [Journal Finder](https://scholarbase.app/journal-finder): Discover academic journals with indexing metadata, turnaround details, and scholar peer reviews.
+- [Scholar Synth](https://scholarbase.app/synth): PRISMA 2020 systematic literature review workspace and research synthesis tools.
+- [Scholar Synth Papers](https://scholarbase.app/synth/papers): Analyzed and enriched research papers organized by topic and journal.
+- [Scholar Shield](https://scholarbase.app/shield): Browser-based AI writing detection and academic text rewriting utilities.
+- [Research Blogs](https://scholarbase.app/blogs): Guides, tutorials, and essays for researchers and graduate students.
+- [Community Feed](https://scholarbase.app/feed): Academic discussions, research updates, and scholar posts.
+
+## Opportunities & Directory
+
+- [Call for Papers](https://scholarbase.app/call-for-papers): Open journal special issues, conferences, and edited volumes.
+- [Academic Positions](https://scholarbase.app/academic-positions): Faculty, postdoctoral, and research job openings.
+- [Admissions](https://scholarbase.app/admissions): PhD and research-degree admission announcements.
+- [Grants](https://scholarbase.app/grants): Research fellowships, funding calls, and grants.
+- [Supervisors](https://scholarbase.app/supervisor): PhD and research supervisor directory.
+- [Research Tools](https://scholarbase.app/research-tools): Curated directory of tools for academic research.
+- [Publications](https://scholarbase.app/publications): Scholar-shared publications and preprints.
+- [Surveys](https://scholarbase.app/surveys): Academic surveys open for participation.
+- [Scholars](https://scholarbase.app/scholars): Directory of researcher profiles.
+- [Exams](https://scholarbase.app/exams): Upcoming academic exams, notifications, and results.
+
+## Sitemaps
+
+- [Sitemap Index](https://scholarbase.app/sitemap-index.xml)
+- [Robots](https://scholarbase.app/robots.txt)

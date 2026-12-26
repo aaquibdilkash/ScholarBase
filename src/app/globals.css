@@ -384,12 +384,10 @@ html[data-theme="dark"] {
   .sb-select-trigger:disabled { cursor: not-allowed; opacity: 0.6; }
   .sb-select-chevron { color: var(--muted); line-height: 1; }
   .sb-select-menu {
-    @apply absolute right-0 mt-1 max-h-48 overflow-y-auto rounded-xl border p-1 shadow-xl;
-    /* Do not inherit a narrow toolbar trigger width. Menus need enough room
-       for their options while remaining inside the viewport. */
-    width: max-content;
-    min-width: max(12rem, 100%);
-    max-width: min(24rem, calc(100vw - 1rem));
+    @apply absolute inset-x-0 mt-1 max-h-48 overflow-y-auto rounded-xl border p-1 shadow-xl;
+    width: 100%;
+    min-width: 100%;
+    max-width: 100%;
     z-index: var(--z-index-menu);
     background: var(--surface-strong);
     border-color: var(--border-strong);

@@ -759,7 +759,7 @@ export function ExtractionMatrixTab({
                       key={col.id}
                       className="relative z-0 min-w-47.5 border-b border-slate-200 bg-slate-50 p-3 font-bold text-slate-800 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-200"
                     >
-                      <div className="flex items-center justify-between gap-1">
+                      <div className="flex items-center justify-between gap-2 pr-1">
                         <span>{col.label}</span>
                         {isOwner && (
                           <button

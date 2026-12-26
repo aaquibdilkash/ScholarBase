@@ -535,6 +535,7 @@ export default function Sidebar({ user, defaultCollapsed }: SidebarProps) {
               </>
             ) : !isOnLoginPage ? (
               <Link prefetch={false}
+                rel="nofollow"
                 href={`/login?callbackUrl=${encodeURIComponent(isOnLoginPage ? "/" : currentUrl)}`}
                 className={`sb-button-primary relative flex items-center justify-center overflow-hidden transition-all duration-300 ease-in-out dark:bg-black dark:hover:bg-black
                   w-full rounded-2xl px-4 py-3

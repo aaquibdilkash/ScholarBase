@@ -83,7 +83,7 @@ export default async function ExamQuestionDetailPage({
 }) {
   const [{ slug }, { returnTo: rawReturnTo }] = await Promise.all([params, searchParams]);
   const returnTo = sanitizeLearnReturnTo(rawReturnTo);
-  const backLink = resolveLearnBackLink(
+  const defaultBackLink = resolveLearnBackLink(
     returnTo,
     "/learn?tab=questions",
     "Back to Question Bank",
@@ -99,8 +99,8 @@ export default async function ExamQuestionDetailPage({
     if (!removed) notFound();
     return (
       <RemovedContentNotice
-        backHref={backLink.href}
-        backLabel={backLink.label}
+        backHref={defaultBackLink.href}
+        backLabel={defaultBackLink.label}
         entityId={removed.id}
         module="EXAM_QUESTION"
         ownerId={removed.authorId}
@@ -110,6 +110,17 @@ export default async function ExamQuestionDetailPage({
       />
     );
   }
+
+  const backLink = returnTo
+    ? defaultBackLink
+    : question.paper
+      ? { href: `/learn/papers/${question.paper.slug}`, label: "Back to Paper" }
+      : question.subject
+        ? {
+            href: `/learn/subjects/${question.subject.slug}`,
+            label: "Back to Subject Syllabus",
+          }
+        : defaultBackLink;
 
   const userVote = question.votes?.[0]?.voteType ?? null;
   const isOwner = Boolean(user && user.id === question.author?.id);
