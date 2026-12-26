@@ -183,9 +183,10 @@ export async function inviteAuthorToJournalAction(
     );
   }
 
-  // Hard conflict-of-interest block for venue editors: never invite into a
-  // venue where the actor also decides. Platform admins retain full override.
-  if (!isAdmin && roles.some((role) => role.venueId === targetVenueId)) {
+  // Hard conflict-of-interest block: never invite into a venue where the actor
+  // also decides. Without this, a Track Chair who is also the journal's EiC can
+  // originate a paper and then accept it through the receiving venue's gate.
+  if (roles.some((role) => role.venueId === targetVenueId)) {
     return fail(
       `You hold a role at ${target.name}. Someone else at that journal must handle this transfer.`,
     );

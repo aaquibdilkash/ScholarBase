@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import type { EditorialRoleTitle } from "@prisma/client";
 
-import { getCurrentUser, isUserAdmin } from "@/lib/auth";
+import { getCurrentUser } from "@/lib/auth";
 import prisma from "@/lib/db";
 import { formatDate } from "@/utils/date";
 import { LocalDate } from "@/components/ui/LocalDate";
@@ -51,23 +51,13 @@ export default async function EditorialPage({
   const resolvedParams = searchParams ? await searchParams : {};
   const requestedTab = typeof resolvedParams.tab === "string" ? resolvedParams.tab : undefined;
 
-  const [isAdmin, roles] = await Promise.all([
-    isUserAdmin(user.id),
-    prisma.editorialRole.findMany({
-      where: { userId: user.id },
-      select: {
-        roleTitle: true,
-        venue: { select: { id: true, name: true, type: true } },
-      },
-    }),
-  ]);
-
-  const adminVenues = isAdmin
-    ? await prisma.venue.findMany({
-        where: { isDemo: false },
-        select: { id: true, type: true },
-      })
-    : [];
+  const roles = await prisma.editorialRole.findMany({
+    where: { userId: user.id },
+    select: {
+      roleTitle: true,
+      venue: { select: { id: true, name: true, type: true } },
+    },
+  });
 
   // A reviewer may hold no editorial seat at all. Their queue lives here so a
   // review request is reachable without going back through the notification.
@@ -96,37 +86,27 @@ export default async function EditorialPage({
     },
   });
 
-  const conferenceIds = isAdmin
-    ? adminVenues
-        .filter((venue) => venue.type === "CONFERENCE")
-        .map((venue) => venue.id)
-    : [
-        ...new Set(
-          roles
-            .filter(
-              (role) =>
-                role.venue.type === "CONFERENCE" &&
-                TRANSFER_ROLES.includes(role.roleTitle),
-            )
-            .map((role) => role.venue.id),
-        ),
-      ];
+  const conferenceIds = [
+    ...new Set(
+      roles
+        .filter(
+          (role) =>
+            role.venue.type === "CONFERENCE" &&
+            TRANSFER_ROLES.includes(role.roleTitle),
+        )
+        .map((role) => role.venue.id),
+    ),
+  ];
 
-  const publisherVenueIds = isAdmin
-    ? adminVenues.map((venue) => venue.id)
-    : [
-        ...new Set(
-          roles
-            .filter((role) => role.roleTitle === "EDITOR_IN_CHIEF")
-            .map((role) => role.venue.id),
-        ),
-      ];
+  const publisherVenueIds = [
+    ...new Set(
+      roles
+        .filter((role) => role.roleTitle === "EDITOR_IN_CHIEF")
+        .map((role) => role.venue.id),
+    ),
+  ];
 
-  const deskVenueIds = isAdmin
-    ? adminVenues.map((venue) => venue.id)
-    : [...new Set(roles.map((role) => role.venue.id))];
-
-  const hasDeskAccess = isAdmin || roles.length > 0;
+  const deskVenueIds = [...new Set(roles.map((role) => role.venue.id))];
 
   const [transferManuscripts, journals, publishable, inbox, recentPublished] =
     await Promise.all([
@@ -308,7 +288,7 @@ export default async function EditorialPage({
     availableIssues: issuesByVenue.get(manuscript.venueId) ?? [],
   }));
 
-  if (!hasDeskAccess && reviewQueue.length === 0) {
+  if (roles.length === 0 && reviewQueue.length === 0) {
     return (
       <main>
         <header className="mb-6">
@@ -331,7 +311,7 @@ export default async function EditorialPage({
   if (reviewQueue.length > 0) {
     availableTabs.push({ key: "reviews", label: "My reviews", count: reviewQueue.length });
   }
-  if (hasDeskAccess) {
+  if (roles.length > 0) {
     availableTabs.push({ key: "desk", label: "At your desk", count: inbox.length });
   }
   if (publisherVenueIds.length > 0) {
@@ -374,17 +354,13 @@ export default async function EditorialPage({
               Review, triage, publish, and transfer manuscripts across your assigned venues.
             </p>
           </div>
-          {hasDeskAccess ? (
+          {roles.length > 0 ? (
             <Link className="sb-button-primary text-sm" href="/workspace/editorial/board" prefetch={false}>
               Open decision board
             </Link>
           ) : null}
         </div>
-        {isAdmin ? (
-          <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
-            Platform administrator · full editorial access across all venues.
-          </p>
-        ) : roles.length > 0 ? (
+        {roles.length > 0 ? (
           <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
             You hold:{" "}
             {roles
@@ -395,7 +371,7 @@ export default async function EditorialPage({
               .join(" · ")}
           </p>
         ) : null}
-        {!hasDeskAccess && reviewQueue.length > 0 ? (
+        {roles.length === 0 && reviewQueue.length > 0 ? (
           <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
             You have no editorial seat. The queue below is the work assigned to
             you as a reviewer.
@@ -491,7 +467,7 @@ export default async function EditorialPage({
         </section>
       ) : null}
 
-      {activeTab === "desk" && hasDeskAccess ? (
+      {activeTab === "desk" && roles.length > 0 ? (
         <section aria-labelledby="inbox-heading">
           <h2 id="inbox-heading" className="sb-heading text-lg">
             At your desk
@@ -611,7 +587,7 @@ export default async function EditorialPage({
         <TransferInvitePanel
           candidates={transferCandidates}
           journals={journals}
-          blockedVenueIds={isAdmin ? [] : deskVenueIds}
+          blockedVenueIds={deskVenueIds}
         />
       ) : null}
     </main>
