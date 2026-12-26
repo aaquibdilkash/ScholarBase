@@ -185,7 +185,7 @@ export function QuestionPracticeClient({
   };
 
   const examLabel = EXAM_TYPE_LABELS[question.examType] ?? question.examType;
-  const currentQuestionUrl = withReturnTo(`/learn/questions/${question.slug}`, returnTo);
+  const currentQuestionUrl = `/learn/questions/${question.slug}`;
 
   return (
     <div className="space-y-6">

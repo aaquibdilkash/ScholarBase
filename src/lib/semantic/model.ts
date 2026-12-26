@@ -57,7 +57,13 @@ async function loadExtractor() {
       // across cron runs and OOM the single Node process. Returning buffers to
       // malloc after each call keeps RSS flat (measured ~350 MB vs ~800 MB for
       // repeated 100-input batches) without changing inference output.
-      session_options: { enableCpuMemArena: false },
+      // Keep ONNX inference to a single thread on the 2 OCPU host so cron
+      // batches cannot pin both cores and starve HTTP requests / healthchecks.
+      session_options: {
+        enableCpuMemArena: false,
+        intraOpNumThreads: 1,
+        interOpNumThreads: 1,
+      },
     });
 
   try {

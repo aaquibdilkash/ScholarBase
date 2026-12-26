@@ -81,7 +81,7 @@ export default async function SolvedPaperHubPage({
     `/learn/subjects/${paper.subject.slug}`,
     paper.subject.name,
   );
-  const currentPaperUrl = withReturnTo(`/learn/papers/${paper.slug}`, returnTo);
+  const currentPaperUrl = `/learn/papers/${paper.slug}`;
 
   return (
     <main className="mx-auto w-full max-w-4xl space-y-6 py-6 sm:py-8">

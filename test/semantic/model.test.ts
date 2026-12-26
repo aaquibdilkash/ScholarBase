@@ -56,7 +56,11 @@ describe("semantic embedding model cache", () => {
       {
         dtype: "q8",
         device: "cpu",
-        session_options: { enableCpuMemArena: false },
+        session_options: {
+          enableCpuMemArena: false,
+          intraOpNumThreads: 1,
+          interOpNumThreads: 1,
+        },
       },
     );
     await expect(readFile(corruptAsset)).rejects.toMatchObject({

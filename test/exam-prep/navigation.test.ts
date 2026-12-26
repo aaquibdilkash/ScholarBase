@@ -27,6 +27,28 @@ describe("Learning Zone returnTo navigation helpers", () => {
     expect(sanitizeLearnReturnTo(null)).toBeNull();
   });
 
+  it("strips nested returnTo parameters and rejects oversized crawler trap URLs", () => {
+    expect(
+      sanitizeLearnReturnTo(
+        "/learn/papers/june-2024?returnTo=%2Flearn%2Fquestions%2Fq1",
+      ),
+    ).toBe("/learn/papers/june-2024");
+    expect(
+      sanitizeLearnReturnTo(
+        "/learn/papers/june-2024?page=2&returnTo=%2Flearn%2Fquestions%2Fq1",
+      ),
+    ).toBe("/learn/papers/june-2024?page=2");
+    expect(
+      withReturnTo(
+        "/learn/questions/q2",
+        "/learn/papers/june-2024?returnTo=%2Flearn%2Fquestions%2Fq1",
+      ),
+    ).toBe("/learn/questions/q2?returnTo=%2Flearn%2Fpapers%2Fjune-2024");
+
+    const huge = `/learn/papers/${"a".repeat(250)}`;
+    expect(sanitizeLearnReturnTo(huge)).toBeNull();
+  });
+
   it("appends encoded returnTo safely with existing or new query string", () => {
     expect(withReturnTo("/learn/questions/q1", "/learn?subject=commerce")).toBe(
       "/learn/questions/q1?returnTo=%2Flearn%3Fsubject%3Dcommerce",
