@@ -811,7 +811,7 @@ export default function ProfileTabs({
                   No publications added yet.{" "}
                   <a
                     href={`/publications/add`}
-                    className="underline text-slate-600 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
+                    className="mt-1 block underline text-slate-600 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 sm:mt-0 sm:inline"
                   >
                     Add your first publication
                   </a>
